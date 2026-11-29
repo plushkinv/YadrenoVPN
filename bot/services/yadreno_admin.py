@@ -25,6 +25,7 @@ import aiohttp
 
 from bot.services import yadreno_admin_images as images
 from bot.services import yadreno_admin_web_diagnostics as web_diagnostics
+from web_tools import source_syntax
 from bot.knowledge_version import KNOWLEDGE_VERSION
 from bot.services.yadreno_admin_secret_inputs import (
     SECRET_INPUTS_CAPABILITY, sqlite_parameters, subprocess_secret_environment,
@@ -1615,7 +1616,7 @@ async def _execute_shell(
         return {"result": "", "error": str(e)}
 
 
-async def _write_file(args: dict[str, Any], *, image_source: Path | None = None) -> dict[str, Optional[str]]:
+async def _write_file(args: dict[str, Any], *, image_source: Path | None = None) -> dict[str, Any]:
     """Create or replace one complete file; fragment edits use their own tool."""
     from web_tools.errors import WebSourceError, failure
     from web_tools.paths import atomic_write, publication_lock
@@ -1653,13 +1654,14 @@ async def _write_file(args: dict[str, Any], *, image_source: Path | None = None)
     try:
         result = await asyncio.to_thread(write)
         message = f"File {result['file']} written successfully."
-        return {'result': message, 'error': None}
+        files = [result['file']] if result['changed'] and image_source is None else []
+        return {'result': message, 'error': None, '_written_files': files}
     except (OSError, ValueError, RuntimeError, UnicodeError) as error:
         result = failure(error, operation='file.write', root=PROJECT_ROOT)
         return {'result': '', 'error': json.dumps(result, ensure_ascii=False)}
 
 
-async def _edit_files(args: dict[str, Any]) -> dict[str, Optional[str]]:
+async def _edit_files(args: dict[str, Any]) -> dict[str, Any]:
     """Apply one validated batch under the existing source publication lock."""
     from bot.services.yadreno_admin_file_edits import edit_files, invalid_edits
     from web_tools.errors import failure
@@ -1678,7 +1680,8 @@ async def _edit_files(args: dict[str, Any]) -> dict[str, Optional[str]]:
 
     try:
         result = await asyncio.to_thread(edit)
-        return {'result': json.dumps(result, ensure_ascii=False), 'error': None}
+        return {'result': json.dumps(result, ensure_ascii=False), 'error': None,
+                '_written_files': result['changed_files']}
     except (OSError, ValueError, RuntimeError, UnicodeError) as error:
         return {'result': '', 'error': json.dumps(failure(error, operation='file.edit', root=PROJECT_ROOT), ensure_ascii=False)}
 
@@ -2099,8 +2102,16 @@ async def _run_tool_call(
                 "error": None,
                 "_deferred_restart": True,
             }
-        if tool == "satellite_execute":
-            return await _execute_shell(args, runtime=runtime)
+        if tool in {"satellite_execute", "satellite_run_script"}:
+            custom = PROJECT_ROOT / 'custom_web'
+            before = await asyncio.to_thread(source_syntax.file_stamps, custom)
+            run = _execute_shell if tool == "satellite_execute" else _run_script
+            result = await run(args, runtime=runtime)
+            if before is not None:
+                after = await asyncio.to_thread(source_syntax.file_stamps, custom)
+                if after:
+                    result['_written_files'] = [path for path, stamp in after.items() if before.get(path) != stamp]
+            return result
         if tool == "satellite_write_file":
             if isinstance(args, dict) and "image" in args:
                 try:
@@ -2116,8 +2127,6 @@ async def _run_tool_call(
             return await _write_file(args)
         if tool == "satellite_edit_files":
             return await _edit_files(args)
-        if tool == "satellite_run_script":
-            return await _run_script(args, runtime=runtime)
         if tool == "satellite_sql":
             return await _execute_sql(args, runtime=runtime)
         if tool in CUSTOMIZATION_TOOL_NAMES:
@@ -2172,6 +2181,16 @@ async def _run_tool_call(
     else:
         result = await execute_tool()
 
+    files = result.pop('_written_files', [])
+    if files:
+        issues = await asyncio.to_thread(source_syntax.syntax_issues, PROJECT_ROOT, files)
+        if issues:
+            field = 'error' if result.get('error') else 'result'
+            output = result[field]
+            if tool == 'satellite_edit_files' and not result.get('error') and output.startswith('{'):
+                result[field] = json.dumps({**json.loads(output), 'syntax_errors': issues}, ensure_ascii=False)
+            else:
+                result[field] = 'Syntax in saved Web files:\n' + '\n'.join([*issues, output])
     _log_tool_audit(event, result)
     return result
 

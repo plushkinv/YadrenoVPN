@@ -23,7 +23,7 @@ export default defineConfig({
   root: source, publicDir: resolve(source, 'public'),
   cacheDir: process.env.YADRENO_VITE_CACHE ?? '../tests/.tmp/vite-app', plugins: [react(), developmentApplication(platform, source, metadata.version), {
     name: 'application-descriptor', apply: 'build',
-    closeBundle() {
+    writeBundle() {
       const path = resolve(output, 'application.vite.json');
       const manifest = JSON.parse(readFileSync(path, 'utf8'));
       const entry = Object.values(manifest).find((item: any) => item.isEntry) as any;

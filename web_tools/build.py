@@ -186,10 +186,14 @@ def compile_files(root, runtime, custom, stage, *, build_id, instance_id, toolch
             raise WebPlatformError('The installed compiler exceeded its execution deadline.') from exc
         except subprocess.CalledProcessError as exc:
             log.flush()
-            detail = (stage / 'build.log').read_text(encoding='utf-8', errors='replace')[-4000:]
+            detail = (stage / 'build.log').read_text(encoding='utf-8', errors='replace')
             if exc.returncode in {137, -9} or 'heap out of memory' in detail.lower():
                 raise WebPlatformError('The installed compiler exhausted its memory limit.') from exc
-            raise WebSourceError('web_build_failed', f'Working project did not compile.\n{detail}') from exc
+            # PostCSS identifies the broken stylesheet even when Vite points to its importer.
+            report = detail.partition('error during build:\n')[2] or detail
+            report = report.partition('\n    at ')[0]
+            cause = next((line for line in report.splitlines() if line.startswith('CssSyntaxError: ')), report)
+            raise WebSourceError('web_build_failed', ('Working project did not compile.\n' + cause.strip())[:4000]) from exc
     return customization
 
 
