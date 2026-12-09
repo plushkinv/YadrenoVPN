@@ -30,7 +30,7 @@
   "page.expiry_notification_actions.text": "",
   "page.expiry_notification_actions.button.btn_my_keys": "🔑 My keys",
   "page.expiry_notification_actions.button.btn_back_main": "🈴 Home",
-  "page.help.text": "🔐 This bot provides access to a VPN service.\n\n<b>How it works:</b>\n1. Buy a key through the “Buy a Key” section\n\n2. Install a VPN client for your device:\n\nHiddify or v2rayNG or V2Box\nDetailed instructions for setting up a VPN👇 https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\n\n3. Import the key into the application\n\n4. Connect and enjoy! 🚀\n\n---\nDeveloper @plushkin_blog\n---",
+  "page.help.text": "⛓️ <b><i>This bot provides access to a VPN service.</i></b>\n\n<b>How it works:</b>\n1. Open “Buy a key” to purchase your key.\n\n2. On a phone or tablet, install Happ or INCY. On a computer, install Happ.\n👉 <a href=\"https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\"><i>Step-by-step VPN setup guide</i></a>\n\n3. Open “My keys”, copy your subscription link and import it into the app.\n\n4. Connect and enjoy! ⚡️\n\n• Privacy policy: <a href=\"https://telegra.ph/Politika-konfidencialnosti-11-04-112\">read</a>\n• User agreement: <a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-11-04-65\">read</a>",
   "page.help.button.btn_news": "📢 News",
   "page.help.button.btn_support": "💬 Support",
   "page.help.button.btn_back_main": "🈴 Home",

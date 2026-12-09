@@ -26,12 +26,13 @@ function ImageDownload({ requestId, image }: { requestId: number | string; image
     } catch { setFailed(true); }
     finally { setBusy(false); }
   }
+  const label = _tr("AdminEditor.downloadImage", {p0: image.caption || image.filename});
   if (image.download_url) return <a href={image.download_url} download={image.filename}>
-    <Download aria-hidden="true" />{_tr("AdminEditor.downloadImage", {p0: image.filename})}
+    <Download aria-hidden="true" />{label}
   </a>;
   return <div>
     <Button tone="secondary" disabled={busy} onClick={() => void save()}>
-      <Download aria-hidden="true" />{_tr("AdminEditor.downloadImage", {p0: image.filename})}
+      <Download aria-hidden="true" />{label}
     </Button>
     {failed && <p role="alert">{_tr("AdminEditor.imageUnavailable")}</p>}
   </div>;
@@ -106,7 +107,7 @@ export function AdminEditor({ editor, expanded, onActivate, onAttach, tools, pag
             ? <div className="rich-content" dangerouslySetInnerHTML={{ __html: editor.latest.final.content_html }} />
             : <p>{editor.latest.final.content}</p> : !activity && editor.latest?.progress ? <p>{editor.latest.progress.content}</p> : null}
           {editor.latest?.final?.attachments?.map(image =>
-            <ImageDownload key={editor.latest!.request_id + '/' + image.file_id} requestId={editor.latest!.request_id} image={image} />)}
+            <ImageDownload key={editor.latest!.request_id + '/' + (image.result_id || image.file_id)} requestId={editor.latest!.request_id} image={image} />)}
           {Boolean(editor.latest?.final?.invalid_attachments) && <p role="status">{_tr("AdminEditor.imageUnavailable")}</p>}
           {editor.active && <div className="admin-editor-task">
             <div className="admin-editor-actions">

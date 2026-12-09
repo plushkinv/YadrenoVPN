@@ -30,7 +30,7 @@
   "page.expiry_notification_actions.text": "",
   "page.expiry_notification_actions.button.btn_my_keys": "🔑 マイキー",
   "page.expiry_notification_actions.button.btn_back_main": "🈴 ホーム",
-  "page.help.text": "🔐 このボットは VPN サービスへのアクセスを提供します。\n\n<b>仕組み:</b>\n1. 「キーの購入」セクションからキーを購入します\n\n2. デバイスに VPN クライアントをインストールします:\n\nHiddify、v2rayNG、または V2Box\nVPN セットアップの詳細な手順👇 https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\n\n3. アプリにキーをインポートします。\n\n4. 接続してお楽しみください！ 🚀\n\n---\n開発者 @plushkin_blog\n---",
+  "page.help.text": "⛓️ <b><i>このボットで VPN サービスを利用できます。</i></b>\n\n<b>使い方：</b>\n1. 「キーを購入」でキーを購入します。\n\n2. スマートフォンやタブレットには Happ または INCY を、パソコンには Happ をインストールします。\n👉 <a href=\"https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\"><i>VPN の設定ガイド</i></a>\n\n3. 「マイキー」でサブスクリプションのリンクをコピーし、アプリにインポートします。\n\n4. VPN に接続しましょう！ ⚡️\n\n• プライバシーポリシー：<a href=\"https://telegra.ph/Politika-konfidencialnosti-11-04-112\">読む</a>\n• 利用規約：<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-11-04-65\">読む</a>",
   "page.help.button.btn_news": "📢 ニュース",
   "page.help.button.btn_support": "💬サポート",
   "page.help.button.btn_back_main": "🈴 ホーム",

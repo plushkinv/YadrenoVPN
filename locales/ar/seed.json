@@ -30,7 +30,7 @@
   "page.expiry_notification_actions.text": "",
   "page.expiry_notification_actions.button.btn_my_keys": "🔑 مفاتيحي",
   "page.expiry_notification_actions.button.btn_back_main": "🈴 الرئيسية",
-  "page.help.text": "🔐 يوفر هذا الروبوت إمكانية الوصول إلى خدمة VPN.\n\n<b>كيف يعمل:</b>\n1. قم بشراء مفتاح من خلال قسم \"شراء مفتاح\"\n\n2. قم بتثبيت عميل VPN لجهازك:\n\nHiddify أو v2rayNG أو V2Box\nتعليمات مفصلة لإعداد VPN👇 https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\n\n3. قم باستيراد المفتاح إلى تطبيق\n\n4. اتصل و استمتع! 🚀\n\n---\nالمطوّر @plushkin_blog\n---",
+  "page.help.text": "⛓️ <b><i>يتيح لك هذا البوت الوصول إلى خدمة VPN.</i></b>\n\n<b>طريقة الاستخدام:</b>\n1. اشترِ مفتاحًا من قسم «شراء مفتاح».\n\n2. على الهاتف أو الجهاز اللوحي، ثبّت Happ أو INCY. على الكمبيوتر، ثبّت Happ.\n👉 <a href=\"https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\"><i>دليل إعداد VPN خطوة بخطوة</i></a>\n\n3. افتح قسم «مفاتيحي»، وانسخ رابط الاشتراك ثم استورده في التطبيق.\n\n4. اتصل واستمتع! ⚡️\n\n• سياسة الخصوصية: <a href=\"https://telegra.ph/Politika-konfidencialnosti-11-04-112\">قراءة</a>\n• اتفاقية المستخدم: <a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-11-04-65\">قراءة</a>",
   "page.help.button.btn_news": "📢 الأخبار",
   "page.help.button.btn_support": "💬 الدعم",
   "page.help.button.btn_back_main": "🈴 الرئيسية",

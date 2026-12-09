@@ -9,7 +9,7 @@ from typing import Any
 from bot.services.yadreno_admin_page_validation import (
     _PAGE_BUTTON_FIELDS, _PAGE_BUTTON_COLORS, _PAGE_BUTTON_ACTION_TYPES,
     _PAGE_CREATE_MAX_BUTTONS, _PAGE_CREATE_MAX_BUTTONS_PER_ROW,
-    _normalize_page_create_buttons, _validate_page_button_action,
+    _normalize_page_create_buttons, _validate_page_button_action, require_telegram_media_id,
 )
 from bot.utils.page_renderer import _merge_buttons_by_id, _page_image_value, _page_media_type_value
 from bot.utils.payment_provider_buttons import prepare_payment_provider_buttons
@@ -156,8 +156,9 @@ class PagePatch:
             elif kind == "media.set":
                 image = change["image"]
                 media_type = change["media_type"]
-                if not isinstance(image, str) or not image.strip() or media_type not in {"photo", "video", "animation"}:
-                    raise ValueError("media.set requires image and photo/video/animation media_type")
+                require_telegram_media_id(image)
+                if media_type not in {"photo", "video", "animation"}:
+                    raise ValueError("media.set requires photo/video/animation media_type")
                 if image != _page_image_value(self.row) or media_type != _page_media_type_value(self.row, image):
                     self.row.update(image_custom=image, media_type_custom=media_type)
                     self.content_changed = True

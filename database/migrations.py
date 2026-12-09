@@ -1,8 +1,8 @@
 """Database v134 baseline and subsequent incremental migrations.
 
 The preceding ordered blocking release completes the historical chain through
-v134. Fresh databases start at that same version; installed v134 data is never
-reseeded. Future changes continue with migration 135 and higher.
+v134. Fresh databases start at that baseline. New and existing installations
+then apply the registered incremental migrations.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 134
+LATEST_VERSION = 135
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2166,8 +2166,21 @@ def migration_initial(conn: sqlite3.Connection) -> None:
     logger.info("БД создана (сжатая базовая схема v134)")
 
 
-# Future schema changes start at version 135. Never renumber persisted versions.
-MIGRATIONS = {}
+def migration_135(conn: sqlite3.Connection) -> None:
+    """Refresh the localized stock text of the Telegram home and help pages."""
+    from .db_language import get_installation_language
+
+    language = get_installation_language(conn=conn)
+    for key in ('main', 'help'):
+        text = seed_text(f'page.{key}.text', language)
+        conn.execute(
+            "UPDATE pages SET text_default = ? "
+            "WHERE page_key = ? AND page_kind = 'core' AND text_default IS NOT ?",
+            (text, key, text),
+        )
+
+
+MIGRATIONS = {135: migration_135}
 
 
 def _assert_migration_database_integrity(

@@ -30,7 +30,7 @@
   "page.expiry_notification_actions.text": "",
   "page.expiry_notification_actions.button.btn_my_keys": "🔑 Мои ключи",
   "page.expiry_notification_actions.button.btn_back_main": "🈴 На главную",
-  "page.help.text": "🔐 Этот бот предоставляет доступ к VPN-сервису.\n\n<b>Как это работает:</b>\n1. Купите ключ через раздел «Купить ключ»\n\n2. Установите VPN-клиент для вашего устройства:\n\nHiddify или v2rayNG или V2Box\nПодробная инструкция по настройке VPN👇 https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\n\n3. Импортируйте ключ в приложение\n\n4. Подключайтесь и наслаждайтесь! 🚀\n\n---\nРазработчик @plushkin_blog\n---",
+  "page.help.text": "⛓️ <b><i>Этот бот предоставляет доступ к VPN-сервису.</i></b>\n\n<b>Как это работает:</b>\n1. Купите ключ в разделе «Купить ключ».\n\n2. На телефоне или планшете установите Happ или INCY, на компьютере — Happ.\n👉 <a href=\"https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\"><i>Подробная инструкция по настройке VPN</i></a>\n\n3. В разделе «Мои ключи» скопируйте ссылку на подписку и импортируйте её в приложение.\n\n4. Подключайтесь и наслаждайтесь! ⚡️\n\n• Политика конфиденциальности: <a href=\"https://telegra.ph/Politika-konfidencialnosti-11-04-112\">читать</a>\n• Пользовательское соглашение: <a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-11-04-65\">читать</a>",
   "page.help.button.btn_news": "📢 Новости",
   "page.help.button.btn_support": "💬 Поддержка",
   "page.help.button.btn_back_main": "🈴 На главную",

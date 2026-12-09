@@ -64,9 +64,10 @@ def _public_latest(latest):
         public_final = {'content': final.content, 'viewer_url': final.viewer_url,
                         'rich_markdown': final.rich_markdown, 'request_id': final.request_id}
         if final.attachments:
-            public_final['attachments'] = [{'file_id': item.original.file_id, 'filename': item.original.filename,
+            public_final['attachments'] = [{'result_id': item.result_id, 'file_id': item.original.file_id, 'filename': item.original.filename,
                                              'size_bytes': item.original.size_bytes, 'download_url': item.original.download_url,
-                                             'preview_url': item.recommended.download_url} for item in final.attachments]
+                                             'preview_url': item.recommended.download_url,
+                                             **({'caption': item.caption} if item.caption else {})} for item in final.attachments]
         if final.invalid_attachments:
             public_final['invalid_attachments'] = final.invalid_attachments
     return {'request_id': latest.request_id, 'event': latest.event, 'final': public_final,

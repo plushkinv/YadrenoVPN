@@ -108,6 +108,7 @@ async def deliver_final_images(bot, chat_id, final, *, api_key=None, thread_id=N
             try:
                 async with request.download(session, api_key, image) as original:
                     await bot.send_photo(**target, photo=FSInputFile(original, filename=image.filename),
+                                         caption=attachment.caption, parse_mode=None,
                                          reply_markup=original_image_keyboard(attachment.original.download_url))
                 request.sent(destination, attachment.result_id, confirm=True)
             except (ImageError, TelegramAPIError, OSError) as error:

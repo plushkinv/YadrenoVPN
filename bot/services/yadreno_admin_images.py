@@ -79,6 +79,7 @@ class ImageAttachment:
     result_id: str
     original: HubImage
     recommended: HubImage
+    caption: str | None = None
 
     @classmethod
     def parse(cls, value):
@@ -86,7 +87,11 @@ class ImageAttachment:
             raise ImageError("Invalid image attachment")
         if not re.fullmatch(r"[a-f0-9]{32}", value["result_id"]):
             raise ImageError("Invalid image result ID")
-        return cls(value["result_id"], HubImage.parse(value.get("original")), HubImage.parse(value.get("recommended")))
+        caption = value.get("caption")
+        if not isinstance(caption, str) or len(caption.encode("utf-16-le", errors="surrogatepass")) > 2048:
+            caption = None
+        return cls(value["result_id"], HubImage.parse(value.get("original")),
+                   HubImage.parse(value.get("recommended")), caption or None)
 
 
 def _key(actor, topic):

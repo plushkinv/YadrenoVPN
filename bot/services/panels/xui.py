@@ -533,6 +533,17 @@ class XUIClient(BaseVPNClient):
             rows = rows.get("items") or rows.get("rows") or rows.get("tokens") or []
         return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
+    async def _get_csrf_token(self) -> str:
+        csrf_payload = await self._cookie_json("GET", "/csrf-token")
+        csrf_token = csrf_payload.get("obj")
+        if not isinstance(csrf_token, str) or not csrf_token:
+            raise PanelRequestError(
+                PanelErrorKind.AUTH_BOOTSTRAP_FAILED,
+                endpoint="/csrf-token",
+                detail="CSRF token is missing",
+            )
+        return csrf_token
+
     async def _bootstrap_candidate_token(self) -> str:
         if not self._has_password_credentials():
             raise PanelRequestError(
@@ -542,15 +553,6 @@ class XUIClient(BaseVPNClient):
             )
 
         await self._reset_cookie_session()
-        csrf_payload = await self._cookie_json("GET", "/csrf-token")
-        csrf_token = csrf_payload.get("obj")
-        if not isinstance(csrf_token, str) or not csrf_token:
-            raise PanelRequestError(
-                PanelErrorKind.AUTH_BOOTSTRAP_FAILED,
-                endpoint="/csrf-token",
-                detail="CSRF token is missing",
-            )
-
         await self._cookie_json(
             "POST",
             "/login",
@@ -558,8 +560,10 @@ class XUIClient(BaseVPNClient):
                 "username": str(self.server.get("login") or ""),
                 "password": str(self.server.get("password") or ""),
             },
-            csrf_token=csrf_token,
+            csrf_token=await self._get_csrf_token(),
         )
+        # 3X-UI 3.12.0 clears the anonymous session's CSRF token on login.
+        csrf_token = await self._get_csrf_token()
         token_list = await self._cookie_json(
             "GET",
             "/panel/api/setting/apiTokens",

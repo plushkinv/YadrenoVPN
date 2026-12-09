@@ -30,7 +30,7 @@
   "page.expiry_notification_actions.text": "",
   "page.expiry_notification_actions.button.btn_my_keys": "🔑 我的密钥",
   "page.expiry_notification_actions.button.btn_back_main": "🈴首页",
-  "page.help.text": "🔐 该机器人提供对 VPN 服务的访问。\n\n<b>工作原理：</b>\n1. 通过“购买密钥”部分购买密钥\n\n2. 为您的设备安装 VPN 客户端：\n\nHiddify 或 v2rayNG 或 V2Box\n设置 VPN 的详细说明👇 https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\n\n3. 将密钥导入应用\n\n4. 连接后即可使用！ 🚀\n\n---\n开发者 @plushkin_blog\n---",
+  "page.help.text": "⛓️ <b><i>本机器人提供 VPN 服务。</i></b>\n\n<b>使用方法：</b>\n1. 在“购买密钥”中购买密钥。\n\n2. 在手机或平板电脑上安装 Happ 或 INCY，在电脑上安装 Happ。\n👉 <a href=\"https://telegra.ph/Kak-nastroit-VPN-Gajd-za-2-minuty-01-23\"><i>VPN 设置详细指南</i></a>\n\n3. 打开“我的密钥”，复制订阅链接，然后将其导入应用。\n\n4. 连接 VPN，开始使用吧！ ⚡️\n\n• 隐私政策：<a href=\"https://telegra.ph/Politika-konfidencialnosti-11-04-112\">阅读</a>\n• 用户协议：<a href=\"https://telegra.ph/Polzovatelskoe-soglashenie-11-04-65\">阅读</a>",
   "page.help.button.btn_news": "📢 新闻",
   "page.help.button.btn_support": "💬 支持",
   "page.help.button.btn_back_main": "🈴首页",

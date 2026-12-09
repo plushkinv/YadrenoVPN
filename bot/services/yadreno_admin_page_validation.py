@@ -253,6 +253,14 @@ def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[st
     return normalized
 
 
+def require_telegram_media_id(image: Any) -> None:
+    """Validate a new opaque Telegram reference before writing a page override."""
+    if (not isinstance(image, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', image)
+            or image.startswith('file_')):
+        raise ValueError('image must be a Telegram file_id from this bot; '
+                         'for a generated photo use page.patch media.set with image_file_id')
+
+
 def _normalize_page_create_payload(page_key: str, value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TypeError('page is required and must be an object')
@@ -263,8 +271,8 @@ def _normalize_page_create_payload(page_key: str, value: Any) -> dict[str, Any]:
     if not isinstance(text, str) or not text.strip():
         raise ValueError('page.text must be a non-empty string')
     image = value.get('image')
-    if image is not None and (not isinstance(image, str) or not image.strip()):
-        raise ValueError('page.image must be a non-empty string or null')
+    if image is not None:
+        require_telegram_media_id(image)
     media_type = value.get('media_type')
     if image is None:
         if media_type is not None:
