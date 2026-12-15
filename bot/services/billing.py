@@ -999,7 +999,9 @@ async def create_cardlink_payment(
     amount_rub: float,
     order_id: str,
     description: str,
-    bot_name: str
+    bot_name: str,
+    *,
+    provider_id: str = 'cardlink',
 ) -> Dict[str, Any]:
     """
     Creates a bill in the Cardlink API.
@@ -1030,10 +1032,10 @@ async def create_cardlink_payment(
         ValueError: If credentials are not configured
         RuntimeError: If the API returned an error
     """
-    shop_id, api_token = get_cardlink_credentials()
+    shop_id, api_token = get_cardlink_credentials(provider_id)
     if not shop_id or not api_token:
         raise _payment_configuration_error(
-            'cardlink',
+            provider_id,
             _tr('billing.create_cardlink_payment.1'),
         )
 
@@ -1045,7 +1047,7 @@ async def create_cardlink_payment(
     form.add_field("type", "normal")
     form.add_field("description", description[:255])
     form.add_field("name", description[:100])
-    return_url = build_payment_return_url(bot_name, 'cardlink', order_id)
+    return_url = build_payment_return_url(bot_name, provider_id, order_id)
     form.add_field("return_url", return_url)
     form.add_field("success_url", return_url)
     form.add_field("fail_url", return_url)
@@ -1059,7 +1061,7 @@ async def create_cardlink_payment(
     url = f"{CARDLINK_API_URL}/api/v1/bill/create"
 
     data = await _payment_api_json_request(
-        provider='cardlink',
+        provider=provider_id,
         operation='create',
         order_id=order_id,
         method='POST',
@@ -1081,7 +1083,7 @@ async def create_cardlink_payment(
     )
     if not bill_id or not qr_url:
         raise _payment_contract_error(
-            'cardlink', 'create', order_id,
+            provider_id, 'create', order_id,
             _tr('billing.create_cardlink_payment.2'),
         )
 
@@ -1115,6 +1117,7 @@ async def check_cardlink_payment_status(
     bill_id: str,
     *,
     order_id: Optional[str] = None,
+    provider_id: str = 'cardlink',
 ) -> str:
     """
     Checks Cardlink account status.
@@ -1136,10 +1139,10 @@ async def check_cardlink_payment_status(
         ValueError: If credentials are not configured
         RuntimeError: If the API returned an error
     """
-    shop_id, api_token = get_cardlink_credentials()
+    shop_id, api_token = get_cardlink_credentials(provider_id)
     if not shop_id or not api_token:
         raise _payment_configuration_error(
-            'cardlink',
+            provider_id,
             _tr('billing.create_cardlink_payment.1'),
         )
 
@@ -1152,7 +1155,7 @@ async def check_cardlink_payment_status(
     params = {"id": bill_id}
 
     data = await _payment_api_json_request(
-        provider='cardlink',
+        provider=provider_id,
         operation='check',
         order_id=order_id or bill_id,
         method='GET',
@@ -1166,7 +1169,7 @@ async def check_cardlink_payment_status(
     payload = nested if isinstance(nested, dict) else data
     if not isinstance(payload, dict) or not payload.get('status'):
         raise _payment_contract_error(
-            'cardlink', 'check', order_id or bill_id,
+            provider_id, 'check', order_id or bill_id,
             _tr('billing.check_cardlink_payment_status.1'),
         )
     status = str(payload['status']).upper()

@@ -22,15 +22,7 @@ from database.requests import (
     get_referral_reward_type,
     get_base_currency,
     get_user_internal_id,
-    is_cardlink_configured,
-    is_cards_configured,
-    is_crypto_configured,
-    is_cryptobot_configured,
-    is_platega_configured,
     is_referral_enabled,
-    is_stars_enabled,
-    is_wata_configured,
-    is_yookassa_qr_configured,
 )
 
 router = Router()
@@ -140,42 +132,10 @@ def _balance_spending_enabled() -> bool:
 
 
 def _topup_provider_configured(telegram_id: int) -> bool:
-    from core.payment_provider_specs import INTERNATIONAL_PROVIDERS
-    from database.requests import is_gateway_configured
-    if any(is_gateway_configured(pid) for pid in INTERNATIONAL_PROVIDERS):
-        return True
-    if any((
-        is_crypto_configured(),
-        is_cryptobot_configured(),
-        is_stars_enabled(),
-        is_cards_configured(),
-        is_yookassa_qr_configured(),
-        is_wata_configured(),
-        is_platega_configured(),
-        is_cardlink_configured(),
-    )):
-        return True
-    try:
-        from bot.utils.payment_provider_registry import (
-            is_payment_provider_enabled,
-            list_payment_providers,
-        )
-
-        user_id = get_user_internal_id(telegram_id)
-        return any(
-            PURPOSE_BALANCE_TOPUP in provider.supported_purposes
-            and is_payment_provider_enabled(
-                provider.provider_id,
-                {
-                    'user_id': user_id,
-                    'telegram_id': telegram_id,
-                    'purpose': PURPOSE_BALANCE_TOPUP,
-                },
-            )
-            for provider in list_payment_providers()
-        )
-    except Exception:
-        return False
+    from bot.services.payment_provider_adapters import has_available_payment_method
+    return has_available_payment_method(
+        PURPOSE_BALANCE_TOPUP, telegram_id=telegram_id, user_id=get_user_internal_id(telegram_id),
+    )
 
 
 register_core_action_executor(

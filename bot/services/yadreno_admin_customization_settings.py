@@ -45,10 +45,12 @@ def setting_contract(key: str) -> dict[str, Any]:
             message_text={'type': 'string', 'non_blank': True, 'max_length': 4096,
                           'required_when_rows_nonempty': True},
             rows={'type': 'array', 'items': 'non_empty_button_array', 'empty_disables': True},
-            button={'fields': ['label', 'command'], 'label_max_length': reply_keyboard.MAX_LABEL_LENGTH,
+            button={'fields': list(reply_keyboard.BUTTON_FIELDS), 'label_max_length': reply_keyboard.MAX_LABEL_LENGTH,
                     'label_single_line': True, 'label_normalization': 'strip', 'unique_labels': True,
                     'command_pattern': reply_keyboard.COMMAND_PATTERN,
-                    'slash_label_must_match_command': True},
+                    'slash_label_must_match_command': True,
+                    'icon_custom_emoji_id': {'type': 'string', 'required': False, 'nullable': True,
+                                             'ascii_digits': True, 'min_length': 1}},
         )
         return {'value_type': 'json_string', 'normalization': 'none', 'constraints': constraints,
                 'allowed_commands': reply_keyboard.available_commands(), 'restart_required': False}

@@ -31,6 +31,7 @@ from database.requests import (
     toggle_server_group
 )
 from bot.utils.admin import is_admin
+from bot.utils.admin_videos import SERVER_CONNECTION, video_guides
 from bot.utils.admin_dialog import (
     render_admin_dialog,
     render_admin_dialog_from_input,
@@ -381,7 +382,7 @@ async def render_add_auth_method(
     return await render_admin_dialog(
         message,
         state,
-        _tr('servers.render_add_auth_method.1'),
+        _tr('servers.render_add_auth_method.1', videos=video_guides(SERVER_CONNECTION)),
         reply_markup=add_server_auth_method_kb(),
     )
 

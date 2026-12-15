@@ -10,7 +10,7 @@ from bot.services.exchange_rate import (
     provider_units_to_base_minor,
 )
 from bot.services.money import format_money_minor, payment_type_currency
-from core.payment_provider_specs import INTERNATIONAL_PROVIDERS
+from core.payment_provider_specs import CARDLINK_PROFILES, INTERNATIONAL_PROVIDERS
 
 from database.requests import (
     apply_promo_for_order,
@@ -27,7 +27,7 @@ from database.requests import (
 
 logger = logging.getLogger(__name__)
 
-RUB_PAYMENT_TYPES = {"cards", "yookassa_qr", "wata", "platega", "cardlink", "balance"}
+RUB_PAYMENT_TYPES = {"cards", "yookassa_qr", "wata", "platega", *CARDLINK_PROFILES, "balance"}
 
 PAYMENT_MINIMUMS = {
     "crypto": 1,
@@ -37,7 +37,7 @@ PAYMENT_MINIMUMS = {
     "yookassa_qr": 100,
     "wata": 1000,
     "platega": 1000,
-    "cardlink": 1000,
+    **dict.fromkeys(CARDLINK_PROFILES, 1000),
     "balance": 0,
 }
 
@@ -48,7 +48,7 @@ PAYMENT_MINIMUM_LABELS = {
     "yookassa_qr": "1 ₽",
     "wata": "10 ₽",
     "platega": "10 ₽",
-    "cardlink": "10 ₽",
+    **dict.fromkeys(CARDLINK_PROFILES, "10 ₽"),
     "balance": "0 ₽",
 }
 

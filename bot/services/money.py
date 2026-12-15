@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 from typing import Any, Mapping
 
 from database.requests import get_base_currency, get_currency_rate, list_currency_rates
-from core.payment_provider_specs import INTERNATIONAL_PROVIDERS, REGIONAL_CURRENCY_EXPONENTS
+from core.payment_provider_specs import CARDLINK_PROFILES, INTERNATIONAL_PROVIDERS, REGIONAL_CURRENCY_EXPONENTS
 
 BASE_CURRENCIES = frozenset({'RUB', 'USD'})
 CURRENCY_EXPONENTS: Mapping[str, int] = {
@@ -25,7 +25,7 @@ CURRENCY_SYMBOLS: Mapping[str, str] = {
 _BUILTIN_PAYMENT_CURRENCIES: Mapping[str, str] = {
     'balance': 'BASE',
     'cards': 'RUB',
-    'cardlink': 'RUB',
+    **dict.fromkeys(CARDLINK_PROFILES, 'RUB'),
     'crypto': 'USDT',
     'cryptobot': 'BASE',
     'demo': 'RUB',

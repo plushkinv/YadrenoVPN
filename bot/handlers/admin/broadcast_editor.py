@@ -102,6 +102,10 @@ async def _finish_exit(callback: CallbackQuery, state: FSMContext) -> None:
     telegram_id = callback.from_user.id
     await _close_hub_editor_lane(telegram_id)
     await asyncio.to_thread(discard_broadcast_editor_stage, telegram_id)
+    if callback.data in {"yaa_broadcast_exit", "yaa_broadcast_exit_save", "yaa_broadcast_exit_discard"}:
+        from bot.handlers.user.start import show_home_from_button
+        await show_home_from_button(callback, state, force_new=True)
+        return
     await state.set_state(AdminStates.broadcast_menu)
     await render_broadcast_menu(callback.message)
     await callback.answer(_tr('broadcast_editor.finish_exit.1'))
@@ -207,6 +211,7 @@ async def broadcast_editor_launch(callback: CallbackQuery, bot: Bot) -> None:
     await callback.answer(_tr('broadcast_editor.broadcast_editor_launch.6'))
 
 
+@router.callback_query(F.data == "yaa_broadcast_exit")
 @router.callback_query(F.data == "broadcast_editor_exit")
 async def broadcast_editor_exit(callback: CallbackQuery, state: FSMContext) -> None:
     """Exit immediately when clean, or ask how to handle unsaved edits."""
@@ -220,11 +225,13 @@ async def broadcast_editor_exit(callback: CallbackQuery, state: FSMContext) -> N
     await safe_edit_or_send(
         callback.message,
         _tr('broadcast_editor.broadcast_editor_exit.1'),
-        reply_markup=broadcast_editor_dirty_exit_kb(),
+        reply_markup=broadcast_editor_dirty_exit_kb(from_report=callback.data == "yaa_broadcast_exit"),
+        force_new=callback.data == "yaa_broadcast_exit",
     )
     await callback.answer()
 
 
+@router.callback_query(F.data == "yaa_broadcast_exit_save")
 @router.callback_query(F.data == "broadcast_editor_exit_save")
 async def broadcast_editor_exit_save(callback: CallbackQuery, state: FSMContext) -> None:
     """Save staged changes and leave the editor."""
@@ -236,13 +243,14 @@ async def broadcast_editor_exit_save(callback: CallbackQuery, state: FSMContext)
         await safe_edit_or_send(
             callback.message,
             _state_error_text(result),
-            reply_markup=broadcast_editor_dirty_exit_kb(),
+            reply_markup=broadcast_editor_dirty_exit_kb(from_report=callback.data == "yaa_broadcast_exit_save"),
         )
         await callback.answer(_tr('broadcast_editor.broadcast_editor_exit_save.1'), show_alert=True)
         return
     await _finish_exit(callback, state)
 
 
+@router.callback_query(F.data == "yaa_broadcast_exit_discard")
 @router.callback_query(F.data == "broadcast_editor_exit_discard")
 async def broadcast_editor_exit_discard(callback: CallbackQuery, state: FSMContext) -> None:
     """Discard staged changes and leave the editor."""

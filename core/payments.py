@@ -98,7 +98,6 @@ async def select_method(account, order_id, payment_type, *, _automatic=False):
             raise CoreError('payment_preparation_pending', retryable=True)
         if payment_type != prepared['payment_type']:
             raise CoreError('quote_changed')
-        require_method(account, intent, payment_type)
         if intent.purpose == 'key_renewal':
             owned_key(account, intent.vpn_key_id, mutation=True)
         provider_binding = db.get_payment_provider_order(order_id)
@@ -106,13 +105,14 @@ async def select_method(account, order_id, payment_type, *, _automatic=False):
         pending_creation = (provider_binding and payment_type in INTERNATIONAL_PROVIDERS
                             and not provider_binding.get('provider_payment_id'))
         if not provider_binding or pending_creation:
+            require_method(account, intent, payment_type)
             with bind_account_context(account):
                 if _automatic and intent.purpose == 'key_purchase':
                     from core.extension_key_terms import select_server
-                    terms = db.get_payment_order_terms(order_id)
-                    if not terms:
+                    tariff = db.get_order_access_tariff(order_id)
+                    if not tariff:
                         raise CoreError('order_unavailable')
-                    target = select_server(terms['tariff'], terms['tariff'].get('provision_server_id'))
+                    target = select_server(tariff, tariff.get('provision_server_id'))
                     db.select_automatic_order_server(order_id, account.account_id, target)
                 price = _payment_quote(intent, prepared['quote'])
                 use_balance_only = payment_type == 'balance' or (price.payable_amount_minor == 0 and prepared['balance_deduct_minor'] > 0)
@@ -139,7 +139,8 @@ async def select_method(account, order_id, payment_type, *, _automatic=False):
                             raise CoreError('payment_creation_unknown')
                     try:
                         if adapter.presentation == 'telegram_invoice':
-                            await _telegram_invoice(account, intent, price, _automatic=_automatic)
+                            from core.telegram_payments import create_invoice_link
+                            await create_invoice_link(account, intent, price, _extension=_automatic)
                         else:
                             await create_provider_invoice(intent, price, telegram_id=account.telegram_id, bot_username='')
                     except CoreError:
@@ -153,15 +154,6 @@ async def select_method(account, order_id, payment_type, *, _automatic=False):
         if intent.provider_confirmed_at or (provider and provider['status'] == 'succeeded'):
             await _complete(account, order_id)
         return order_status(account, order_id)
-
-
-async def _telegram_invoice(account, intent, price, *, _automatic=False):
-    """Mini App invoices use the existing Telegram adapter and unchanged settlement."""
-    if (account.source != 'mini_app' and not _automatic) or account.telegram_id is None or account.source == 'site':
-        raise CoreError('payment_method_unavailable')
-    # Implemented with the shared Telegram invoice builder in the Mini App adapter.
-    from core.telegram_payments import create_invoice_link
-    await create_invoice_link(account, intent, price, _extension=_automatic)
 
 
 async def check_order(account, order_id):

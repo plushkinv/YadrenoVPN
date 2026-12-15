@@ -3,10 +3,10 @@ from database import requests as db
 
 
 def order_tariff(order_id: str, tariff_id: int | None):
-    terms = db.get_payment_order_terms(order_id)
-    if terms is not None:
-        return dict(terms['tariff']) if tariff_id else None
-    return db.get_tariff_by_id(tariff_id) if tariff_id else None
+    if not tariff_id:
+        return None
+    tariff = db.get_order_access_tariff(order_id)
+    return tariff if tariff is not None else db.get_tariff_by_id(tariff_id)
 
 
 def key_servers(key: dict):

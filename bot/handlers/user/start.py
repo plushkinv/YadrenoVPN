@@ -189,17 +189,22 @@ async def cmd_start(message: Message, state: FSMContext, command: CommandObject)
         logger.error(f'Error sending start message to {user_id}: {e}')
 
 
+@router.callback_query(F.data == 'yaa_report_exit')
 @router.callback_query(F.data == 'start')
 async def callback_start(callback: CallbackQuery, state: FSMContext):
     """Return to the main screen using the button."""
+    await show_home_from_button(callback, state, force_new=getattr(callback, "data", None) == "yaa_report_exit")
+
+
+async def show_home_from_button(callback: CallbackQuery, state: FSMContext, *, force_new: bool):
     user_id = callback.from_user.id
     if is_user_banned(user_id):
-        await render_access_blocked_page(callback)
+        await render_access_blocked_page(callback, force_new=force_new)
         await callback.answer()
         return
     await state.clear()
 
-    rendered = await _render_main_page(callback)
+    rendered = await _render_main_page(callback, force_new=force_new)
     if rendered:
         await callback.answer()
 

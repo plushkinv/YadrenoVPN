@@ -439,6 +439,7 @@ def register_payment_provider(
     is_enabled=True,
     auto_check_interval_seconds: int | None = 300,
     supported_purposes: list[str] | tuple[str, ...] | set[str] | frozenset[str] | None = None,
+    channel: str = 'all',
     metadata: dict | None = None,
     replace: bool = False,
 ) -> None:
@@ -470,6 +471,7 @@ def register_payment_provider(
         ),
         auto_check_interval_seconds=auto_check_interval_seconds,
         supported_purposes=supported_purposes,
+        channel=channel,
         metadata=metadata,
         replace=replace,
     )
@@ -635,6 +637,8 @@ def get_custom_extensions_diagnostics(
     enabled: bool | None = None,
 ) -> dict[str, Any]:
     """Returns a read-only snapshot for admin diagnostics of extensions."""
+    from core.payment_provider_specs import PAYMENT_CHANNELS
+    from bot.services.payment_provider_adapters import provider_channels
     from database.requests import get_page_classification_diagnostics, get_setting
     from core.extensions.registry import inspect_modules
     from bot.utils.extension_inputs import input_capabilities
@@ -765,6 +769,7 @@ def get_custom_extensions_diagnostics(
         'panel_capabilities': panel_capabilities(),
         'finance_capabilities': {
             'contract_version': 1,
+            'provider_channels': {'values': list(PAYMENT_CHANNELS), 'providers': provider_channels()},
             'payment_read_access': 'installation', 'promo_management_access': 'installation',
             'pricing_modes': ['provider', 'base'],
             'methods': [

@@ -28,6 +28,7 @@ __all__ = [
     'admin_logs_menu_kb',
     'stop_bot_confirm_kb',
     'bot_settings_kb',
+    'maintenance_kb',
     'device_limit_mode_kb',
     'extensions_diagnostics_kb',
     'extensions_details_kb',

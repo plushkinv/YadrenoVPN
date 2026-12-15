@@ -74,7 +74,7 @@ def broadcast_confirm_kb(user_count: int, token: str = "") -> InlineKeyboardMark
     return builder.as_markup()
 
 
-def broadcast_editor_kb() -> InlineKeyboardMarkup:
+def broadcast_editor_kb(*, from_report: bool = False) -> InlineKeyboardMarkup:
     """Trusted local controls shown after each broadcast-editor response."""
     builder = InlineKeyboardBuilder()
     builder.row(
@@ -82,23 +82,23 @@ def broadcast_editor_kb() -> InlineKeyboardMarkup:
         InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_editor_kb.2'), callback_data="broadcast_editor_save"),
     )
     builder.row(InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_editor_kb.3'), callback_data="broadcast_editor_launch"))
-    builder.row(InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_editor_kb.4'), callback_data="broadcast_editor_exit"))
+    builder.row(InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_editor_kb.4'), callback_data="yaa_broadcast_exit" if from_report else "broadcast_editor_exit"))
     return builder.as_markup()
 
 
-def broadcast_editor_dirty_exit_kb() -> InlineKeyboardMarkup:
+def broadcast_editor_dirty_exit_kb(*, from_report: bool = False) -> InlineKeyboardMarkup:
     """Resolve unsaved staged edits before leaving the editor lane."""
     builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(
             text=_tr('admin_broadcast.broadcast_editor_dirty_exit_kb.1'),
-            callback_data="broadcast_editor_exit_save",
+            callback_data="yaa_broadcast_exit_save" if from_report else "broadcast_editor_exit_save",
         )
     )
     builder.row(
         InlineKeyboardButton(
             text=_tr('admin_broadcast.broadcast_editor_dirty_exit_kb.2'),
-            callback_data="broadcast_editor_exit_discard",
+            callback_data="yaa_broadcast_exit_discard" if from_report else "broadcast_editor_exit_discard",
         )
     )
     builder.row(

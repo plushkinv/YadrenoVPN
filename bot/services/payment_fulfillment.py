@@ -19,7 +19,6 @@ from database.requests import (
     fulfill_balance_topup_once,
     fulfill_key_purchase_once,
     fulfill_key_renewal_once,
-    get_tariff_by_id,
     is_payment_effect_completed,
     mark_payment_provider_confirmed,
     prepare_failed_payment_fulfillment_retry,
@@ -33,6 +32,7 @@ from bot.services.payment_intents import (
     PaymentResult,
     load_payment_intent,
 )
+from bot.services.order_terms import order_tariff
 
 logger = logging.getLogger(__name__)
 _fulfillment_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -204,12 +204,11 @@ async def _apply_purpose(intent) -> dict[str, Any]:
             currency=intent.base_currency,
         )
 
-    tariff_id = int(payload.get('tariff_id') or intent.tariff_id or 0)
-    from database.requests import get_payment_order_terms
-    terms = get_payment_order_terms(intent.order_id)
-    tariff = dict(terms['tariff']) if terms is not None else get_tariff_by_id(tariff_id)
+    bound_tariff_id = int(intent.tariff_id or payload.get('tariff_id') or 0)
+    tariff = order_tariff(intent.order_id, bound_tariff_id)
     if not tariff:
         return {'ok': False, 'reason': 'tariff_not_found'}
+    tariff_id = int(tariff.get('id') or bound_tariff_id)
     days = int(tariff.get('duration_days') or 0)
     traffic_limit = int(tariff.get('traffic_limit_gb') or 0) * (1024 ** 3)
 

@@ -14,7 +14,7 @@ from bot.services.yadreno_admin_page_validation import (
 from bot.utils.page_renderer import _merge_buttons_by_id, _page_image_value, _page_media_type_value
 from bot.utils.payment_provider_buttons import prepare_payment_provider_buttons
 from bot.utils.text import TELEGRAM_CAPTION_LIMIT, TELEGRAM_TEXT_LIMIT, html_to_plain_text
-from database.page_button_styles import validate_page_item_colors
+from database.page_button_styles import require_emoji_id, validate_page_item_colors
 
 
 PAGE_CHANGE_FIELDS = {
@@ -33,14 +33,6 @@ def require_label(value: Any) -> None:
         raise ValueError("button label must contain 1 to 64 characters")
     if any(character in value for character in ("\n", "\r", "<", ">")):
         raise ValueError("button label must be plain single-line text")
-
-
-def require_emoji_id(value: Any) -> None:
-    """Accept only Telegram's decimal string identifier or explicit clearing."""
-    if value is not None and (
-        not isinstance(value, str) or not value.isascii() or not value.isdecimal()
-    ):
-        raise ValueError("icon_custom_emoji_id must be a numeric string or null")
 
 
 def _buttons(raw: Any) -> list[dict[str, Any]]:

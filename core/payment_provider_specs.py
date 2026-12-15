@@ -1,5 +1,28 @@
 """Built-in provider configuration facts, independent of runtime and storage."""
 
+from typing import Literal
+
+from core.context import AccountSource
+
+PaymentChannel = Literal['all', 'telegram', 'site']
+PAYMENT_CHANNELS = ('all', 'telegram', 'site')
+CARDLINK_PROFILES = {'cardlink': 'Cardlink', 'cardlink_web': 'cardlink-web'}
+
+
+def channel_allows(channel: PaymentChannel, source: AccountSource, telegram_id: int | None = None,
+                   *, order_source: AccountSource | None = None) -> bool:
+    """Check the entry point and the original channel of a prepared order."""
+    if source == 'system' and order_source:
+        source = order_source
+    if channel == 'telegram':
+        return order_source != 'site' and (
+            source in ('telegram', 'mini_app') or (source == 'system' and telegram_id is not None)
+        )
+    if channel == 'site':
+        return source == 'site' and order_source not in ('telegram', 'mini_app')
+    return channel == 'all'
+
+
 INTERNATIONAL_PROVIDERS = {
     'nowpayments': ('NOWPayments', '🪙', ('api_key', 'email', 'password')),
     'stripe': ('Stripe', '💳', ('secret_key',)),
@@ -7,10 +30,9 @@ INTERNATIONAL_PROVIDERS = {
     'paytabs': ('PayTabs', '💳', ('profile_id', 'server_key', 'region')),
     'myfatoorah': ('MyFatoorah', '💳', ('api_token', 'region', 'currency')),
 }
-BUILTIN_PROVIDER_IDS = (
-    'stars', 'cryptobot', 'crypto', 'cards', 'yookassa_qr', 'wata', 'platega',
-    'cardlink', 'demo', *INTERNATIONAL_PROVIDERS,
-)
+_V134_LEGACY_IDS = ('stars', 'cryptobot', 'crypto', 'cards', 'yookassa_qr', 'wata', 'platega', 'cardlink', 'demo')
+_V134_GATEWAY_IDS = ('nowpayments', 'stripe', 'paypal', 'paytabs', 'myfatoorah')
+BUILTIN_PROVIDER_IDS = (*_V134_LEGACY_IDS, *INTERNATIONAL_PROVIDERS, 'cardlink_web')
 REGIONAL_CURRENCY_EXPONENTS = {
     'AED': 2, 'SAR': 2, 'QAR': 2, 'EGP': 2,
     'BHD': 3, 'KWD': 3, 'OMR': 3, 'JOD': 3,
@@ -56,10 +78,12 @@ def default_admin_visibility(provider_id: str, language: str) -> bool:
 
 
 def payment_setting_defaults(language: str) -> dict[str, str]:
+    """Localized defaults of the v134 baseline. Later migrations own their new settings."""
     values = {admin_visibility_key(pid): str(int(default_admin_visibility(pid, language)))
-              for pid in BUILTIN_PROVIDER_IDS}
+              for pid in (*_V134_LEGACY_IDS, *_V134_GATEWAY_IDS)}
     values.update(cards_currency='RUB', cards_yookassa_receipt='1')
-    for pid, (_, _, fields) in INTERNATIONAL_PROVIDERS.items():
+    for pid in _V134_GATEWAY_IDS:
+        fields = INTERNATIONAL_PROVIDERS[pid][2]
         values[f'{pid}_enabled'] = '0'
         values.update({f'{pid}_{field}': '' for field in fields})
     values['paypal_environment'] = 'live'

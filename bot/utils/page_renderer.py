@@ -1349,7 +1349,7 @@ async def deliver_page_prepare_outcome(
         await deliver_page_prepare_outcome(
             target,
             fallback_outcome,
-            force_new=isinstance(target, Message),
+            force_new=force_new or isinstance(target, Message),
             send_func=send_func,
             fallback_context=fallback_context,
             remember_context=remember_context,

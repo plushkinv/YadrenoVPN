@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 135
+LATEST_VERSION = 137
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2180,7 +2180,48 @@ def migration_135(conn: sqlite3.Connection) -> None:
         )
 
 
-MIGRATIONS = {135: migration_135}
+def migration_136(conn: sqlite3.Connection) -> None:
+    """Add an independent, initially empty website shop and its editable labels."""
+    from .db_language import get_installation_language
+
+    conn.executemany("INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)", (
+        ('cardlink_web_enabled', '0'), ('cardlink_web_shop_id', ''), ('cardlink_web_api_token', ''),
+        ('payment_admin_visible_cardlink_web', '1'),
+    ))
+    language = get_installation_language(conn=conn)
+    button_id = 'btn_intent_provider_cardlink_web'
+    for page_key in ('payment_method_select', 'payment_method_select_renewal',
+                     'payment_method_select_surcharge', 'payment_method_select_topup'):
+        page = conn.execute("SELECT buttons_default FROM pages WHERE page_key=? AND page_kind='core'", (page_key,)).fetchone()
+        if not page:
+            continue
+        try:
+            buttons = json.loads(page[0])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(buttons, list) or not all(isinstance(item, dict) for item in buttons):
+            continue
+        if any(item.get('id') == button_id for item in buttons):
+            continue
+        anchor = next((item for item in buttons if item.get('id') == 'btn_intent_provider_cardlink'), {})
+        row = anchor.get('row', 6)
+        if type(row) is not int:
+            row = 6
+        cols = [b['col'] for b in buttons if b.get('row') == row and type(b.get('col')) is int]
+        buttons.append({'id': button_id, 'label': seed_text(f'page.{page_key}.button.{button_id}', language),
+                        'color': 'secondary', 'row': row, 'col': max(cols, default=-1) + 1,
+                        'is_hidden': False, 'action_type': 'system', 'action_value': None})
+        conn.execute('UPDATE pages SET buttons_default=? WHERE page_key=?',
+                     (json.dumps(buttons, ensure_ascii=False), page_key))
+
+
+def migration_137(conn: sqlite3.Connection) -> None:
+    """Restore active key terms left behind by earlier tariff group deletions."""
+    from .db_order_terms import _move_deleted_group_entitlements
+    _move_deleted_group_entitlements(conn)
+
+
+MIGRATIONS = {135: migration_135, 136: migration_136, 137: migration_137}
 
 
 def _assert_migration_database_integrity(

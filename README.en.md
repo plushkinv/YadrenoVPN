@@ -29,7 +29,7 @@
 
 | 🛡 Bot features | 💳 Payments and finance |
 | :--- | :--- |
-| ⚡ **Installation and setup in 3 clicks** (our main advantage!)<br><br>🚀 **All popular protocols:** VLESS (Reality, WS, gRPC), VMess, Trojan, Shadowsocks<br>🎁 **Trial subscriptions:** a configurable free trial for new customers<br>📂 **Server groups and plans:** flexible subscription tiers, such as Basic and Premium<br>🌍 **Multiple servers in one subscription:** through a 3x-ui master panel and nodes<br>🔗 **Referral program (up to 3 levels):** rewards as bonus days or internal account credit<br>🎟 **Promo codes, promotional links and coupons:** discounts, campaign tracking and single-use codes<br>🔔 **Smart broadcasts and automatic notifications:** subscription expiry reminders<br>👥 **Full control:** server statistics, limit resets and key management directly in the Telegram admin panel | 💰 **Payment options:**<br>• 💳 **Cards:** Cardlink, WATA, Platega<br>• 🪙 **Cryptocurrency:** CryptoBot (USDT, TON and more)<br>• ⭐ **Telegram Stars and TG Payments**<br>• 🌐 **NOWPayments, Stripe, PayPal, PayTabs, MyFatoorah**<br><br>💱 **RUB/USD base currency:** one plan price with automatic amount calculation for payment methods<br>🛒 **Unified internal balance:** user top-ups are available through customization and are not enabled in the default menu<br>💎 **Split payments:** cover part of the price with account credit and pay the remainder using a convenient payment method<br>🔄 **Full automation:** automatic instant subscription delivery and renewal<br>📊 **Clear statistics:** detailed sales and revenue reports<br>👥 Individual referral multipliers for partners and manual balance management |
+| ⚡ **Installation and setup in 3 clicks** (our main advantage!)<br><br>🚀 **All popular protocols:** VLESS (Reality, WS, gRPC), VMess, Trojan, Shadowsocks<br>🎁 **Trial subscriptions:** a configurable free trial for new customers<br>📂 **Server groups and plans:** flexible subscription tiers, such as Basic and Premium<br>🌍 **Multiple servers in one subscription:** through a 3x-ui master panel and nodes<br>🔗 **Referral program (up to 3 levels):** rewards as bonus days or internal account credit<br>🎟 **Promo codes, promotional links and coupons:** discounts, campaign tracking and single-use codes<br>🔔 **Smart broadcasts and automatic notifications:** subscription expiry reminders<br>👥 **Full control:** server statistics, limit resets and key management directly in the Telegram admin panel | 💰 **Payment options:**<br>• 💳 **Cards:** YooKassa, Cardlink (Telegram), cardlink-web (website), WATA, Platega<br>• 🪙 **Cryptocurrency:** CryptoBot (USDT, TON and more)<br>• ⭐ **Telegram Stars and TG Payments**<br>• 🌐 **NOWPayments, Stripe, PayPal, PayTabs, MyFatoorah**<br><br>💱 **RUB/USD base currency:** one plan price with automatic amount calculation for payment methods<br>🛒 **Unified internal balance:** user top-ups are available through customization and are not enabled in the default menu<br>💎 **Split payments:** cover part of the price with account credit and pay the remainder using a convenient payment method<br>🔄 **Full automation:** automatic instant subscription delivery and renewal<br>📊 **Clear statistics:** detailed sales and revenue reports<br>👥 Individual referral multipliers for partners and manual balance management |
 
 <br>
 <h2 align="center">
@@ -47,10 +47,11 @@
 
 For a quick start and an introduction to the system's features, watch these tutorials by the author. **All videos are in Russian (Russian-language videos).**
 
-* 🎬 [**Your own VPN in 5 minutes for $2 + deploying a Telegram bot**](https://www.youtube.com/watch?v=x987fH1t-nk) — A step-by-step guide to creating and launching a personal VPN server with a 3x-ui panel and integrating a Telegram bot for automated sales from scratch.
+* 🎛️ [**Your bot is installed. What should you set up first in YadrenoVPN?**](https://www.youtube.com/watch?v=_plVw1ynynw) — Follow along in a working bot's admin panel. See where to set prices, why a customer might not see the free trial button, and how to choose who gets a broadcast.
+* ✨ [**Four ways to use the Telegram AI agent in six minutes**](https://www.youtube.com/watch?v=riXyrDivTa8) — Want a new page with buttons or a broadcast with a cover image? See what to ask the agent for in each chat, how to preview a broadcast before sending it, and where to request a server check.
+* 💳 [**Take card and SBP payments in your bot with Platega**](https://www.youtube.com/watch?v=sP5sVtbxbXI) — Follow the store from application to approval. See what the author changed after review, then follow a test purchase from the Telegram payment button to Russia's Faster Payments System (SBP).
 * 🤖 [**Turnkey VPN service: an AI agent does everything for ₽500**](https://www.youtube.com/watch?v=Bjb56K5FV0Q) — How to launch a VPN business automatically using our AI agent, which connects 3x-ui and the Telegram bot for you.
-* ✨ [**YadrenoVPN's main advantage: customization and the AI agent**](https://www.youtube.com/watch?v=ACPu03aAJns) — A demonstration of customizing the bot's interface, buttons, text and prices with plain-language requests to the AI agent.
-* 🌍 [**Multiple VPN servers in one subscription: master panel and nodes**](https://www.youtube.com/watch?v=BXV_KHdnrZc) — A technical guide to scaling your VPN network: configuring a shared 3x-ui control panel and connecting remote nodes in different countries.
+* 🌐 [**How Yadreno Admin builds a VPN across seven servers**](https://www.youtube.com/watch?v=vnn4oZ_Ff_k) — Watch several hours of the agent's work in 42 minutes. Follow the author's first request through to a working network as Yadreno Admin configures the servers and links them with tunnels.
 
 ---
 
@@ -58,9 +59,12 @@ For a quick start and an introduction to the system's features, watch these tuto
 
 **Recommended hosting:** [VDSina](https://www.vdsina.com/?partner=y7b4tz6w9mgf) — a 10 Gbps connection and one-click VPN installation.
 
+- [4VPS](https://4vps.su/r/1JTpcS6HhHc7) offers a wide choice of locations and 5 free IP address changes. For each change, choose a subnet and receive a randomly assigned address. Use this link for a 10% bonus on your first top-up.
+- [Play2GO](https://play2go.cloud/?ref_id=oW-KDwU6jmk) is my pick for a VPS on the tightest budget. I also recommend it for domain registration. Free WHOIS Privacy keeps the owner's contact details out of public searches.
+
 ### Step 2: Create a VPS server
 
-1. In your hosting account, click **"Создать сервер" (Create server)** and select **3X-UI VPN**.
+1. In your VDSina account, click **"Создать сервер" (Create server)** and select **3X-UI VPN**.
 2. Choose a **location** — for a VPN, a **data center abroad** such as Amsterdam or Frankfurt is preferable.
 3. Choose a **plan** — the minimum configuration is enough to start:
    - **1 vCPU**
@@ -78,41 +82,18 @@ For a quick start and an introduction to the system's features, watch these tuto
 
 ## 2. 🛠️ Installation and startup
 
-The fresh-installation instructions target Ubuntu 24.04. The web editor's builder supports Ubuntu 22.04 and 24.04; this compatibility fix does not require upgrading an existing server's OS.
-
-Connect to the server over SSH and run this command:
+These steps are for Ubuntu 24.04. Connect to the server over SSH as root and run the following command.
 
 ```bash
 bash <(curl -sL https://raw.githubusercontent.com/plushkinv/YadrenoVPN/main/install.sh)
 ```
 
-Select **1) 🚀 Установка (Installation)**, then choose a language with ↑/↓ and Enter (or a number in a basic terminal). Russian is selected initially; selection waits for your confirmation. Enter your bot token and Telegram ID, and the script will automatically:
+1. Select **1) 🚀 Установка (Installation)**.
+2. Choose a language with ↑/↓ and press Enter. In a basic terminal, enter the language number. Russian is highlighted first. The bot, admin panel, website and Mini App will use this language. You can only choose it during installation.
+3. Enter your bot token and your Telegram ID. The installer will set up and start the bot.
+4. When you see **✅ Установка завершена! (Installation complete!)**, open your bot in Telegram, send `/start` and select **⚙️ Админ-панель (Admin panel)**.
 
-- update system packages;
-- download the GitHub repository;
-- create a virtual environment and install Python dependencies;
-- configure automatic bot startup and register the maintenance updater template in systemd;
-- start the bot.
-
-Installation and reinstallation select the latest stable version: commits whose subject starts with `?` are skipped. For unattended installation as root, including installation by an agent, pass the token and ID in a single command without prompts:
-
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/plushkinv/YadrenoVPN/main/install.sh) install 'BOT_TOKEN' 'ADMIN_ID' --language en < /dev/null
-```
-
-Available codes: `ru`, `en`, `fa`, `ar`, `es`, `id`, `ja`, `pt`, `sk`, `tr`, `vi`, `zh-CN`, `zh-TW`. Without `--language`, a fresh unattended installation uses Russian. One language applies to the bot, admin panel, website and Mini App; there is no built-in switch after installation. Updates and reinstallation preserve the language and your texts. The ready website archive includes all dictionaries; choosing a language requires no rebuild.
-
-To update the bot, run the script again and choose:
-
-- **2) 🔄 Мягкое обновление (Soft update)** — a safe fast-forward update; tracked project files must have no local changes.
-- **3) ⚠️ Жёсткая перезапись (Hard overwrite)** — directly overwrite the code from GitHub without automatic rollback; `config.py`, bot data, the verified manual rollback point and the `backup/` directory are preserved.
-- **4) ↩️ Откат обновления (Roll back an update)** — select one of the three most recent available versions and restore the corresponding database backup using the snapshot's standalone runner.
-
-Soft update and hard overwrite also select a stable version by default. The commands `update [COMMIT_OR_BRANCH]` and `reset [COMMIT_OR_BRANCH]` accept an explicit target, including a beta; both run without prompts. For an older installation, use the current script from GitHub.
-
-Interactive menu item 4 lists available versions and commits and requires separate confirmation of losing changes made after the chosen backup. To roll back unattended to an already selected snapshot, use `bash install.sh rollback SNAPSHOT_ID < /dev/null`: this command applies the snapshot without further questions.
-
-> 💡 Administration of an installed bot is covered in the [administrator guide](ADMIN_GUIDE.en.md); advanced customization through the agent is covered in the [YaAdmin guide](YAADMIN_GUIDE.en.md).
+For a routine update, open **Настройки бота → Техничка → Обновления (Bot settings → Maintenance → Updates)**. If Telegram is unavailable, run the same command over SSH and select **2) 🔄 Мягкое обновление (Soft update)**. For overwrite and rollback instructions, see the [administrator guide](ADMIN_GUIDE.en.md#updates).
 
 ## 3. 📈 Promotion and updates
 

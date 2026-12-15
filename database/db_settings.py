@@ -786,33 +786,22 @@ def get_platega_credentials() -> tuple[str, str]:
     secret = get_setting('platega_secret', '')
     return merchant_id, secret
 
-def is_cardlink_enabled() -> bool:
-    """Checks if payment via Cardlink is enabled."""
-    return get_setting('cardlink_enabled', '0') == '1'
+def is_cardlink_enabled(provider_id: str = 'cardlink') -> bool:
+    from core.payment_provider_specs import CARDLINK_PROFILES
+    return provider_id in CARDLINK_PROFILES and get_setting(f'{provider_id}_enabled', '0') == '1'
 
-def is_cardlink_configured() -> bool:
-    """
-    Checks whether payment via Cardlink is fully configured.
 
-    Returns:
-        True if Cardlink is enabled AND shop_id and api_token are specified
-    """
-    if not is_cardlink_enabled():
-        return False
-    shop_id = get_setting('cardlink_shop_id', '')
-    token = get_setting('cardlink_api_token', '')
-    return bool(shop_id and shop_id.strip() and token and token.strip())
+def get_cardlink_credentials(provider_id: str = 'cardlink') -> tuple[str, str]:
+    """Read the credentials belonging to the selected Cardlink connection."""
+    from core.payment_provider_specs import CARDLINK_PROFILES
+    if provider_id not in CARDLINK_PROFILES:
+        raise ValueError('Unknown Cardlink connection')
+    return get_setting(f'{provider_id}_shop_id', ''), get_setting(f'{provider_id}_api_token', '')
 
-def get_cardlink_credentials() -> tuple[str, str]:
-    """
-    Returns Cardlink credentials for the direct API.
 
-    Returns:
-        Tuple (shop_id, api_token)
-    """
-    shop_id = get_setting('cardlink_shop_id', '')
-    token = get_setting('cardlink_api_token', '')
-    return shop_id, token
+def is_cardlink_configured(provider_id: str = 'cardlink') -> bool:
+    return is_cardlink_enabled(provider_id) and all((value or '').strip() for value in get_cardlink_credentials(provider_id))
+
 
 def is_trial_enabled() -> bool:
     """Returns whether the protected primary trial offer is enabled."""

@@ -36,42 +36,14 @@ async def _render_buy_page(target, *, action_context_token: str | None = None):
     Args:
         target: Message or CallbackQuery
     """
-    from database.requests import (
-        is_crypto_configured, is_cryptobot_configured, is_stars_enabled,
-        is_cards_enabled, is_yookassa_qr_configured, is_wata_configured,
-        is_platega_configured, is_cardlink_configured,
-        is_demo_payment_enabled,
-        get_all_tariffs,
-        get_user_internal_id,
-    )
-    from bot.services.payment_provider_adapters import has_available_custom_payment_method
+    from database.requests import get_all_tariffs, get_user_internal_id
+    from bot.services.payment_provider_adapters import has_available_payment_method
     from bot.utils.page_renderer import render_page
 
-    if isinstance(target, CallbackQuery):
-        telegram_id = target.from_user.id
-    else:
-        telegram_id = target.from_user.id
+    telegram_id = target.from_user.id
     user_id = get_user_internal_id(telegram_id)
-
-    crypto_configured = is_crypto_configured()
-    cryptobot_configured = is_cryptobot_configured()
-    stars_enabled = is_stars_enabled()
-    cards_enabled = is_cards_enabled()
-    yookassa_qr = is_yookassa_qr_configured()
-    wata_enabled = is_wata_configured()
-    platega_enabled = is_platega_configured()
-    cardlink_enabled = is_cardlink_configured()
-    demo_enabled = is_demo_payment_enabled()
-
-    # Verification: at least one payment method is configured
-    from core.payment_provider_specs import INTERNATIONAL_PROVIDERS
-    from database.requests import is_gateway_configured
-    if not any((
-        *(is_gateway_configured(pid) for pid in INTERNATIONAL_PROVIDERS),
-        crypto_configured, cryptobot_configured, stars_enabled, cards_enabled,
-        yookassa_qr, wata_enabled, platega_enabled, cardlink_enabled, demo_enabled,
-    )) and not has_available_custom_payment_method(
-        'key_purchase', telegram_id=telegram_id, user_id=user_id,
+    if not has_available_payment_method(
+        'key_purchase', telegram_id=telegram_id, user_id=user_id, purchase_catalog=True,
     ):
         await render_page(
             target,

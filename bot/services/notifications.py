@@ -32,6 +32,7 @@ PAYMENT_TYPE_LABELS: Dict[str, str] = {
     'wata': '🌊 WATA',
     'platega': '💸 Platega',
     'cardlink': '🔗 Cardlink',
+    'cardlink_web': '🔗 cardlink-web',
     'balance': _tr('notifications.module.3'),
     'trial': _tr('admin_payments.payments_menu_kb.7'),
     'demo': _tr('notifications.module.4'),

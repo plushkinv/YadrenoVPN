@@ -581,6 +581,7 @@ class YadrenoAdminFinal:
     attachments: tuple[images.ImageAttachment, ...] = ()
     invalid_attachments: int = 0
     image_request: images.ImageRequest | None = None
+    show_resume: bool = False
 
 
 @dataclass
@@ -2443,6 +2444,7 @@ async def run_dialog(
     message: str,
     *,
     topic_id: int = 0,
+    resume_request_id: int | None = None,
     skill_id: Optional[str] = None,
     runtime_context: Optional[dict[str, Any]] = None,
     progress_callback: Optional[ProgressCallback] = None,
@@ -2501,16 +2503,7 @@ async def run_dialog(
         server_ip = await _get_server_ip(session)
         core_changes_allowed = _core_policy_for_skill(effective_skill_id)
         agent_runtime_context = _build_runtime_context_or_error(runtime_context_factory)
-        agent_message = (
-            message
-            if runtime_context_supported
-            else _with_agent_runtime_context(
-                message,
-                agent_runtime_context or {},
-            )
-        )
         payload: dict[str, Any] = {
-            "message": agent_message,
             "knowledge_version": KNOWLEDGE_VERSION,
             "server_ip": server_ip,
             "topic_id": topic_id,
@@ -2529,6 +2522,12 @@ async def run_dialog(
                 image_files_supported=images.CAPABILITY in negotiated_capabilities,
             ),
         }
+        if resume_request_id is not None:
+            payload["resume_request_id"] = resume_request_id
+        else:
+            payload["message"] = message if runtime_context_supported else _with_agent_runtime_context(
+                message, agent_runtime_context or {},
+            )
         payload.update(_application_identity_fields(payload["capabilities"]))
         if runtime_context_supported:
             if agent_runtime_context is None:
@@ -2834,7 +2833,8 @@ async def resume_active_dialog(
 
 def _final_from_event(request_id, event, actor, topic, api_key):
     final = YadrenoAdminFinal(content=str(event.get("content") or ""), request_id=request_id,
-                              rich_markdown=event.get("rich_markdown"), viewer_url=event.get("viewer_url"))
+                              rich_markdown=event.get("rich_markdown"), viewer_url=event.get("viewer_url"),
+                              show_resume=event.get("show_resume") is True)
     if not event.get("attachments") or not api_key:
         return final
     request = images.ImageRequest.from_event(event, actor, topic, request_id, api_key)
@@ -3206,21 +3206,6 @@ def _format_recovered_final(content: str) -> str:
     return content or _tr('yadreno_admin.format_final_response.1')
 
 
-def _recovered_final_keyboard(topic_id: int, viewer_url: Optional[str]) -> Any:
-    """Build inactive agent controls for a startup-recovered final response."""
-    if is_yadreno_admin_broadcast_topic(topic_id):
-        from bot.keyboards.admin_broadcast import broadcast_editor_kb
-
-        return broadcast_editor_kb()
-    from bot.keyboards.admin_yadreno import yadreno_admin_agent_kb
-
-    return yadreno_admin_agent_kb(
-        topic_id,
-        active_request=False,
-        viewer_url=viewer_url,
-    )
-
-
 async def _recover_one_active_dialog_on_startup(
     bot: Any,
     api_key: str,
@@ -3231,12 +3216,13 @@ async def _recover_one_active_dialog_on_startup(
 ) -> None:
     """Checks one active request after restart and continues only live tasks."""
     from bot.utils.yadreno_admin_delivery import deliver_final_images, send_yadreno_admin_final
+    from bot.keyboards.admin_yadreno import yadreno_admin_final_kb
 
     async def deliver(final):
         chat_id, thread_id = final.image_request.destination(telegram_id) if final.image_request else (telegram_id, None)
         await send_yadreno_admin_final(
             bot, chat_id=chat_id, fallback_html=_format_recovered_final(final.content),
-            rich_markdown=final.rich_markdown, reply_markup=_recovered_final_keyboard(topic_id, final.viewer_url),
+            rich_markdown=final.rich_markdown, reply_markup=yadreno_admin_final_kb(topic_id, final),
             **({"thread_id": thread_id} if thread_id is not None else {}),
         )
         await deliver_final_images(bot, chat_id, final, api_key=api_key, thread_id=thread_id)

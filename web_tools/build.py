@@ -15,6 +15,7 @@ from web_tools.paths import CUSTOM_SOURCE_IGNORED, atomic_write, canonical, loca
 from web_tools.publication import publication_lock
 from web_tools.view_inventory import write_source_provenance
 from web_tools.errors import WebSourceError, WebPlatformError
+from web_tools.compiler_diagnostics import node_heap_failure
 from web_tools.permissions import require_permissions
 
 
@@ -186,9 +187,12 @@ def compile_files(root, runtime, custom, stage, *, build_id, instance_id, toolch
             raise WebPlatformError('The installed compiler exceeded its execution deadline.') from exc
         except subprocess.CalledProcessError as exc:
             log.flush()
-            detail = (stage / 'build.log').read_text(encoding='utf-8', errors='replace')
-            if exc.returncode in {137, -9} or 'heap out of memory' in detail.lower():
-                raise WebPlatformError('The installed compiler exhausted its memory limit.') from exc
+            output = (stage / 'build.log').read_bytes()
+            if node_heap_failure(output, exc.returncode):
+                raise WebPlatformError('The installed compiler exhausted its JavaScript heap.') from exc
+            if exc.returncode in {137, -9, 143, -15}:
+                raise WebPlatformError('The compiler process was terminated.') from exc
+            detail = output.decode('utf-8', errors='replace').replace('\r\n', '\n')
             # PostCSS identifies the broken stylesheet even when Vite points to its importer.
             report = detail.partition('error during build:\n')[2] or detail
             report = report.partition('\n    at ')[0]

@@ -24,12 +24,3 @@ def set_custom_key_overrides_with_conn(conn, key_id, tariff):
     if tariff.get('extension_custom_terms'):
         conn.execute('UPDATE vpn_keys SET traffic_limit_override=?,max_ips_override=? WHERE id=?',
                      (int(tariff['traffic_limit_gb']) * 1024**3, tariff['max_ips'], key_id))
-
-
-def order_custom_tariff_with_conn(conn, order_id, tariff_id):
-    """Only a persisted server-owned order snapshot authorizes a system tariff."""
-    import json
-    row = conn.execute('SELECT t.tariff_json FROM payment_order_terms t JOIN payments p ON p.order_id=t.order_id '
-                       'WHERE t.order_id=? AND p.tariff_id=?', (order_id, tariff_id)).fetchone()
-    tariff = json.loads(row['tariff_json']) if row else {}
-    return tariff if tariff.get('extension_custom_terms') and tariff.get('id') == tariff_id else None

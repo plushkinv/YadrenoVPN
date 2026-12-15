@@ -13,7 +13,7 @@ def _status_dot(enabled: bool) -> str:
     """Status indicator for row buttons."""
     return '🟢' if enabled else '⚪'
 
-def payments_menu_kb(stars_enabled: bool, crypto_enabled: bool, cards_enabled: bool, qr_enabled: bool=False, demo_enabled: bool=False, wata_enabled: bool=False, platega_enabled: bool=False, cardlink_enabled: bool=False, notify_enabled: bool=False, cryptobot_enabled: bool=False) -> InlineKeyboardMarkup:
+def payments_menu_kb(stars_enabled: bool, crypto_enabled: bool, cards_enabled: bool, qr_enabled: bool=False, demo_enabled: bool=False, wata_enabled: bool=False, platega_enabled: bool=False, cardlink_enabled: bool=False, notify_enabled: bool=False, cryptobot_enabled: bool=False, cardlink_web_enabled: bool=False) -> InlineKeyboardMarkup:
     """
     Main menu of the payments section.
 
@@ -55,14 +55,16 @@ def payments_menu_kb(stars_enabled: bool, crypto_enabled: bool, cards_enabled: b
     demo_status = _status_dot(demo_enabled)
     builder.row(
         InlineKeyboardButton(text=f'{cardlink_status} Cardlink', callback_data='admin_payments_cardlink'),
-        InlineKeyboardButton(text=_tr('admin_payments.payments_menu_kb.2', p0=f'{demo_status}'), callback_data='admin_payments_toggle_demo'),
+        InlineKeyboardButton(text=f'{_status_dot(cardlink_web_enabled)} cardlink-web', callback_data='admin_payments_cardlink_web'),
     )
+    builder.row(InlineKeyboardButton(text=_tr('admin_payments.payments_menu_kb.2', p0=f'{demo_status}'),
+                                     callback_data='admin_payments_toggle_demo'))
     method_callbacks = {
         'admin_payments_toggle_stars': 'stars', 'admin_payments_cryptobot': 'cryptobot',
         'admin_payments_toggle_crypto': 'crypto', 'admin_payments_cards': 'cards',
         'admin_payments_qr': 'yookassa_qr', 'admin_payments_wata': 'wata',
         'admin_payments_platega': 'platega', 'admin_payments_cardlink': 'cardlink',
-        'admin_payments_toggle_demo': 'demo',
+        'admin_payments_cardlink_web': 'cardlink_web', 'admin_payments_toggle_demo': 'demo',
     }
     visible_rows = [[button for button in row
                      if is_payment_admin_visible(method_callbacks[button.callback_data])]
@@ -174,7 +176,7 @@ def platega_management_kb(is_enabled: bool) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def cardlink_management_kb(is_enabled: bool) -> InlineKeyboardMarkup:
+def cardlink_management_kb(is_enabled: bool, provider_id: str = 'cardlink') -> InlineKeyboardMarkup:
     """
     Payment management menu via Cardlink.
 
@@ -185,12 +187,12 @@ def cardlink_management_kb(is_enabled: bool) -> InlineKeyboardMarkup:
     builder.row(*state_pair_buttons(
         is_enabled,
         _tr('admin_payments.wata_management_kb.1'),
-        'admin_cardlink_mgmt_set:1',
+        f'admin_{provider_id}_mgmt_set:1',
         _tr('admin_payments.wata_management_kb.2'),
-        'admin_cardlink_mgmt_set:0',
+        f'admin_{provider_id}_mgmt_set:0',
     ))
-    builder.row(InlineKeyboardButton(text=_tr('admin_payments.cardlink_management_kb.1'), callback_data='admin_cardlink_mgmt_edit_shop_id'))
-    builder.row(InlineKeyboardButton(text=_tr('admin_payments.cardlink_management_kb.2'), callback_data='admin_cardlink_mgmt_edit_api_token'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_payments.cardlink_management_kb.1'), callback_data=f'admin_{provider_id}_mgmt_edit_shop_id'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_payments.cardlink_management_kb.2'), callback_data=f'admin_{provider_id}_mgmt_edit_api_token'))
     builder.row(back_button('admin_payments'), home_button())
     return builder.as_markup()
 

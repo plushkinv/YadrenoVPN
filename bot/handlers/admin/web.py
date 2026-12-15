@@ -4,6 +4,7 @@ from localization import text as _tr
 from aiogram import F, Router
 from bot.keyboards.admin_web import web_settings_kb
 from bot.utils.admin import is_admin
+from bot.utils.admin_videos import MINI_APP_SETUP, video_guides
 from bot.utils.text import escape_html, safe_edit_or_send
 from core.administration import web_diagnostics
 
@@ -34,7 +35,19 @@ async def _screen(callback, state):
     ui = {'not_published': _tr('web.screen.5'), 'unavailable': _tr('web.screen.6')}.get(publication['state'])
     if ui is None:
         ui = '<code>' + escape_html(publication['build_id'][:12]) + _tr('web.screen.7') + escape_html(publication['customization_version']) + '</code>'
-    text = (_tr('web.screen.8', p0=f'{origin}', p1=f"{(_tr('groups.build_group_view_text.3') if result['enabled'] else _tr('groups.build_group_view_text.4'))}", p2=f'{ui}', p3=f'{verification_status}', p4=f'{service}', p5=f"{(_tr('groups.build_group_view_text.3') if result['telegram_login']['enabled'] else _tr('groups.build_group_view_text.4'))}"))
+    text = _tr(
+        'web.screen.8',
+        videos=video_guides(MINI_APP_SETUP),
+        p0=origin,
+        p1=_tr('groups.build_group_view_text.3') if result['enabled'] else _tr('groups.build_group_view_text.4'),
+        p2=ui,
+        p3=verification_status,
+        p4=service,
+        p5=(_tr('groups.build_group_view_text.3') if result['telegram_login']['enabled']
+            else _tr('groups.build_group_view_text.4')),
+    )
+    if not verification['available']:
+        text += _tr('web.screen.unverified_phone')
     if result['error'] == 'web_setup_recovery_failed':
         text += _tr('web.screen.9')
     elif result['error']:

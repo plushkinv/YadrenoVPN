@@ -91,7 +91,7 @@ def _inspect(binding, workspace, api_key, args):
         from localization.discovery import describe
         targets = workspace.inspect_targets()
         return _paginated({'status': 'ok', **binding.runtime_context(api_key),
-                'localization': describe(),
+                'localization': describe(binding.project_root),
                 'inspect_scopes': sorted(WEB_INSPECT_SCOPES), 'apply_operations': list(WEB_APPLY_FIELDS),
                 'publication_available': True}, targets['targets'], cursor, limit)
     if scope == 'web.publication':

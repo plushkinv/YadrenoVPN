@@ -282,7 +282,7 @@ def create_payment_intent(
     return intent
 
 
-def quote_payment_intent(order_id: str, payment_type: str) -> PaymentQuote:
+def quote_payment_intent(order_id: str, payment_type: str, *, source=None) -> PaymentQuote:
     """Applies promotion/policy once and stores the provider-rate snapshot."""
     intent = load_payment_intent(order_id)
     if intent is None:
@@ -296,6 +296,20 @@ def quote_payment_intent(order_id: str, payment_type: str) -> PaymentQuote:
         if terms['pricing']['payment_type'] != payment_type:
             raise ValueError('Payment intent is already bound to another provider')
         return _payment_quote(intent, terms['pricing'])
+
+    from bot.services.payment_provider_adapters import get_payment_provider_adapter, payment_source
+    from core.payment_provider_specs import channel_allows
+    from core.results import CoreError
+    adapter = get_payment_provider_adapter(payment_type)
+    if adapter and adapter.channel != 'all':
+        origin = payment_source(source)
+        order_source = terms['source'] if terms else None
+        telegram_id = None
+        if origin == 'system' and order_source in (None, 'system'):
+            from database.requests import get_user_by_id
+            telegram_id = (get_user_by_id(intent.user_id) or {}).get('telegram_id')
+        if not channel_allows(adapter.channel, origin, telegram_id, order_source=order_source):
+            raise CoreError('payment_method_unavailable')
 
     from bot.services.order_terms import order_tariff
     tariff = order_tariff(intent.order_id, intent.tariff_id) if intent.tariff_id else {

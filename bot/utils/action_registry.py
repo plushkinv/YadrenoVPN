@@ -432,6 +432,7 @@ SYSTEM_BUTTONS: Dict[str, Callable[[dict], Optional[dict]]] = {
     "btn_intent_provider_wata": lambda ctx: _resolve_intent_provider(ctx, "wata"),
     "btn_intent_provider_platega": lambda ctx: _resolve_intent_provider(ctx, "platega"),
     "btn_intent_provider_cardlink": lambda ctx: _resolve_intent_provider(ctx, "cardlink"),
+    "btn_intent_provider_cardlink_web": lambda ctx: _resolve_intent_provider(ctx, "cardlink_web"),
     "btn_intent_provider_nowpayments": lambda ctx: _resolve_intent_provider(ctx, "nowpayments"),
     "btn_intent_provider_stripe": lambda ctx: _resolve_intent_provider(ctx, "stripe"),
     "btn_intent_provider_paypal": lambda ctx: _resolve_intent_provider(ctx, "paypal"),

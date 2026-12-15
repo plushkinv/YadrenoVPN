@@ -9,6 +9,7 @@ from bot.handlers.admin.servers import router as servers_router
 from bot.handlers.admin.server_edit import router as server_edit_router
 from bot.handlers.admin.payments import router as payments_router
 from bot.handlers.admin.cryptobot import router as cryptobot_router
+from bot.handlers.admin.cardlink import router as cardlink_router
 from bot.handlers.admin.payment_gateways import router as payment_gateways_router
 from bot.handlers.admin.tariffs import router as tariffs_router
 from bot.handlers.admin.broadcast import router as broadcast_router
@@ -39,6 +40,7 @@ admin_router.include_router(servers_router)
 admin_router.include_router(server_edit_router)
 admin_router.include_router(payments_router)
 admin_router.include_router(cryptobot_router)
+admin_router.include_router(cardlink_router)
 admin_router.include_router(payment_gateways_router)
 admin_router.include_router(tariffs_router)
 admin_router.include_router(groups_router)

@@ -9,7 +9,8 @@ from weakref import WeakValueDictionary
 from decimal import Decimal, InvalidOperation
 from types import MappingProxyType
 from typing import Any, Mapping
-from core.payment_provider_specs import INTERNATIONAL_PROVIDERS
+from core.context import AccountSource, get_account_context
+from core.payment_provider_specs import CARDLINK_PROFILES, INTERNATIONAL_PROVIDERS, PaymentChannel, channel_allows
 
 from database.requests import (
     find_order_by_order_id,
@@ -43,6 +44,7 @@ class PaymentProviderAdapter:
     label: str
     presentation: str
     supported_purposes: frozenset[str]
+    channel: PaymentChannel
     custom: bool = False
 
 
@@ -64,9 +66,9 @@ class ProviderInvoice:
 _ALL_PURPOSES = frozenset({'key_purchase', 'key_renewal', 'balance_topup'})
 _invoice_locks = WeakValueDictionary()
 _BUILTIN_ADAPTERS: Mapping[str, PaymentProviderAdapter] = MappingProxyType({
-    **{pid: PaymentProviderAdapter(pid, pid, title, f'{icon} {title}', 'link', _ALL_PURPOSES)
+    **{pid: PaymentProviderAdapter(pid, pid, title, f'{icon} {title}', 'link', _ALL_PURPOSES, 'all')
        for pid, (title, icon, _) in INTERNATIONAL_PROVIDERS.items()},
-    'crypto': PaymentProviderAdapter('crypto', 'crypto', 'USDT', '🪙 USDT', 'link', _ALL_PURPOSES),
+    'crypto': PaymentProviderAdapter('crypto', 'crypto', 'USDT', '🪙 USDT', 'link', _ALL_PURPOSES, 'all'),
     'cryptobot': PaymentProviderAdapter(
         'cryptobot',
         'cryptobot',
@@ -74,13 +76,15 @@ _BUILTIN_ADAPTERS: Mapping[str, PaymentProviderAdapter] = MappingProxyType({
         '💎 CryptoBot',
         'link',
         _ALL_PURPOSES,
+        'all',
     ),
-    'stars': PaymentProviderAdapter('stars', 'stars', 'Telegram Stars', '⭐ Telegram Stars', 'telegram_invoice', _ALL_PURPOSES),
-    'cards': PaymentProviderAdapter('cards', 'cards', 'TG Payments', '💳 TG Payments', 'telegram_invoice', _ALL_PURPOSES),
-    'yookassa_qr': PaymentProviderAdapter('yookassa_qr', 'yookassa_qr', _tr('payment_provider_adapters.module.1'), _tr('notifications.module.2'), 'link', _ALL_PURPOSES),
-    'wata': PaymentProviderAdapter('wata', 'wata', 'WATA', '🌊 WATA', 'link', _ALL_PURPOSES),
-    'platega': PaymentProviderAdapter('platega', 'platega', 'Platega', '💸 Platega', 'link', _ALL_PURPOSES),
-    'cardlink': PaymentProviderAdapter('cardlink', 'cardlink', 'Cardlink', '🔗 Cardlink', 'link', _ALL_PURPOSES),
+    'stars': PaymentProviderAdapter('stars', 'stars', 'Telegram Stars', '⭐ Telegram Stars', 'telegram_invoice', _ALL_PURPOSES, 'telegram'),
+    'cards': PaymentProviderAdapter('cards', 'cards', 'TG Payments', '💳 TG Payments', 'telegram_invoice', _ALL_PURPOSES, 'telegram'),
+    'yookassa_qr': PaymentProviderAdapter('yookassa_qr', 'yookassa_qr', _tr('payment_provider_adapters.module.1'), _tr('notifications.module.2'), 'link', _ALL_PURPOSES, 'all'),
+    'wata': PaymentProviderAdapter('wata', 'wata', 'WATA', '🌊 WATA', 'link', _ALL_PURPOSES, 'all'),
+    'platega': PaymentProviderAdapter('platega', 'platega', 'Platega', '💸 Platega', 'link', _ALL_PURPOSES, 'all'),
+    'cardlink': PaymentProviderAdapter('cardlink', 'cardlink', 'Cardlink', '🔗 Cardlink', 'link', _ALL_PURPOSES, 'telegram'),
+    'cardlink_web': PaymentProviderAdapter('cardlink_web', 'cardlink_web', 'cardlink-web', '🔗 cardlink-web', 'link', _ALL_PURPOSES, 'site'),
     'demo': PaymentProviderAdapter(
         'demo',
         'demo',
@@ -88,46 +92,73 @@ _BUILTIN_ADAPTERS: Mapping[str, PaymentProviderAdapter] = MappingProxyType({
         _tr('payment_provider_adapters.module.3'),
         'placeholder',
         frozenset({'key_purchase', 'key_renewal'}),
+        'all',
     ),
 })
 
 
-def _builtin_provider_availability() -> dict[str, bool]:
-    """Return current core-provider configuration without UI resolvers."""
+def provider_channels() -> dict[str, str]:
+    """Installed channel declarations keyed by the full, stable payment type."""
     from bot.utils.payment_provider_registry import list_payment_providers
-    custom_ids = {item.provider_id for item in list_payment_providers()}
-    return {
-        **{pid: pid not in custom_ids and is_gateway_configured(pid) for pid in INTERNATIONAL_PROVIDERS},
-        'crypto': is_crypto_configured(),
-        'cryptobot': is_cryptobot_configured(),
-        'stars': is_stars_enabled(),
-        'cards': is_cards_configured(),
-        'yookassa_qr': is_yookassa_qr_configured(),
-        'wata': is_wata_configured(),
-        'platega': is_platega_configured(),
-        'cardlink': is_cardlink_configured(),
-        'demo': is_demo_payment_enabled(),
+    return {p.payment_type: p.channel for p in (*_BUILTIN_ADAPTERS.values(), *list_payment_providers())}
+
+
+def payment_source(source: AccountSource | None) -> AccountSource:
+    if source is not None:
+        return source
+    account = get_account_context()
+    return account.source if account else 'system'
+
+
+def saved_payment_source(order_id: str) -> AccountSource | None:
+    from database.requests import get_payment_order_terms
+    terms = get_payment_order_terms(order_id) if order_id else None
+    return terms['source'] if terms else None
+
+
+def available_builtin_providers(purpose: str, source: AccountSource, telegram_id: int | None, *,
+                                purchase_catalog: bool = False, order_source: AccountSource | None = None):
+    from bot.utils.payment_provider_registry import list_payment_providers
+    from database.requests import is_cards_enabled
+
+    checks = {
+        'crypto': is_crypto_configured,
+        'cryptobot': is_cryptobot_configured,
+        'stars': is_stars_enabled,
+        'cards': is_cards_enabled if purchase_catalog else is_cards_configured,
+        'yookassa_qr': is_yookassa_qr_configured,
+        'wata': is_wata_configured,
+        'platega': is_platega_configured,
+        'cardlink': is_cardlink_configured,
+        'cardlink_web': lambda: is_cardlink_configured('cardlink_web'),
+        'demo': is_demo_payment_enabled,
     }
+    custom_ids = {item.provider_id for item in list_payment_providers()}
+    for pid, adapter in _BUILTIN_ADAPTERS.items():
+        if pid in custom_ids or purpose not in adapter.supported_purposes:
+            continue
+        if not channel_allows(adapter.channel, source, telegram_id, order_source=order_source):
+            continue
+        configured = is_gateway_configured(pid) if pid in INTERNATIONAL_PROVIDERS else checks[pid]()
+        if configured:
+            yield adapter
 
 
 def has_available_payment_method(
     purpose: str,
     *,
-    telegram_id: int,
+    telegram_id: int | None,
     user_id: int | None = None,
     key_id: int | None = None,
+    source: AccountSource = 'telegram',
+    purchase_catalog: bool = False,
 ) -> bool:
-    """Check v1 provider availability before an intent exists."""
+    """Test the channel before the intent exists, preserving the purchase-entry rules."""
     normalized_purpose = str(purpose or '').strip()
-    availability = _builtin_provider_availability()
-    if any(
-        availability.get(provider_id)
-        and normalized_purpose in adapter.supported_purposes
-        for provider_id, adapter in _BUILTIN_ADAPTERS.items()
-    ):
+    if any(available_builtin_providers(normalized_purpose, source, telegram_id, purchase_catalog=purchase_catalog)):
         return True
 
-    if normalized_purpose != 'balance_topup' and user_id:
+    if not purchase_catalog and normalized_purpose != 'balance_topup' and user_id:
         from database.requests import (
             get_referral_reward_type,
             get_user_balance,
@@ -146,6 +177,7 @@ def has_available_payment_method(
         telegram_id=telegram_id,
         user_id=user_id,
         key_id=key_id,
+        source=source,
     )
 
 
@@ -155,6 +187,7 @@ def has_available_custom_payment_method(
     telegram_id: int | None,
     user_id: int | None = None,
     key_id: int | None = None,
+    source: AccountSource = 'telegram',
 ) -> bool:
     """Check registered extension providers for a purpose before an intent exists."""
     normalized_purpose = str(purpose or '').strip()
@@ -167,10 +200,12 @@ def has_available_custom_payment_method(
         'user_id': user_id,
         'telegram_id': int(telegram_id) if telegram_id is not None else None,
         'purpose': normalized_purpose,
-        'key_id': key_id,
     }
+    if normalized_purpose != 'balance_topup':
+        context['key_id'] = key_id
     return any(
         normalized_purpose in provider.supported_purposes
+        and channel_allows(provider.channel, source, telegram_id)
         and is_payment_provider_enabled(provider.provider_id, context)
         for provider in list_payment_providers()
     )
@@ -179,15 +214,12 @@ def has_available_custom_payment_method(
 def list_payment_provider_adapters(
     intent: PaymentIntent,
     *,
-    telegram_id: int,
+    telegram_id: int | None,
+    source: AccountSource = 'telegram',
 ) -> list[PaymentProviderAdapter]:
-    """Returns configured built-ins and purpose-opted-in extension providers."""
-    availability = _builtin_provider_availability()
-    result = [
-        adapter
-        for provider_id, adapter in _BUILTIN_ADAPTERS.items()
-        if availability.get(provider_id) and intent.purpose in adapter.supported_purposes
-    ]
+    """List configured providers supporting both this purpose and this channel."""
+    order_source = saved_payment_source(intent.order_id)
+    result = list(available_builtin_providers(intent.purpose, source, telegram_id, order_source=order_source))
 
     from bot.utils.payment_provider_registry import (
         is_payment_provider_enabled,
@@ -203,19 +235,12 @@ def list_payment_provider_adapters(
         'nominal_amount_cents': intent.nominal_amount_cents,
     }
     for provider in list_payment_providers():
-        if intent.purpose not in provider.supported_purposes:
+        if intent.purpose not in provider.supported_purposes or not channel_allows(
+                provider.channel, source, telegram_id, order_source=order_source):
             continue
         if not is_payment_provider_enabled(provider.provider_id, context):
             continue
-        result.append(PaymentProviderAdapter(
-            provider_id=provider.provider_id,
-            payment_type=provider.payment_type,
-            title=provider.title,
-            label=provider.label,
-            presentation='link',
-            supported_purposes=provider.supported_purposes,
-            custom=True,
-        ))
+        result.append(_custom_adapter(provider))
     from bot.services.money import payment_type_currency
     from database.requests import get_currency_rate
 
@@ -249,6 +274,10 @@ def get_payment_provider_adapter(provider_id: str) -> PaymentProviderAdapter | N
         provider = None
     if not provider:
         return None
+    return _custom_adapter(provider)
+
+
+def _custom_adapter(provider) -> PaymentProviderAdapter:
     return PaymentProviderAdapter(
         provider_id=provider.provider_id,
         payment_type=provider.payment_type,
@@ -256,6 +285,7 @@ def get_payment_provider_adapter(provider_id: str) -> PaymentProviderAdapter | N
         label=provider.label,
         presentation='link',
         supported_purposes=provider.supported_purposes,
+        channel=provider.channel,
         custom=True,
     )
 
@@ -264,28 +294,33 @@ async def create_provider_invoice(
     intent: PaymentIntent,
     quote: PaymentQuote,
     *,
-    telegram_id: int,
+    telegram_id: int | None,
     bot_username: str,
+    source: AccountSource | None = None,
 ) -> ProviderInvoice:
     """Creates one provider order after purpose and quote validation."""
     lock = _invoice_locks.setdefault(intent.order_id, asyncio.Lock())
     async with lock:
-        return await _create_provider_invoice_locked(intent, quote, telegram_id=telegram_id, bot_username=bot_username)
+        return await _create_provider_invoice_locked(intent, quote, telegram_id=telegram_id, bot_username=bot_username, source=source)
 
 
-async def _create_provider_invoice_locked(intent, quote, *, telegram_id, bot_username):
+async def _create_provider_invoice_locked(intent, quote, *, telegram_id, bot_username, source):
     from runtime.readiness import require_active
 
     require_active()
     adapter = get_payment_provider_adapter(quote.payment_type)
-    if adapter is None or adapter.payment_type != quote.payment_type:
-        adapter = get_payment_provider_adapter(quote.payment_type)
     if adapter is None:
         raise ValueError('Payment provider is not registered')
     if intent.purpose not in adapter.supported_purposes:
         raise ValueError('Payment provider does not support this purpose')
     if adapter.presentation == 'placeholder':
         raise ValueError('Placeholder provider does not create invoices')
+
+    existing = get_payment_provider_order(intent.order_id)
+    if existing is None and not channel_allows(adapter.channel, payment_source(source), telegram_id,
+                                                order_source=saved_payment_source(intent.order_id)):
+        from core.results import CoreError
+        raise CoreError('payment_method_unavailable')
 
     if adapter.provider_id == 'cryptobot':
         from bot.services.cryptobot import cryptobot_lifecycle_lock
@@ -308,7 +343,6 @@ async def _create_provider_invoice_locked(intent, quote, *, telegram_id, bot_use
                 telegram_id=telegram_id,
                 bot_username=bot_username,
             )
-    existing = get_payment_provider_order(intent.order_id)
     if existing is not None:
         if not adapter.custom and adapter.provider_id in INTERNATIONAL_PROVIDERS and not existing.get('provider_payment_id'):
             if (existing.get('provider_id') != adapter.provider_id or existing.get('payment_type') != quote.payment_type
@@ -661,8 +695,8 @@ async def _create_builtin_link_invoice(
     if adapter.provider_id == 'platega':
         raw = await create_platega_payment(**common, user_telegram_id=telegram_id)
         return _link_result(raw, 'platega_transaction_id')
-    if adapter.provider_id == 'cardlink':
-        raw = await create_cardlink_payment(**common)
+    if adapter.provider_id in CARDLINK_PROFILES:
+        raw = await create_cardlink_payment(**common, provider_id=adapter.provider_id)
         return _link_result(raw, 'cardlink_bill_id')
     raise ValueError('Unsupported built-in link provider')
 
@@ -725,11 +759,13 @@ async def _check_builtin_status(
         return 'pending'
     if not external_id:
         raise ValueError('Provider payment id is missing')
+    if adapter.provider_id in CARDLINK_PROFILES:
+        status = await check_cardlink_payment_status(external_id, order_id=order_id, provider_id=adapter.provider_id)
+        return _normalize_status(status)
     checkers = {
         'yookassa_qr': check_yookassa_payment_status,
         'wata': check_wata_payment_status,
         'platega': check_platega_payment_status,
-        'cardlink': check_cardlink_payment_status,
     }
     checker = checkers.get(adapter.provider_id)
     if checker is None:

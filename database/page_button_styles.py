@@ -1,4 +1,4 @@
-"""Shared data contract for page-owned collection button colors."""
+"""Shared validation for Telegram button icons and page collection colors."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -10,6 +10,14 @@ ITEM_COLOR_COLLECTIONS = frozenset({'btn_tariff_items', 'btn_server_items'})
 _PERSONAL_COLLECTIONS = frozenset({
     'btn_key_items', 'btn_key_device_items', 'btn_subscription_host_items',
 })
+
+
+def require_emoji_id(value: Any) -> None:
+    """Accept only Telegram's decimal string identifier or explicit clearing."""
+    if value is not None and (
+        not isinstance(value, str) or not value.isascii() or not value.isdecimal()
+    ):
+        raise ValueError("icon_custom_emoji_id must be a numeric string or null")
 
 
 def is_collection_item_id(value: Any) -> bool:

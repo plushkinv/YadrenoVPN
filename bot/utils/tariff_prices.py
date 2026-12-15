@@ -28,41 +28,22 @@ class TariffPriceDisplayConfig:
 
 def load_tariff_price_display_config() -> TariffPriceDisplayConfig:
     """Loads the base and distinct currencies currently available to users."""
-    from database.requests import (
-        is_cardlink_configured,
-        get_cards_currency,
-        is_cards_enabled,
-        is_crypto_configured,
-        is_demo_payment_enabled,
-        is_platega_configured,
-        is_stars_enabled,
-        is_wata_configured,
-        is_yookassa_qr_configured,
-    )
+    from bot.services.payment_provider_adapters import available_builtin_providers
+    from bot.utils.payment_provider_registry import is_payment_provider_enabled, list_payment_providers
+    from core.payment_provider_specs import INTERNATIONAL_PROVIDERS, channel_allows
+    from database.requests import get_cards_currency
 
-    crypto_enabled = is_crypto_configured()
-    stars_enabled = is_stars_enabled()
-    rub_enabled = (
-        (is_cards_enabled() and get_cards_currency() == 'RUB')
-        or is_yookassa_qr_configured()
-        or is_wata_configured()
-        or is_platega_configured()
-        or is_cardlink_configured()
-        or is_demo_payment_enabled()
-    )
-    try:
-        from bot.utils.payment_provider_registry import list_payment_providers
-
-        extra_payment_types = tuple(
-            provider.payment_type
-            for provider in list_payment_providers(enabled_only=True)
-        )
-    except (ImportError, ValueError):
-        extra_payment_types = ()
-    from core.payment_provider_specs import INTERNATIONAL_PROVIDERS
-    from database.requests import is_gateway_configured
-    extra_payment_types += tuple(pid for pid in INTERNATIONAL_PROVIDERS if is_gateway_configured(pid))
-    if is_cards_enabled():
+    enabled = {item.payment_type for item in available_builtin_providers(
+        'key_purchase', 'telegram', None, purchase_catalog=True)}
+    crypto_enabled = 'crypto' in enabled
+    stars_enabled = 'stars' in enabled
+    rub_enabled = bool(enabled & {'yookassa_qr', 'wata', 'platega', 'cardlink', 'demo'})
+    if 'cards' in enabled and get_cards_currency() == 'RUB':
+        rub_enabled = True
+    extra_payment_types = tuple(provider.payment_type for provider in list_payment_providers()
+                                if channel_allows(provider.channel, 'telegram') and is_payment_provider_enabled(provider.provider_id))
+    extra_payment_types += tuple(pid for pid in INTERNATIONAL_PROVIDERS if pid in enabled)
+    if 'cards' in enabled:
         extra_payment_types += ('cards',)
     base = get_base_currency()
     return TariffPriceDisplayConfig(

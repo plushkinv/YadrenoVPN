@@ -1,14 +1,52 @@
 """Keyboards of the Yadreno Admin section."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from localization import text as _tr
 
+from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot.utils.telegram_links import build_telegram_link
 
 from .admin_misc import back_button, home_button
+
+
+if TYPE_CHECKING:
+    from bot.services.yadreno_admin import YadrenoAdminFinal
+
+
+class YadrenoResume(CallbackData, prefix="yaa_resume"):
+    topic_id: int
+    request_id: int
+
+
+def legacy_report_exit(markup: InlineKeyboardMarkup | None) -> bool:
+    """Identify the released report row that used admin_panel as its exit."""
+    for row in getattr(markup, "inline_keyboard", ()):
+        actions = {button.callback_data or "" for button in row}
+        if "admin_panel" in actions and any(a.split(":")[0] == "admin_yadreno_nudge" for a in actions):
+            return True
+    return False
+
+
+def yadreno_admin_final_kb(topic_id: int, final: YadrenoAdminFinal | None) -> InlineKeyboardMarkup:
+    from bot.services.yadreno_admin import YADRENO_ADMIN_BROADCAST_TOPIC_ID
+    from .admin_broadcast import broadcast_editor_kb
+
+    if topic_id == YADRENO_ADMIN_BROADCAST_TOPIC_ID:
+        keyboard = broadcast_editor_kb(from_report=final is not None)
+    else:
+        keyboard = yadreno_admin_agent_kb(topic_id, active_request=False,
+                                          viewer_url=final.viewer_url if final else None, from_report=final is not None)
+    if final and final.show_resume and final.request_id:
+        keyboard.inline_keyboard.insert(0, [InlineKeyboardButton(
+            text=_tr("yadreno_admin.resume"), callback_data=YadrenoResume(
+                topic_id=topic_id, request_id=final.request_id).pack(),
+        )])
+    return keyboard
 
 
 def original_image_keyboard(url: str) -> InlineKeyboardMarkup:
@@ -66,6 +104,7 @@ def yadreno_admin_agent_kb(
     active_request: bool = True,
     viewer_url: str | None = None,
     cancel_button_text: str | None = None,
+    from_report: bool = False,
 ) -> InlineKeyboardMarkup:
     """Build controls for an active request or a completed agent response."""
     builder = InlineKeyboardBuilder()
@@ -86,7 +125,7 @@ def yadreno_admin_agent_kb(
     elif not active_request:
         buttons.append(InlineKeyboardButton(
             text=_tr('admin_broadcast.broadcast_editor_kb.4'),
-            callback_data='admin_panel',
+            callback_data='yaa_report_exit' if from_report else 'admin_panel',
         ))
     builder.row(
         *buttons,

@@ -1,6 +1,7 @@
 """Owner-checked offers using the existing pricing and payment-intent services."""
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 import time
 
@@ -82,9 +83,7 @@ def offer_intent(account, payload, tariff):
 
 def available_methods(account, intent):
     from bot.services.payment_provider_adapters import list_payment_provider_adapters
-    result = list_payment_provider_adapters(intent, telegram_id=account.telegram_id)
-    if account.source == 'site':
-        result = [adapter for adapter in result if adapter.presentation != 'telegram_invoice']
+    result = list_payment_provider_adapters(intent, telegram_id=account.telegram_id, source=account.source)
     methods = [{'id': item.payment_type, 'presentation': item.presentation} for item in result]
     if intent.purpose != 'balance_topup' and balance_spending_enabled():
         methods.append({'id': 'balance', 'presentation': 'balance'})
@@ -130,7 +129,7 @@ def preview_provider_quote(account, payload, tariff, *, rate_snapshot=None, orde
             pricing['payable_amount_cents'] = pricing['payable_amount_minor']
             pricing['final_amount'], _ = provider_amount_from_base_minor(
                 pricing['payable_amount_minor'], pricing_method, pricing['rate_snapshot'])
-    return {'tariff': dict(tariff), 'pricing': pricing, 'balance_deduct_minor': deduction}
+    return {'tariff': dict(tariff), 'pricing': pricing, 'balance_deduct_minor': deduction, 'source': account.source}
 
 
 def public_offer(offer):
@@ -231,6 +230,13 @@ async def create_order(account: AccountContext, quote_id: str, idempotency_key: 
             db.expire_unprepared_payment_offers()
             raise CoreError('quote_expired')
         payload, quoted = offer['payload'], offer['quote']
+        if account.source == 'system':
+            from bot.services.payment_provider_adapters import saved_payment_source
+            source = saved_payment_source(operation['order_id']) if operation else None
+            if source in (None, 'system'):
+                source = quoted.get('source')
+            if source in {'site', 'telegram', 'mini_app'}:
+                account = replace(account, source=source)
         tariff = (_validate_extension_purchase(account, payload)
                   if quoted.get('extension_offer') and '_extension_custom_terms' in payload
                   else validate_purchase(account, payload))

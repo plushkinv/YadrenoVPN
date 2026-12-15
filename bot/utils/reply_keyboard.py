@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from bot.utils.extension_commands import get_extension_command_definitions
+from database.page_button_styles import require_emoji_id
 from database.requests import get_setting
 
 logger = logging.getLogger(__name__)
@@ -15,6 +16,7 @@ CORE_COMMANDS = ('/start', '/mykeys', '/help', '/id', '/buy', '/support', '/my_k
 ADMIN_COMMANDS = frozenset({'/custom_reset', '/update', '/cancel', '/yaa', '/yaan'})
 COMMAND_PATTERN = r'^/[a-z][a-z0-9_]{0,31}$'
 MAX_LABEL_LENGTH = 64
+BUTTON_FIELDS = ('label', 'command', 'icon_custom_emoji_id')
 
 
 def available_commands() -> list[str]:
@@ -48,9 +50,9 @@ def parse_config(value: str, *, require_available: bool = False) -> dict[str, An
             raise ValueError('each button row must be a non-empty array')
         normalized_row = []
         for button in row:
-            if not isinstance(button, dict) or set(button) != {'label', 'command'}:
-                raise ValueError('each button must contain only label and command')
-            label, command = button['label'], button['command']
+            if not isinstance(button, dict) or button.keys() - BUTTON_FIELDS:
+                raise ValueError('each button accepts only label, command and optional icon_custom_emoji_id')
+            label, command = button.get('label'), button.get('command')
             if (not isinstance(label, str) or not label.strip()
                     or len(label.strip()) > MAX_LABEL_LENGTH or '\n' in label or '\r' in label):
                 raise ValueError('label must be a non-blank single line of at most 64 characters')
@@ -65,8 +67,13 @@ def parse_config(value: str, *, require_available: bool = False) -> dict[str, An
                 raise ValueError('a command label must match its bound command')
             if allowed is not None and command not in allowed:
                 raise ValueError(f'command is not currently available: {command}')
+            emoji_id = button.get('icon_custom_emoji_id')
+            require_emoji_id(emoji_id)
+            normalized_button = {'label': label, 'command': command}
+            if emoji_id is not None:
+                normalized_button['icon_custom_emoji_id'] = emoji_id
             labels.add(label)
-            normalized_row.append({'label': label, 'command': command})
+            normalized_row.append(normalized_button)
         normalized_rows.append(normalized_row)
     return {'message_text': message_text, 'rows': normalized_rows}
 

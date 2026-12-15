@@ -103,21 +103,21 @@ def admin_logs_menu_kb() -> InlineKeyboardMarkup:
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.admin_logs_menu_kb.1'), callback_data='admin_download_log_full'), InlineKeyboardButton(text=_tr('admin_misc.admin_logs_menu_kb.2'), callback_data='admin_download_log_errors'))
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.admin_logs_menu_kb.3'), callback_data='admin_send_log_to_yadreno'))
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.admin_logs_menu_kb.4'), callback_data='admin_clear_logs_confirm'))
-    builder.row(back_button('admin_bot_settings'), home_button())
+    builder.row(back_button('admin_maintenance'), home_button())
     return builder.as_markup()
 
 def stop_bot_confirm_kb() -> InlineKeyboardMarkup:
     """Bot stop confirmation keyboard."""
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.stop_bot_confirm_kb.1'), callback_data='admin_stop_bot_confirm'))
-    builder.row(InlineKeyboardButton(text=_tr('system.extension_setting_cancel_kb.1'), callback_data='admin_bot_settings'))
+    builder.row(InlineKeyboardButton(text=_tr('system.extension_setting_cancel_kb.1'), callback_data='admin_maintenance'))
     return builder.as_markup()
 
 def force_overwrite_confirm_kb() -> InlineKeyboardMarkup:
     """Forced overwrite confirmation keypad."""
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.force_overwrite_confirm_kb.1'), callback_data='admin_force_overwrite_confirm'))
-    builder.row(InlineKeyboardButton(text=_tr('admin_misc.force_overwrite_confirm_kb.2'), callback_data='admin_bot_settings'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_misc.force_overwrite_confirm_kb.2'), callback_data='admin_maintenance'))
     return builder.as_markup()
 
 def update_confirm_kb(
@@ -160,16 +160,16 @@ def update_confirm_kb(
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.update_confirm_kb.4'), callback_data='admin_force_overwrite_confirm'))
     
     if has_updates:
-        builder.row(InlineKeyboardButton(text=_tr('system.extension_setting_cancel_kb.1'), callback_data='admin_bot_settings'))
+        builder.row(InlineKeyboardButton(text=_tr('system.extension_setting_cancel_kb.1'), callback_data='admin_maintenance'))
     else:
-        builder.row(InlineKeyboardButton(text=_tr('system.extension_settings_kb.7'), callback_data='admin_bot_settings'))
+        builder.row(InlineKeyboardButton(text=_tr('system.extension_settings_kb.7'), callback_data='admin_maintenance'))
     return builder.as_markup()
 
 
 def update_rollback_entry_kb(
     *,
     has_rollback_points: bool,
-    back_callback: str = 'admin_bot_settings',
+    back_callback: str = 'admin_maintenance',
 ) -> InlineKeyboardMarkup:
     """Navigation for update error or blocked screens."""
     builder = InlineKeyboardBuilder()

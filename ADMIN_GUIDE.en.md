@@ -39,11 +39,9 @@ The admin dashboard shows a brief operational summary:
 - user and key counts;
 - active keys and keys nearing expiry.
 
-**🔄 Обновить (Refresh)** rebuilds the summary. If a panel or node is unavailable, the issue appears on the same screen so the administrator can see what needs attention.
+The dashboard flags unavailable panels and nodes. You can use the buttons or open another section while statistics load. To see the latest figures on the dashboard, in the server list or on a server card, press **🔄 Обновить (Refresh)**.
 
-The dashboard, server list and server card first display their buttons and saved data, with **⏳ Загружается (Loading)** in place of network statistics. Once the request finishes, the statistics appear in the same message. You can navigate elsewhere while the panel responds; a late response will not bring back the previous screen. Data refreshes when you open the screen or press **🔄 Обновить (Refresh)**.
-
-Each time you open the main admin menu, the bot first removes the regular keyboard: a temporary **⏳** message appears for about a second and disappears before the admin panel is shown.
+Open **Настройки бота (Bot settings)** for a Russian-language video on what to configure after installation. Select **🧰 Техничка (Maintenance)** to create a backup, check for updates, download logs or stop the bot.
 
 ## Servers and nodes
 
@@ -61,16 +59,16 @@ The server list summarizes panel and node availability, load, traffic and warnin
 
 If the same physical panel is added several times with the same URL, monitoring shows it once, even with different API keys or virtual inbound groups. The dashboard also counts its metrics and nodes once. Buttons for opening and configuring each added entry remain separate.
 
+On the **Подключение сервера (Connect a server)** screen, a Russian-language video shows three ways to add a second server.
+
 When adding a server, first choose a connection method:
 
-- **🔑 По API-ключу (Using an API key)** — recommended for official 3X-UI version 3.3.0 or later. Create a dedicated API token in the panel's security settings and copy it immediately. Panel two-factor authentication can remain enabled.
-- **👤 Логин и пароль (Username and password)** — the alternative for the same official 3X-UI 3.3.0+. The bot signs in only to obtain its own API token, then uses that token for subsequent operations. Saved credentials also allow one attempt to recover a rejected token. Automatic sign-in does not work with two-factor authentication enabled; use an existing API key instead.
+- **🔑 По API-ключу (Using an API key)**. Create a dedicated API token in the 3X-UI security settings and copy it immediately. This method also works with two-factor authentication enabled.
+- **👤 Логин и пароль (Username and password)**. Enter your panel credentials. If two-factor authentication is enabled, choose the API key option.
 
-Both methods, and subsequent address or credential changes, are saved only after a successful connection check. Versions below 3.3.0, an unknown version or an unavailable modern API prevent saving. The administrator sees a connection-check failure message; the detailed reason remains in the log. An unverified connection cannot be saved. The server card shows the verified version and check time.
+Both methods require official 3X-UI version 3.3.0 or later. The bot checks the connection before saving. On success, the server card shows the panel version and check time. If the check fails, the log has more details.
 
-If the connection uses only an existing API key and the panel later rejects it, the bot retains the key and checks it again on the next request. After a temporary failure, operation resumes when the panel accepts the key again. All administrators receive **«Панель не принимает API-ключ» (The panel is rejecting the API key)**. For one panel, subsequent failures trigger this message at most once per hour, including across bot restarts. It lists only servers where the bot has already encountered the error.
-
-If the error persists, check the API key in 3X-UI and replace it in the listed server cards under **Серверы (Servers)** if necessary. Without saved login credentials, the bot cannot issue a new key itself. If it reports **«API-ключ панели не указан» (Panel API key is missing)**, save an API key through the server card.
+If you receive **«Панель не принимает API-ключ» (The panel is rejecting the API key)**, check the key in 3X-UI. If the error persists, replace it on each listed server card under **Серверы (Servers)**. For **«API-ключ панели не указан» (Panel API key is missing)**, add the key on the server card.
 
 To replace an existing server connection, open its card → **✏️ Изменить настройки (Edit settings)**.
 Use the arrows to enter the new address and username/password or API key, then
@@ -112,7 +110,7 @@ The connection check verifies the panel and API, but does not require an inbound
 
 On 3X-UI version 3.5.0 or later, MTProto can join the same shared subscription as ordinary VPN protocols. No separate plan or issuance is needed: the user keeps the existing subscription URL, and the panel adds `tg://proxy` with an individual key.
 
-Create and enable an MTProto inbound in 3X-UI. The bot attaches existing subscriptions during the next synchronization. On supported versions 3.3.x–3.4.x, MTProto is outside the target topology; from 3.5.0 onward it is included automatically. To exclude an inbound from subscriptions, add the standard `--!` prefix to its name.
+Create and enable an MTProto inbound in 3X-UI. It will appear in existing subscriptions at the next synchronization. To exclude it from subscriptions, add `--!` to the start of its name.
 
 ## IP address or device limits
 
@@ -121,9 +119,9 @@ Under **Настройки бота (Bot settings)** → **📱 Ограниче
 - **IP-адреса (IP addresses)** — the standard mode, supported by all compatible panels;
 - **Устройства (Devices)** — limits registered devices and requires 3X-UI version 3.7.0 or later.
 
-When enabling device mode, the bot checks all active main panels. If any panel is unavailable, has an unknown version or has not been upgraded to the required version, the mode remains unchanged and the problematic panels are listed. Main-panel nodes are not checked separately. You can always switch back to IP limits.
+To enable device mode, all active main panels must be reachable and running version 3.7.0 or later. If the switch fails, the screen lists the panels to check. You can switch back to IP limits at any time.
 
-The **Устройств (Devices)** value in a plan remains the single limit. IP mode sends it to the panel as an IP address count; device mode sends it as an HWID count. Switching does not immediately update every key: existing keys receive the new pair of limits during the next regular synchronization, usually within 30 minutes. New keys use the selected mode immediately.
+The **Устройств (Devices)** value in a plan sets the number of IP addresses or registered devices, depending on the selected mode. New keys use the mode immediately. Existing keys switch at the next synchronization, usually within 30 minutes.
 
 In device mode, the user's configured key card includes **📱 Мои устройства (My devices)**. The list is fetched directly from the panel and shows model, OS, app, first seen and last seen. Individual devices can be removed immediately without confirmation. Opening the subscription from that device again may register it again; this is normal. There is no remove-all-devices button.
 
@@ -210,7 +208,7 @@ In **Тарифы (Plans)**, administrators can:
 
 A hidden plan is not offered to buyers, but an administrator can use it when fully reissuing a key in the same group.
 
-A duration of `0` means **Без срока (No expiry)**, and traffic `0` means **Безлимит (Unlimited)**. These are saved and sent to the VPN panel as true unlimited values; the bot does not substitute an arbitrary 30 days or a large number of gigabytes.
+Enter `0` for the duration to offer a plan with **Без срока (No expiry)**, or for traffic to offer **Безлимит (Unlimited)** traffic.
 
 Each group has an internal **Произвольный тариф (Custom plan)**. Buyers do not see it, it cannot be selected for a trial, and it is not editable in the general plan list. Administrators use it only for manual issuance or reissuance. Users can later renew such keys using an ordinary active plan in the same group.
 
@@ -230,6 +228,8 @@ Administrators can:
 
 If a paid plan has one available server, the bot can issue or configure its key automatically. If there are several servers, the user selects one in the bot.
 
+To delete a group, open **Оплаты → Группы тарифов (Payments → Plan groups)**, select the group and confirm **🗑️ Удалить группу (Delete group)**. Its plans and servers move to **Основная (Main)**. Existing keys keep their server, expiry, traffic allowance and device limit. Renewals and plan changes use the main group's plans. Orders placed before deletion keep their purchased terms.
+
 Automatic reset is no longer a bot-wide setting. In a group with first-of-month resets enabled, active keys receive their current plan's allowance again, while usage and notification thresholds are reset. A custom key receives its saved individual allowance. Unlimited keys remain unlimited, but their usage counters also restart. Groups without automatic resets continue accumulating purchased allowances as before.
 
 You can therefore offer accumulating traffic plans and monthly allowance plans simultaneously in different groups. Enabling automatic reset for an accumulating group really does replace its unused remainder with the current plan's allowance on the first day of the month.
@@ -244,13 +244,13 @@ This setting belongs to the additional key's group. Select the group in which th
 - if exactly one is eligible, the bot links the new subscription automatically;
 - if several are eligible, the user selects one after issuance or presses **Продолжить отдельно (Continue separately)**.
 
-If key setup completes through background recovery without a current user screen, the bot does not choose among several eligible keys itself; the new key remains separate.
+If the bot finishes issuing a key on its own after an interruption and several subscriptions qualify, the new key stays separate.
 
 The Mini App uses the same group setting. **Основная подписка (Main subscription)** selection appears after a completed purchase, trial issuance or replacement of an unlinked key. With several options, choose **Привязать (Link)** or **Оставить отдельно (Keep separate)**. The ordinary subscription card has no separate merge button. Linking adds servers to the shared URL but does not combine the two keys' validity periods or limits.
 
-The standard selection screen shows at most the first 50 eligible keys and explicitly tells the user. This is only a safe Telegram interface boundary, not a limit on key or relationship counts. Search or pagination for larger lists can be added through the Customizer.
+The Telegram selection screen shows the first 50 eligible keys. For longer lists, you can ask the Customizer to add search or pagination.
 
-An additional key is not hidden or converted into a special package. It remains visible in **«Моих ключах» (My keys)**, has its own URL and QR code, and is purchased, renewed, replaced and deleted separately. No per-group key-count restrictions are introduced.
+The additional key stays in **«Мои ключи» (My keys)** with its own link and QR code. It can be purchased, renewed, replaced or deleted separately.
 
 Linking applies only to new issuance and replacement of a key that is not yet linked. If a user first buys the additional key and later buys an eligible key in the selected group, the bot does not search for older keys automatically. Changing the lookup group or disabling linking also leaves existing links unchanged. Use the Customizer for a tailored workflow.
 
@@ -273,13 +273,13 @@ All new offers use one of two modes:
 - **Один пробник на пользователя (One trial per user)** — the first activation makes every other offer unavailable. This is the default.
 - **Один пробник в каждой группе тарифов (One trial per plan group)** — the user can activate only one offer within a group, but an offer in another group remains available.
 
-The mode is a hidden setting changed through Yadreno Admin. Switching to group mode makes unused groups available; switching back to per-user mode again considers any previous activation. Users who took a trial before the update remain ineligible in every group.
+To change the mode, ask Yadreno Admin to enable the option you want. In per-group mode, users can take a trial in groups they have not used. Switching back to one trial per user counts any previous activation. Users who took a trial before group mode became available remain ineligible for another trial in any group.
 
 All offers share one editable confirmation page. A plan with `0` days or `0` GB issues a true **Без срока (No expiry)** or **Безлимит (Unlimited)** key. If VPN-panel setup temporarily fails after confirmation, the created key remains in **Моих ключах (My keys)** for another setup attempt; a second trial is not issued.
 
 ## Payments
 
-In **Оплаты (Payments)**, administrators manage available payment methods.
+In **Оплаты (Payments)**, administrators manage available payment methods. The Russian-language video below the heading shows how to accept card and SBP payments with Platega.
 
 Supported methods:
 
@@ -290,12 +290,24 @@ Supported methods:
 - **ЮКасса (YooKassa)**;
 - **WATA**;
 - **Platega**;
-- **Cardlink**;
+- **Cardlink** for Telegram and **cardlink-web** for the website;
 - **NOWPayments, Stripe, PayPal, PayTabs and MyFatoorah**;
 - **user balance**;
 - **demo payment**, when needed to check workflows.
 
 For each method, the admin panel provides the relevant controls: enable or disable payments, enter connection details from the provider account, and check current status.
+
+### Cardlink for Telegram and the website
+
+**Cardlink**, **Telegram Stars** and **TG Payments** are available in the bot and
+the Mini App. Customers on the standalone website use **cardlink-web**, including
+those who signed in with Telegram.
+
+To accept new website payments, open **Payments → cardlink-web**, enter the
+website shop ID and API token, then enable payments. On installation or upgrade,
+this card starts disabled with empty credentials. Both cards accept payments
+from 10 RUB. Website invoices issued before the upgrade continue to use the
+original **Cardlink** shop credentials.
 
 ### Method visibility in administration
 
@@ -323,13 +335,7 @@ in **Currency and rates**, then enable payments. New methods start disabled.
 | PayTabs | Profile ID, Server Key and account region | USD |
 | MyFatoorah | API token, region and matching account currency | Account currency |
 
-These integrations need no project domain or incoming notifications: the bot
-checks payments through the API. NOWPayments refreshes authentication using the
-account email/password. After PayPal approval, the bot additionally captures the
-payment. PayTabs displays its own result page; the buyer returns to the bot
-manually. Partial payments do not complete an order, and repeated checks do not
-credit it again. Verify the connection using credentials for the selected
-provider environment.
+These payment methods require no dedicated domain or incoming notifications. Use credentials for the selected provider environment. With PayTabs, the buyer returns to the bot manually after paying. The order completes once it is paid in full.
 
 MyFatoorah supports AED, SAR, QAR, EGP, BHD, KWD, OMR and JOD. Selecting a region
 fills its currency; check it against the account. BHD, KWD, OMR and JOD use three
@@ -351,14 +357,12 @@ and invoices; changing currency or receipt mode affects new invoices.
 Crypto Pay is configured separately from Ya.Seller:
 
 1. Open @CryptoBot → **Crypto Pay** → **Create App** and obtain the app API token.
-2. In your bot, open **Оплаты (Payments)** → **Crypto Pay** → **Изменить API-токен (Change API token)** and send the token. The bot deletes the token message, checks it through Crypto Pay, and displays only a masked value.
-3. Press **Включено (Enabled)**. The token is checked again before enabling.
+2. In your bot, open **Оплаты → Crypto Pay → Изменить API-токен (Payments → Crypto Pay → Change API token)** and send the token. The bot deletes the message and masks the saved token.
+3. Press **Включено (Enabled)**.
 
-Invoices use the current RUB or USD base currency and last 60 minutes. There is no need to select coins or enter their exchange rates: Crypto Pay offers all supported coins and converts the amount itself. Do not configure a webhook; the bot checks invoices only through the Crypto Pay API.
+A RUB or USD invoice is valid for 60 minutes. The buyer selects a coin in Crypto Pay. You do not need to configure per-coin exchange rates or a webhook. The bot checks payment automatically during the first 30 minutes. While the invoice is valid, the buyer can also press **✅ Я оплатил (I have paid)**.
 
-Automatic checks occur 2, 5, 10, 20 and 30 minutes after creation. There is no separate check at minute 60. Between minute 30 and expiry, the user can press **✅ Я оплатил (I have paid)** on the ordinary invoice screen.
-
-Disabling Crypto Pay prevents new invoices but retains the token and allows checking existing invoices. Before replacing the token, the bot checks old invoices with the old token: it completes paid invoices, closes expired ones, and prevents replacement while active invoices remain or their status cannot be established reliably.
+You can still check existing invoices after disabling Crypto Pay. If the bot will not let you replace the token, wait for active invoices to be paid or expire. If a check fails temporarily, try again later.
 
 Ya.Seller remains functional. Its card is hidden by default regardless of enablement;
 ask the Customizer or Yadreno Admin to show it when you need to change its connection.
@@ -485,7 +489,7 @@ The main screen shows whether each scenario is enabled. Inside a scenario, selec
 
 **Автовыдача при покупке (Automatic issuance after purchase)** runs after any successful paid purchase, renewal or internal balance top-up. It does not issue a coupon after free access with a 100% promo discount, a trial, demo payment or a zero-payment operation.
 
-The post-payment coupon is displayed through `%payment_coupon%`. Its default block shows the code and discount but not its lifetime. To place the lifetime or an individual value yourself, use `%payment_coupon(field=code)%`, `%payment_coupon(field=discount_percent)%` or `%payment_coupon(field=lifetime_days)%`. For a new key purchase, the standard bot shows the block in the successful-payment message before key selection and creation; it is not repeated on service screens or key delivery by default. Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, remove it from the payment result, move it to key delivery, or use it on another page of the same payment workflow. To send the coupon as an extra message, configure the initially empty `payment_coupon_message` page and add `%payment_coupon%`; clearing its text and media disables that extra delivery again. Every presentation shows the same coupon, without creating another code.
+The user receives one coupon after payment. For a new key purchase, the payment confirmation shows the code and discount before the key is issued. Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, you can ask to show the coupon at key delivery or send it in a separate message. Use `%payment_coupon%` for the formatted block. For your own text, use `%payment_coupon(field=code)%` for the code, `%payment_coupon(field=discount_percent)%` for the discount and `%payment_coupon(field=lifetime_days)%` for the lifetime in days.
 
 **Автовыдача не продлившим ключ (Automatic issuance to users who did not renew)** is disabled by default. It sends a coupon to a customer whose keys have all expired and who has no active or perpetual key. Set a delay of 1–30 complete days, with 7 days as the default. The screen also shows how many deliveries are pending.
 
@@ -618,9 +622,9 @@ This means Coupon for your next purchase; discount: 15%; code: GIFT15.
 
 The automatic message for users who did not renew uses different values: `Code: %promo_code%` → `Code: RETURN15`, `Discount: %promo_discount%%` → `Discount: 15%`, and `Until: %promo_expires_at%` → `Until: 10.01.2030`.
 
-**Compatibility and missing data.** Older supported Russian names still work in saved texts. In notifications, `%ключ_имя%` and `%key_name%` mean the key name; `%ключ_дней_до_окончания%` and `%key_days_left%` mean the number of days, not detailed remaining time. `%key(field=time_left)%` has no Russian alias. `%no_tariffs%` and `%без_тарифов%` become empty strings and do not hide plans or buttons.
+**Placeholders in saved texts.** Older Russian names still work. For example, `%ключ_имя%` and `%key_name%` show the key name, while `%ключ_дней_до_окончания%` and `%key_days_left%` show the number of complete days left. To omit the plan list from your text, remove `%tariffs%`. The older `%no_tariffs%` and `%без_тарифов%` do not affect the list.
 
-The compatible ready-made blocks `%profile%`, `%keys_summary%`, `%key_info%`, `%key_history%`, `%screen_data%`, `%key_replace_data%` and `%key_rename_data%` depend on the screen and saved formatting. For example, on a compatible profile page, `%profile%` can show name, Telegram ID and balance, but stays empty on an arbitrary new page. Use individual values from the tables for new text. Compatible `%support_title%`, `%support_instruction%`, `%support_status_title%`, `%support_status_text%`, `%promo_status_title%`, `%promo_status_text%`, `%key_status_title%` and `%key_status_text%` are also not universal ready-made texts: without the matching workflow data, they are empty. Edit the ordinary texts for those screens directly on the page through the Customizer.
+Some ready-made blocks only work on their own page. For example, `%profile%` can show the user's name, Telegram ID and balance on the profile page and be empty on a new page. For new text, choose individual values from the tables above. To edit a support message or check result, use `/yaa` on the relevant screen.
 
 When required data is absent, a known placeholder becomes empty but surrounding words remain. For example, `Key: %key(field=name)%` becomes `Key: `. Unknown names remain visible on rendered pages; the broadcast editor rejects unknown names and invalid parameters when saving.
 
@@ -677,7 +681,7 @@ After confirmation, the bot fetches fresh panel data and applies only the key se
 
 Importing **from the panel into the bot** transfers only validity and traffic state. The plan, blocking, device count, access state and key placement retain their bot settings. Historical usage never decreases; unlimited traffic and perpetual validity are recognized correctly. An expired key changes only if the panel actually renewed it or made it perpetual.
 
-Ordinary background reconciliation reads both limits from the client list it already fetches; it does not request each user's devices. If an administrator adds an old panel after enabling device mode, the bot preserves that panel's current limits, continues supported synchronization and logs a warning. New keys cannot be created there until the panel is upgraded.
+If you add a panel that is too old for device mode while that mode is enabled, existing keys keep their limits. To issue new keys on the panel, update 3X-UI to version 3.7.0 or later.
 
 Ordinary synchronization does not delete unrelated or orphaned panel clients. Use the separate **Очистить панель (Clean panel)** action with its own confirmation.
 
@@ -691,6 +695,10 @@ If the server is reachable, the bot deletes the key both locally and on the pane
 
 Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, request buttons below the input field for **«Старт» (Start)**, **«Мои ключи» (My keys)**, **«Поддержка» (Support)** or other available user commands. Ordinary page buttons remain. Every `/start` sends a separate message with the keyboard and retains it in the chat; its text is also customizable. Navigating home by button does not repeat this message; without a configured keyboard, there is no extra message. No restart is needed. Buttons act as their corresponding commands even during data entry. See [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md#telegram-bottom-buttons).
 
+If your bot can use custom emoji, send the emoji or its ID to the Customizer
+and specify the bottom button's label. You can also use that label to ask for a
+replacement or removal of the icon. Send `/start` to see the change.
+
 Clearing the setting, including during a full reset, stops keyboard installation and interpretation of its labels as commands. An already displayed keyboard is not explicitly removed.
 
 ## Resetting customization
@@ -703,13 +711,13 @@ Users, subscriptions, payments, history, website connection, domain and HTTPS ar
 
 ## Backups
 
-Open **Настройки бота (Bot settings) → 📦 Создать бэкап (Create backup)**. The bot builds an archive and sends it privately to you. Its name includes date and time, and its caption identifies manual creation. Daily archives still go to all administrators. Local copies are kept for seven days.
+Open **Настройки бота (Bot settings) → 🧰 Техничка (Maintenance) → 📦 Создать бэкап (Create a backup)**. The bot builds an archive and sends it privately to you. Its name includes date and time, and its caption identifies manual creation. Daily archives still go to all administrators. Local copies are kept for seven days.
 
-The **🎬 Видеоинструкция по переносу (Server migration video)** link below the backup button opens a Russian-language guide to moving YadrenoVPN to a new server.
+If you are moving servers, open **Как перенести бота на новый сервер (How to move your bot to a new server)** in Maintenance for a Russian-language walkthrough.
 
-Both archives contain the bot database, saved settings and customizations, extension files, website and Mini App design with its signing key, and available VPN-panel backups. If a panel does not provide its backup, the archive caption includes a warning.
+Manual and daily backups include bot data and settings, customizations, extensions, website and Mini App design, and available VPN-panel backups. If the bot could not back up a panel, the archive caption says so.
 
-New backups exclude server configuration and HTTPS certificates. Transfer the server environment separately or configure it on the destination server. This also applies to local copies and backups before updates or customization resets. Restoring the application does not restore server settings from an older backup; the design signing key is retained.
+When moving to another server, set up the server environment and HTTPS certificates separately. This also applies to backups made before updates or customization resets.
 
 Files users upload through website or Mini App forms are excluded, even if an extension saved them long term. Attachments already sent to support remain accessible through Telegram correspondence.
 
@@ -720,117 +728,57 @@ New archive messages include **📥 Загрузить или восстанов
 3. Review what will be restored. **✅ Восстановить (Restore)** replaces current data with the selected copy and restarts the bot. All later changes to that data will be lost. **❌ Отмена (Cancel)** leaves working data unchanged.
 4. Wait for the result message. After a move, run **«Подключить сайт и Mini App — домен и HTTPS» (Connect website and Mini App — domain and HTTPS)** in the installer, then check the website and account area.
 
-Installed code and bot connection configuration are preserved. VPN-panel copies stay inside the archive and do not replace remote panel data. The signing key transfers, allowing continued design editing after restoration.
+Restoring preserves the installed bot version and its connection settings. You can continue editing the website design. VPN-panel backups stay inside the archive. The bot does not restore data on the panels themselves.
 
-The standard Telegram Bot API lets bots download files up to **20 MB**. If Telegram does not deliver the archive or validation fails, working data is not replaced. If applying fails, the archive and diagnostics remain and the message reports the actual result. Restoration has no automatic rollback. Older messages without a button are not updated automatically.
+The Telegram restore button accepts archives up to **20 MB**. If the download or archive check fails, the bot keeps the current data. If a restore fails while applying changes, read the result message. There is no automatic rollback at this stage. Only archives sent with a restore button can be restored via that button.
 
 ## Updates
 
-Methods are listed from the primary method to emergency recovery. Start with item 1 and move on only if the previous method is unavailable or unsuitable.
-
-Status symbols:
-
-- ✅ — protection exists and runs automatically;
-- ⚠️ — a limitation or risk applies;
-- ❌ — no protection; a failure requires manual action.
-
-A database snapshot and automatic rollback are different. A verified snapshot is a recovery point. Automatic rollback means the bot restores the previous Git version and database itself after a failed update.
-
-The update-check screen shows **Текущий релиз (Current release)** and **Текущий коммит (Current commit)** separately. It distinguishes ordinary updates, mandatory intermediate releases and test releases.
-
 ### 1. Ordinary admin-panel update — the primary method
 
-▶️ Start: **Настройки бота (Bot settings)** → **Обновления (Updates)** → check for updates and confirm installation.
+Open **Настройки бота → Техничка → Обновления (Bot settings → Maintenance → Updates)**, check for updates and confirm installation. Choose a stable release for routine use. If an intermediate release is required, the bot offers it first. Check for updates again after installing it.
 
-🎯 Use for planned updates. Install a test release only if you knowingly accept its risk.
+The bot saves a backup before installation. After **«Обновление запущено» (Update started)**, wait for the result message. If the new version fails to start, the bot automatically restores the previous version and its data.
 
-- ✅ Blocking releases — respected; the first required intermediate release is installed first.
-- ✅ Database snapshot — created and verified before changing the Git version.
-- ✅ New-version validation — dependencies, migrations on a database copy and full startup must succeed.
-- ✅ Automatic rollback — a failure after the Git change restores the previous Git version and database.
-- ⚠️ Local code — an ordinary release will not install over modified Git-tracked files; a mandatory intermediate release uses an exact reset and may overwrite them.
-
-**Обновление запущено (Update started)** confirms only that work has begun. A separate result arrives after the new version's startup is verified.
-
-If **Обновление не началось (Update did not start)** cites file ownership or permissions, the current version keeps running. The message lists problematic paths, current and expected owners, permissions and the number of violations; the log has the complete list. Ask the server administrator to correct those settings before retrying. The bot does not automatically change existing owners or permissions.
+If you edited the bot's program files yourself, a routine update may stop, and a required intermediate release may overwrite your edits. If **«Обновление не началось» (Update did not start)** reports a file permission issue, the previous version keeps running. Give the message to your server administrator and retry once the permissions are fixed.
 
 ### 2. Console soft update — the standard fallback
 
-▶️ Start: run the script and select **2) 🔄 Мягкое обновление (Soft update)**:
+If Telegram is unavailable or the update could not start from the admin panel, connect to the server over SSH as root and open the installer menu.
 
 ```bash
 bash <(curl -sL https://raw.githubusercontent.com/plushkinv/YadrenoVPN/main/install.sh)
 ```
 
-🎯 Use when Telegram is unavailable or an admin-panel update could not start specifically because the maintenance process failed to launch.
-
-The current installer selects the latest stable release by default, skipping commit subjects beginning with `?`. For unattended operation, append `update` to the script invocation; the optional next argument specifies a commit or branch, including a beta. If a newer beta is already installed, a soft update does not downgrade it to an earlier stable release.
-
-- ✅ Blocking releases — respected; only the first required intermediate release is installed.
-- ✅ Database snapshot — created and verified before changing the Git version.
-- ✅ New-version validation — the same full verification as item 1.
-- ✅ Automatic rollback — a failure after the Git change restores the previous Git version and database.
-- ⚠️ Local code — tracked files must be clean and the transition must be a safe forward update; unrelated local files are not deleted.
+Select **2) 🔄 Мягкое обновление (Soft update)**. The installer selects a stable release, installs required releases in order and restores the previous version and data if the new version fails to start. Changes to the bot's program files will stop this update. If a newer test release is already installed, you will stay on that version.
 
 ### 3. Forced overwrite through the admin panel
 
-▶️ Start: press **⚠️ Принудительно перезаписать (Force overwrite)** in Updates and confirm the warning.
+If changes to the bot's files stopped a routine update and you want to restore the official version, select **⚠️ Принудительно перезаписать (Force overwrite)**. Save a separate copy of your edits to those files before confirming.
 
-🎯 Use when local changes or diverged Git history prevent an ordinary update and you intentionally want to restore official code.
-
-- ✅ Blocking releases — respected; an active block stops the operation, and only the first pending mandatory release is installed.
-- ✅ Database snapshot — created and verified before overwriting tracked files.
-- ⚠️ Local code — tracked files are overwritten; unrelated local files are not deleted. `config.py`, the database, `backup/` and local extensions are preserved.
-- ❌ Full new-version validation — absent; migrations run on the live database during ordinary startup of the new version.
-- ❌ Automatic rollback — absent; select the created snapshot manually if something fails.
+The bot creates a backup and replaces the program files. Connection settings, bot data, backups, local extensions and additional files are preserved. Required intermediate releases are installed in order. If the new version fails to run, roll back manually.
 
 ### 4. Hidden `/update` command — emergency soft update
 
-▶️ Start: send `/update` to the bot as an administrator.
-
-🎯 Use only when standard methods are unavailable and compatibility between the current and target versions has already been checked.
-
-- ❌ Blocking releases — not respected; the command may skip a required intermediate release.
-- ✅ Database snapshot — created and verified before changing the Git version.
-- ⚠️ Local code — uses ordinary `git pull`, not a hard reset; modified tracked files stop the update and unrelated files are not deleted.
-- ❌ Full new-version validation — absent; migrations run on the live database during ordinary startup of the new version.
-- ❌ Automatic rollback — absent; failure requires manual rollback.
-
-Prefer item 2 over `/update` where possible: the console method respects release ordering and supports automatic rollback.
+If the usual update methods are unavailable and you have verified that you can go directly to the target version, send `/update` to the bot as an administrator. The command creates a backup but may skip a required intermediate release. Changes to the program files will stop the update. If it fails, roll back manually.
 
 ### 5. Console hard overwrite — the last resort
 
-▶️ Start: run the script and select **3) ⚠️ Жёсткая перезапись (Hard overwrite)**. From the installed bot directory, the equivalent command is `bash install.sh reset`.
+If the bot's files are damaged and a soft update is impossible, open the installer menu over SSH and select **3) ⚠️ Жёсткая перезапись (Hard overwrite)**. The bot stops. The installer creates a backup and restores the official files for the stable release.
 
-The current script selects the latest stable release. `reset [COMMIT_OR_BRANCH]` runs without prompts; an explicit target, including a beta, takes priority. For older installations, use the current GitHub script. Installation and reinstallation also support unattended invocation: append `install 'BOT_TOKEN' 'ADMIN_ID'` to the script command.
-
-🎯 Use if the repository is damaged, a soft update is impossible, or you need to restore all official code from GitHub.
-
-- ❌ Blocking releases — not respected; required intermediate releases can be skipped.
-- ✅ Database snapshot — the bot stops, then creates and verifies a snapshot before overwriting code.
-- ⚠️ Local code — tracked files are overwritten and unrelated project files may be deleted. `config.py`, the database, `backup/`, local extensions, logs and the virtual environment are preserved.
-- ⚠️ New-version validation — only a brief service-status check; migrations run on the live database at startup.
-- ❌ Automatic rollback — absent; dependency or startup failures require manual rollback.
+Your edits to the program will be overwritten and additional files in the bot's folder may be deleted. Connection settings, bot data, backups, local extensions and logs are preserved. This method can skip required intermediate releases. If it fails, roll back manually.
 
 ### Manual rollback
 
-▶️ In Telegram: **Настройки бота (Bot settings)** → **Обновления (Updates)** → **↩️ Откатить обновление (Roll back update)**.
+1. In Telegram, open **Настройки бота → Техничка → Обновления → ↩️ Откатить обновление (Bot settings → Maintenance → Updates → Roll back update)**. If the bot will not start, open the installer menu over SSH and select **4) ↩️ Откат обновления (Roll back update)**.
+2. Choose a restore point by version and creation time. Up to three recent points from the last seven days are available.
+3. Check the date before confirming. **Rollback restores the bot version and its data to the time of the backup.** The bot will lose any users, payments, keys and settings changes recorded since that time. Edits to program files will also be overwritten. Bot connection settings, local extensions and data on the VPN panels are preserved.
 
-▶️ In the console: choose **4) ↩️ Откат обновления (Roll back update)** in `bash install.sh` or use `bash install.sh rollback SNAPSHOT_ID < /dev/null` for an already selected snapshot; this unattended command applies the rollback without further questions.
-
-- ✅ Available points — up to three recent verified snapshots no older than seven days; the list shows version, short commit and creation time.
-- ✅ Restoration — the chosen Git version and database return to their snapshot state.
-- ⚠️ Data loss — all database changes since the snapshot are lost, including users, payments, keys and settings. Tracked files are also overwritten.
-- ✅ Preserved — `config.py`, local extensions and VPN-panel databases.
-- ✅ Rollback protection — current state is saved first; if rollback fails internally, the bot attempts to restore it.
-
-The bot shows current and target versions and asks for confirmation. Console rollback uses the runner from the snapshot itself, so it remains available even when current-version files are damaged.
-
-Use YaAdmin / Yadreno Admin for update-notification configuration and diagnostic help.
+For help updating the bot or setting up update notifications, contact Yadreno Admin.
 
 ## Logs
 
-Under **Настройки бота (Bot settings)** → **Скачать логи (Download logs)**, you can:
+Under **Настройки бота (Bot settings) → Техничка (Maintenance) → Скачать логи (Download logs)**, you can:
 
 - download the full log;
 - download the error list;
@@ -841,30 +789,16 @@ Agent-assisted log analysis is covered in [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en
 
 ## Extensions
 
-In the main admin menu, **🧩 Расширения (Extensions)** opens a short summary: loading state, directory presence, last load, file count and result. A separate line shows **Редактирование ядра: запрещено/разрешено (Core editing: forbidden/allowed)**.
+Open **🧩 Расширения (Extensions)** in the main admin menu to see whether loading is enabled, how many files are present and the result of the last startup.
 
-The first row, **Загрузка включена / Загрузка выключена (Loading enabled / Loading disabled)**, explicitly selects the loader mode. It is saved immediately but takes effect after a bot restart; the current process does not load or unload extension code dynamically.
+- **Загрузка включена / Загрузка выключена (Loading enabled / Loading disabled)**. Change this setting and restart the bot for it to take effect.
+- **Редактирование ядра → Запрещено / Разрешено (Core editing → Forbidden / Allowed)**. By default, the Customizer can edit the interface, settings and extensions. Choose **Разрешено (Allowed)** only if you want to let it change the program itself. Such edits may complicate bot updates. The setting takes effect immediately, including for `/yaa` and the Mini App editor. **🤖 Yadreno Admin** has separate access to the server.
 
-The second row, **Запрещено / Разрешено (Forbidden / Allowed)**, controls core editing by the Customizer, including `/yaa` and Mini App editing. Core editing is forbidden by default: interface, settings and user extensions remain editable, while core-file changes are automatically reverted. **Разрешено (Allowed)** permits core edits, which may complicate updates. This setting applies without restarting. **🤖 Yadreno Admin** ignores it. Pressing the selected button again retains that state.
+If an extension has settings, select its name. Use the buttons to toggle options and send a message for other values. Saved secrets are masked and can be replaced or cleared.
 
-**📋 Подробности (Details)** opens diagnostic lists:
+If an extension page or command will not open, select **📋 Подробности (Details)** to see loaded extensions, errors and the status of scheduled tasks. Press **🔄 Обновить (Refresh)** to see the latest result. To get help from the Customizer, provide the page or extension name and the error message.
 
-- files loaded successfully;
-- files that failed;
-- capabilities registered by extensions;
-- event handlers and deferred tasks that completed, await retry or stopped, with attempt counts and errors;
-- page-check and hook call/failure counts;
-- counts of stock, new custom and compatible legacy pages, plus a bounded list requiring inspection.
-
-If a loaded extension has settings, its name appears as a button on the main screen. Inside, toggle switches with buttons and enter ordinary values as messages. Secret values are masked and can be changed or cleared.
-
-Extensions can add Telegram commands. After successful loading and a bot restart, a command works when typed manually, but restarting does not add it to Telegram's menu. The bot owner adds menu commands through BotFather. If a command does not open the expected screen, inspect extension diagnostics and loading errors.
-
-Details reflect the current bot run. Page checks and hooks show aggregate counters; a separate list contains only items with accumulated errors or temporarily open protection. Temporarily disabled items show remaining wait time. There is no separate protection-reset button.
-
-**🔄 Обновить (Refresh)** appears only in Details. It refreshes displayed diagnostics without restarting the bot, resetting protection or reloading extension files. **⬅️ Назад (Back)** returns to the summary and switches.
-
-Compatible legacy pages continue working; their list supports planned review during future customization. A page with unknown classification does not open. This indicates incomplete or incorrect creation; give its name to the Customizer.
+After restarting, you can type a loaded extension's command in the chat. To show it in the Telegram menu as well, the bot owner adds it through @BotFather.
 
 ## Supporting the author
 
@@ -874,9 +808,9 @@ It has no effect on bot operation and exists only for voluntary support.
 
 ## Web and Mini App: everyday settings
 
-An account registered by phone without Telegram receives a persistent name, such as «Ядрён батон 001». Its three digits come from the phone number's suffix at registration; if all names with that suffix are taken, a longer random suffix is selected. Changing the phone, password or name list does not rename an existing account. After linking Telegram, its Telegram name is displayed and the assigned name is retained.
+An account without linked Telegram receives a permanent name such as «Ядрён батон 001». The name survives phone and password changes. After the user links Telegram, the account shows their Telegram name.
 
-The name list is a hidden setting. Ask the Customizer: “Replace the names for new accounts without Telegram with: Northern Wind, Quiet Harbor, Polar Star.” Supply at least three distinct nonempty names; language and word count are unrestricted. The new list applies immediately to future assignments and does not rename existing accounts. A full customization reset does not reset this list. Saved custom designs survive updates; if needed, ask the Customizer to display the assigned name on their account card.
+To change the list of names, ask the Customizer, for example, “Name new accounts without Telegram Northern Wind, Quiet Harbor or Polar Star.” Give at least three different names. The change applies to future accounts. The list survives a full customization reset. If you use a custom design, you can ask for the name to appear on the account card.
 
 To add Telegram sign-in alongside phone/password, open the @BotFather Mini App and select your bot → **Login Widget**:
 
@@ -885,62 +819,48 @@ To add Telegram sign-in alongside phone/password, open the @BotFather Mini App a
 3. Add the same address without a path or trailing `/` to **Trusted Origins**.
 4. Keep **Signing Algorithm → RS256 (Default)**.
 
-If BotFather instead shows a common **Allowed URLs** list, add the permitted addresses there. **Client ID** is determined automatically from the configured bot; this login method does not use **Client Secret**. Neither needs entering in our bot. Then enable **Вход через Telegram (Telegram sign-in)** under **«Настройки → Веб и Mini App» (Settings → Web and Mini App)**. It is initially disabled after updating. Canceling Telegram sign-in leaves the ordinary form available.
+If BotFather shows a single **Allowed URLs** list, add the addresses there. Then enable **Вход через Telegram (Telegram sign-in)** under **Настройки → Веб и Mini App (Settings → Web and Mini App)**. You do not need to enter Client ID or Client Secret in the bot. Telegram sign-in is initially disabled after updating. If a user cancels Telegram sign-in, they can sign in with their phone and password.
 
 Ordinary Telegram sign-in opens the service account linked to Telegram. To merge accounts, the user signs in by phone, selects **Привязать Telegram (Link Telegram)**, confirms in the bot and completes the action on the website. The screen shows the resulting account and transferred number. The transferred phone number and password replace the previous website login credentials of the account linked to Telegram; balances are combined, subscriptions remain separate, and payments and support requests are retained. Replace the old referral link with the main account's link. If the response is lost, sign in again with the transferred phone/password or through Telegram.
 
-**«Настройки → Веб и Mini App» (Settings → Web and Mini App)** shows the active URL. Web can be enabled after its connection is prepared; this card cannot edit the domain or HTTPS. Domain and HTTPS setup belongs to the installer, not the everyday settings switch.
+Under **Настройки бота → Веб и Mini App (Bot settings → Web and Mini App)**, a Russian-language video below the heading shows how to launch the mini-site and Mini App on your own domain. Here you can see the current address and enable the site once its domain is connected. To connect a domain for the first time or after moving servers, open the installer menu over SSH.
 
-In the installer, select **«Подключить сайт и Mini App — домен и HTTPS» (Connect website and Mini App — domain and HTTPS)**. Enter a dedicated domain or subdomain; no connection-mode selection is required. The wizard installs Nginx, adds the website to a compatible existing Nginx, or recognizes a prepared local connection and enables Web. Before completion, it verifies that HTTPS serves your bot and admits the allowed attachment size. This check can transfer about 50 MiB of test data; it creates no Customizer task. On failure, the wizard gives the reason and instructions. The domain must point to this server, with ports 80 and 443 free or served by that Nginx. Panel and subscription certificate renewal must coexist with Nginx. The website uses ordinary Certbot and its standard automatic renewal. The wizard does not rewrite renewal for other certificates; conflicts produce manual preparation instructions. The certificate contact defaults to `admin@<specified-domain>` and issuance terms are accepted without a separate question.
+1. Point a dedicated domain or subdomain at your server's IP address.
+2. Select **🌐 Подключить сайт и Mini App — домен и HTTPS (Connect website and Mini App — domain and HTTPS)** and enter the domain. For automatic setup, ports 80 and 443 must be free or served by a compatible Nginx installation.
+3. Wait for the confirmation that setup succeeded. Open the new account-area button and visit the site's HTTPS address.
 
-For a remote proxy or an unrecognized arrangement, the administrator prepares the connection first, then finishes with the maintenance command supplied by the installer.
+If you use an external proxy or the wizard reports **«Требуется дополнительная ручная настройка сервера» (Additional manual server configuration is required)**, follow its instructions or give the highlighted block to your server administrator. If a working VPN connection uses port 443, plan the change first so customers keep their access. Afterwards, check the VPN, panel and subscriptions. For setup help, contact [Yadreno Admin](https://t.me/YadrenoAdmin_Bot).
 
-An incompatible configuration prominently shows **«Автоматическая установка невозможна. Требуется дополнительная ручная настройка сервера» (Automatic installation is unavailable. Additional manual server configuration is required)**. Between **«НАЧАЛО ИНСТРУКЦИИ ДЛЯ КОПИРОВАНИЯ» (START OF COPYABLE INSTRUCTIONS)** and **«КОНЕЦ ИНСТРУКЦИИ» (END OF INSTRUCTIONS)** are reasons, recommendations, and commands to recheck and install. Follow them yourself or copy the entire block to [Yadreno Admin](https://t.me/YadrenoAdmin_Bot), supplying server access separately. The agent first repeats the check and resolves only the remaining causes. The instructions include a separate agent-launch method that survives bot restarts. A launch message is not proof of readiness; wait for the wizard's final result. Moving inbounds, sharing one port between VPN and website, and unknown renewal arrangements remain separate tasks. If an unused inbound occupies 443, disable it in the panel and recheck. For a working inbound, especially Reality, prepare the complete cutover and recovery procedure first; moving it as an isolated preliminary step can make the VPN unavailable. The agent checks the website and available server evidence for affected services, including changed certificate renewal. You may separately check Telegram Mini App login and ordinary VPN, panel and subscription use; the agent need not wait for your confirmation of those user checks.
-
-The standard account-area button appears after successful verification. Ordinary bot installation remains possible without enabling the website.
+You can also use the bot without a website.
 
 Unmodified design updates with the bot. After any edits, including unapplied ones, both your design and working account area are preserved. Updates do not mix them with the stock version. Unapplied edits do not activate themselves. Review the preview before applying.
 
 The first row contains **«Подтверждение обязательно» (Verification required)**. Enabling it reveals three methods: **⭐ Звонки (Calls)**, **Моб.Авторизация (Mobile authorization)** and **СМС (SMS)**. Select only one; its settings button appears below. Verification is disabled by default, with calls selected. Disabling verification or switching methods preserves credentials.
 
-Until the selected provider's credentials are complete, registration proceeds without phone verification and password recovery is unavailable. The card clearly shows this state. Once configured, verification applies to registration, adding or changing a number, and password recovery. Ordinary sign-in remains phone/password. If a configured provider is temporarily unavailable, verification stays required; another method is not enabled automatically.
+If verification is off or the selected service still needs setup, the card warns that registration proceeds without phone verification and password recovery by phone is unavailable. When the status reads **«работает» (works)**, the warning disappears. Users must verify their phone number when registering, adding or changing a number, or resetting a password. They can still sign in with their phone number and password. If the service is temporarily unavailable, verification remains required. The bot does not switch methods automatically.
 
 - **⭐ Primary option — Ucaller calls.** Register through the [author's referral link](https://ucaller.ru/?invite=26951). Under **«Мои сервисы» (My services)**, create a service and copy its identifier and secret key to the settings card. The user enters the caller number's last four digits without answering. This is a budget verification option; check current pricing in Ucaller.
-- **SMS Aero mobile authorization.** Register at [smsaero.ru](https://smsaero.ru/), obtain an API key under **«Настройки → API и SMPP» (Settings → API and SMPP)** and connect a sender name for mobile authorization. Enter email, API key and that name. The user confirms on their SIM card; if the provider switches to SMS, the form displays a code field. The callback address is generated automatically from the connected website URL.
+- **SMS Aero mobile authorization.** Register at [smsaero.ru](https://smsaero.ru/), obtain an API key under **«Настройки → API и SMPP» (Settings → API and SMPP)** and connect a sender name for mobile authorization. Enter your email, API key and sender name. The user confirms on their SIM card. If the service offers SMS, the form displays a code field.
 - **Ordinary SMS through SMS Aero.** Enter email, API key and an approved SMS sender name. For timely code delivery, disable manual moderation by signing the provider's agreement in your account. Messages include the bot's display name and a six-digit code.
 
 SMS Aero email and API key are shared by both methods; sender names are separate. Select a field in the card: the input screen provides the provider link and explains where to find the value. Ucaller also shows the author's referral link. Send the value as a message, or `-` to clear it. The input message is deleted and a saved secret is not shown again. Do not send provider passwords or keys in support conversations.
 
 Verification lasts five minutes. If sending is unconfirmed, wait for the call or code; another request requires pressing the button after a pause. For SIM-PUSH, the form polls status itself; do not resend the request.
 
-The standard account area automatically shows your bot's name and avatar in the mobile header and desktop sidebar. Change them through @BotFather. With Web enabled, changes are checked every five minutes and appear on the next account-area refresh. Temporary Telegram failure retains the last fetched profile. Without a photo, only the name appears; before the first successful fetch, the title is **«Личный кабинет» (Account area)**.
+To change the name or avatar in the account area, edit the bot profile in @BotFather. Allow up to five minutes and refresh the account area. A bot without a photo shows only its name.
 
-This section has no **«Модули» (Modules)** or **«Оформление» (Design)** entries. Select a ready-made design in the Mini App editor bar described below. Ask the agent for a custom header, colors or other design changes. The user's light/dark theme switch remains at the top of the account area.
+Choose a ready-made design in the Mini App editor. For a custom header or colors, describe them to the Customizer. Users can switch between light and dark themes at the top of the account area.
 
 The Web card shows the current interface status. When a new version is ready, the open account area offers to refresh its interface.
 
-For a preview, open the Mini App using this section's button in a private bot chat. After administrator authorization, a compact **«Редактор · Главная» (Editor · Home)** bar appears above bottom navigation, showing the page name. Its second row contains **«Предпросмотр» (Preview)**, a switch and **«Черновик»/«Применено» (Draft/Applied)** status. Successful actions do not add separate bar notifications. Enable the switch to preview; disable it to return to the real account area. The page name or up arrow opens the editor. The input starts at two lines and can be resized or expanded through **«…»**. A response appears after the agent replies. The down arrow or tapping the preview page collapses the editor. **«Выйти из предпросмотра» (Exit preview)** in the menu returns to the real account area. Ordinary website visitors and users have no editor bar.
+To see the account area as a user would, open the Mini App from this section in a private chat with the bot and enable **Предпросмотр (Preview)** in the **Редактор (Editor)** bar. Only administrators see the bar. Preview subscriptions and orders use sample data. Plans and trial offers are your own.
 
-The bar, voice input and editor settings update with the bot even if you have a saved design or unpublished edits. Building, applying, restoring and resetting design affect only the application. A broken page or failed resource load leaves the editor available for repair. Reopening the administrator account area offline may leave the application unloaded until connectivity returns; the bar and reload remain available.
-
-The gear opens settings; the down arrow collapses them while retaining the preview. Page, scenario and theme choices affect only preview: subscriptions and orders are synthetic, while plans and trial offers are your own. While the interface is stock, you can try three ready-made designs. **«Сохранить оформление» (Save design)** saves the choice for everyone; **«Отменить и выйти» (Cancel and exit)** cancels it. These buttons sit together, with an outline around Cancel. An unchanged selection shows **«Готово» (Done)**. Errors preserve the selection for another save. After applying a custom design, the label is **«Свой дизайн» (Custom design)**; an unapplied draft does not affect that label. These settings do not apply the agent's draft. Users choose light/dark mode with the top switch. Subscription import is available in Profile and **«Ещё» (More)**.
+If you use the stock interface, open the gear menu, try one of the three designs and select **Сохранить оформление (Save design)** to show it to all users. Select **Отменить и выйти (Cancel and exit)** to keep the previous design.
 
 The standard account area suggests Happ for connecting. **«Добавить в Happ» (Add to Happ)** hands the subscription directly to the selected app; **«Как подключиться» (How to connect)** opens instructions. **«Назад» (Back)** returns to the originating screen, including import opened from Profile or More. App selection lets users choose a device and another client, including INCY; an explicit choice is remembered. Selection opens the app description with download links and connection steps. V2Box offers Google Play and App Store. Where automatic import is unavailable, a link and QR code are provided. Ask the Customizer to change the app list, order or presentation.
 
 Home shows one selected subscription. The arrow next to its name switches it in place; viewing another card under **«Подписках» (Subscriptions)** does not change the Home selection. The selected subscription is marked **«На главной» (On Home)** in the list. Purchase and renewal offer ready-made plans, each including duration, limits and price. All three designs keep the same action layout. Profile, payments, available bonuses, import and help are grouped under **«Ещё» (More)**; the editor opens from the bottom bar.
 
-Enter a request, attach files with the paperclip, or press the microphone. After **«Отправить» (Send)**, animated dots appear beside the button and before the status: first **«Отправляем запрос…» (Sending request…)**, then the agent's current status. They disappear when the task completes or sending fails. With reduced motion enabled on the device, the dots remain static and status text stays visible. Recording displays elapsed time and a sound meter. **«Стоп» (Stop)** ends recording; you can play, pause, delete or send it with a message. Collapsing the editor or opening settings retains text and attachments, ends recording and stops playback. Reaching the recording limit stops recording without sending it. After a microphone error, **«Проверить снова» (Try again)** retries; **«Написать текстом» (Write text)** remains available. A player error does not delete the recording.
+To change an account page, describe the task in the Mini App editor. Ask to preview the result and select **Применить (Apply)** when you are ready for users to see it. All administrators can preview. Editing requires a connected Customizer. For images, voice messages, drafts and restoring an earlier design, see the [YaAdmin guide](YAADMIN_GUIDE.en.md#shared-rules-for-the-website-and-bot).
 
-The paperclip accepts images, text and Markdown, configurations, source files and OGG/Opus/WAV audio. Combine text, files and one microphone recording, or send files alone. The total limit is five files, including voice, each up to 10 MiB. Remove attachments individually; they clear after the message is accepted. You can also paste an image, screenshot or file into the message field with Ctrl+V/Cmd+V on desktop or **«Вставить» (Paste)** on mobile. It appears in the same attachment list and is sent only when you press Send. If Telegram or the browser does not provide clipboard files, use the paperclip. Ordinary text pasting is unchanged; file limits are identical for both methods. To place your own image, attach it and describe the destination. The temporary original is removed after seven days; the copy saved in the design remains.
-
-Editing requires a connected Yadreno Admin Customizer; preview works without one. “Show it without applying” leaves a validated draft. **«Применить» (Apply)** applies the displayed validated version immediately, without another agent request or rebuild. Typed text, files and voice remain. **«Применено» (Applied)** appears after publication is confirmed. If the response is lost, refresh status; reapplying the same version does not duplicate anything. You can also ask the agent to change and apply the design directly. Working edits save automatically; there is no separate named-draft save button.
-
-**«Обновить статус» (Refresh status)** and **«Новый чат» (New chat)** are in **«…»**. Stop appears for an active task. New chat returns preview to the published version while preserving the typed message and working edits. A stop acknowledgement does not mean changes were rolled back. Closing the bar does not cancel an accepted task. If preview is unavailable, retry loading it or open the currently published version without losing input.
-
-Preview also works without a new draft: before the first task, after an ordinary answer or after cancellation, the opened version remains displayed. Absence of a draft is not an error. **«Черновик»/«Применено» (Draft/Applied)** refers to the displayed version. If a draft is outdated or its files unavailable, the editor explains why; it cannot be applied.
-
-A temporary connection loss shows a small icon beside settings. Click or hover to read the explanation. The page, typed text, files and recording remain. Connectivity is checked automatically; after a successful refresh, the icon disappears and the task need not be repeated.
-
-A sending error preserves text, voice and files and is not cleared by background polling. Its code helps the developer diagnose the issue. **«Не удалось подтвердить отправку. Запрос мог быть принят» (Could not confirm sending. The request may have been accepted)** means the outcome is unknown: press **«Проверить статус» (Check status)**. If it remains unconfirmed and no task is active, **«Отправить повторно» (Send again)** becomes available; retrying may create another task. There is no automatic resend.
-
-Installation and updates prepare design-build tools in advance. If preparation temporarily fails, the bot and published website keep working. Preparation retries automatically on the next startup or update. The editor supports Ubuntu 22.04 and 24.04. If it reports an incompatible environment, retain the reason and diagnostic ID for the developer. Simply resending the task does not fix that cause.
+If the editor cannot prepare the new design, users continue to see the published site. When contacting support, include the editor message and its diagnostic ID.

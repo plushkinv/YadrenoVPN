@@ -17,6 +17,7 @@ from pathlib import Path
 
 from web_tools.build import (admin_directory, compile_files,
                              require_toolchain, source_version)
+from web_tools.compiler_diagnostics import CompilerObservation
 from web_tools.compiler_rootfs import (HOST_ENV, NODE, NPM, custom_revision, prepare_rootfs, prerequisites,
                                       reclaim_output, snapshot_sources)
 from web_tools.editor_files import read_regular
@@ -198,7 +199,7 @@ class _CompilerSandbox:
                        capture_output=True, timeout=10)
         self.unit = None
 
-    def _execute(self, args, environment, timeout):
+    def _execute(self, args, environment, timeout, *, stage=None):
         self.calls += 1
         self.unit = f'{self.unit_prefix}-{self.token}-{self.calls}.service'
         # A previous DynamicUser may be reused. Reset only this protected scratch
@@ -218,6 +219,8 @@ class _CompilerSandbox:
         command += ['--', *[argument.replace('$', '$$') for argument in arguments]]
         process = None
         buffers = [bytearray(), bytearray()]
+        observation = CompilerObservation(stage, self.unit, timeout, properties) if stage else None
+        last_output = None
         try:
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, env=HOST_ENV, close_fds=True)
@@ -226,13 +229,17 @@ class _CompilerSandbox:
                 selector.register(process.stdout, selectors.EVENT_READ, 0)
                 selector.register(process.stderr, selectors.EVENT_READ, 1)
                 while selector.get_map():
-                    if time.monotonic() >= deadline:
+                    now = time.monotonic()
+                    if now >= deadline:
                         raise subprocess.TimeoutExpired(args, timeout, output=bytes(buffers[0]), stderr=bytes(buffers[1]))
+                    if observation and now >= observation.next_sample:
+                        observation.sample(now)
                     for key, _ in selector.select(timeout=min(0.2, max(0, deadline - time.monotonic()))):
                         chunk = os.read(key.fileobj.fileno(), 65536)
                         if not chunk:
                             selector.unregister(key.fileobj)
                         else:
+                            last_output = time.monotonic()
                             buffers[key.data].extend(chunk)
                             self.output_bytes += len(chunk)
                             if self.output_bytes > STREAM_BYTES:
@@ -240,6 +247,15 @@ class _CompilerSandbox:
                                 error.output, error.stderr = bytes(buffers[0]), bytes(buffers[1])
                                 raise error
             returncode = process.wait(timeout=max(0.1, deadline - time.monotonic()))
+            if returncode and observation:
+                error = observation.failure(self.commands['systemctl'], HOST_ENV, returncode, False, buffers, last_output)
+                if error is not None:
+                    raise error
+        except subprocess.TimeoutExpired:
+            if observation is not None:
+                raise observation.failure(self.commands['systemctl'], HOST_ENV, process.poll(), True,
+                                          buffers, last_output) from None
+            raise
         finally:
             if process is not None:
                 if process.poll() is None:
@@ -255,7 +271,12 @@ class _CompilerSandbox:
         """The narrow subprocess.run seam used solely by compile_files."""
         if Path(cwd) != self.project / 'web' or args[0] not in {NODE, NPM} or not 0 < timeout <= 180:
             raise ValueError('unexpected isolated compiler invocation')
-        result = self._execute(args, self._environment(env), timeout)
+        stage = None
+        if tuple(args[:2]) == (NODE, '--input-type=module'):
+            stage = 'metadata'
+        elif tuple(args[:4]) == (NPM, 'exec', '--no', '--') and len(args) > 4 and args[4] in {'tsc', 'vite'}:
+            stage = args[4]
+        result = self._execute(args, self._environment(env), timeout, stage=stage)
         if stdout is not None:
             stdout.write(result.stdout)
         if stderr is not None:

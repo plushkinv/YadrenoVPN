@@ -9,21 +9,25 @@ from .admin_misc import back_button, home_button, cancel_button, state_pair_butt
 def bot_settings_kb() -> InlineKeyboardMarkup:
     """Keyboard of the bot settings section."""
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.1'), callback_data='admin_update_bot'))
     builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.2'), callback_data='admin_web'))
-    builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.3'), callback_data='admin_backup_create'))
-    builder.row(InlineKeyboardButton(
-        text=_tr('admin_settings.backup_video_guide'),
-        url='https://youtu.be/zNtAzEcV-cI',
-    ))
     builder.row(InlineKeyboardButton(
         text=_tr('admin_settings.bot_settings_kb.4'),
         callback_data='admin_device_limit',
     ))
     builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.5'), callback_data='admin_edit_texts'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_settings.maintenance'), callback_data='admin_maintenance'))
+    builder.row(back_button('admin_panel'), home_button())
+    return builder.as_markup()
+
+
+def maintenance_kb() -> InlineKeyboardMarkup:
+    """Maintenance actions available from bot settings."""
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.3'), callback_data='admin_backup_create'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.1'), callback_data='admin_update_bot'))
     builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.6'), callback_data='admin_logs_menu'))
     builder.row(InlineKeyboardButton(text=_tr('admin_settings.bot_settings_kb.7'), callback_data='admin_stop_bot'))
-    builder.row(back_button('admin_panel'), home_button())
+    builder.row(back_button('admin_bot_settings'), home_button())
     return builder.as_markup()
 
 

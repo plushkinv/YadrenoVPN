@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from bot.services.payment_api import run_payment_api_operation
+from core.payment_provider_specs import PAYMENT_CHANNELS, PaymentChannel
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ class PaymentProvider:
     auto_check_interval_seconds: int | None = 300
     supported_purposes: frozenset[str] = _DEFAULT_SUPPORTED_PURPOSES
     metadata: dict[str, Any] = field(default_factory=dict)
+    channel: PaymentChannel = 'all'
     _extension_id: str | None = field(default=None, init=False, repr=False)
 
 
@@ -99,11 +101,14 @@ def register_payment_provider(
     is_enabled: ProviderEnabled = True,
     auto_check_interval_seconds: int | None = 300,
     supported_purposes: list[str] | tuple[str, ...] | set[str] | frozenset[str] | None = None,
+    channel: PaymentChannel = 'all',
     metadata: Mapping[str, Any] | None = None,
     replace: bool = False,
 ) -> PaymentProvider:
     """Registers a custom payment provider extension."""
     pid = normalize_payment_provider_id(provider_id)
+    if channel not in PAYMENT_CHANNELS:
+        raise ValueError(f'channel must be one of {PAYMENT_CHANNELS}')
     _require_bool_option(replace, 'replace')
     if not callable(create_payment):
         raise ValueError(_tr('payment_provider_registry.register_payment_provider.1'))
@@ -138,6 +143,7 @@ def register_payment_provider(
         is_enabled=is_enabled,
         auto_check_interval_seconds=_normalize_auto_check_interval(auto_check_interval_seconds),
         supported_purposes=_normalize_supported_purposes(supported_purposes),
+        channel=channel,
         metadata=_normalize_config_metadata(metadata),
     )
     if not provider.title:

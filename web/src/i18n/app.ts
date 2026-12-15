@@ -104,6 +104,6 @@ export function paymentMethodName(id: string, label?: string): string {
   if (label?.trim()) return label.trim();
   const names: Record<string, string> = { get yookassa_qr() { return _tr("app.yookassa_qr"); }, crypto: 'USDT', cryptobot: 'Crypto Pay', stars: 'Telegram Stars',
     nowpayments: 'NOWPayments', stripe: 'Stripe', paypal: 'PayPal', paytabs: 'PayTabs', myfatoorah: 'MyFatoorah',
-    cards: 'Telegram Payments', wata: 'WATA', platega: 'Platega', cardlink: 'Cardlink', get demo() { return _tr("app.demo"); }, get balance() { return _tr("app.balance"); }, get preview() { return _tr("app.preview"); } };
+    cards: 'Telegram Payments', wata: 'WATA', platega: 'Platega', cardlink: 'Cardlink', cardlink_web: 'cardlink-web', get demo() { return _tr("app.demo"); }, get balance() { return _tr("app.balance"); }, get preview() { return _tr("app.preview"); } };
   return names[id] ?? id;
 }

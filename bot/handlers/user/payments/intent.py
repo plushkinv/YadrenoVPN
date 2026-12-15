@@ -426,7 +426,7 @@ async def payment_intent_provider_handler(
         return
 
     try:
-        quote = quote_payment_intent(intent.order_id, adapter.payment_type)
+        quote = quote_payment_intent(intent.order_id, adapter.payment_type, source='telegram')
     except ValueError as error:
         logger.warning(
             'Intent quote unavailable order=%s provider=%s: %s',
@@ -483,6 +483,7 @@ async def payment_intent_provider_handler(
             quote,
             telegram_id=callback.from_user.id,
             bot_username=bot_info.username or '',
+            source='telegram',
         )
     except Exception as error:
         logger.warning(

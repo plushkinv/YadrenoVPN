@@ -47,6 +47,11 @@ async def show_admin_panel(callback: CallbackQuery, state: FSMContext):
         await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
         return
 
+    from bot.keyboards.admin_yadreno import legacy_report_exit
+    if legacy_report_exit(getattr(callback.message, "reply_markup", None)):
+        from bot.handlers.user.start import show_home_from_button
+        await show_home_from_button(callback, state, force_new=True)
+        return
     turn = await monitoring_turn(state)
     await callback.answer()
     # Complete the keyboard-removal message before showing the menu. Only the

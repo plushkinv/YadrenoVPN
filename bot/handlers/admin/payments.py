@@ -41,6 +41,7 @@ from bot.states.admin_states import (
     get_total_crypto_params
 )
 from bot.utils.admin import is_admin
+from bot.utils.admin_videos import PLATEGA_PAYMENTS, video_guides
 from bot.utils.telegram_links import build_telegram_link
 from bot.keyboards.admin import (
     payments_menu_kb,
@@ -52,7 +53,6 @@ from bot.keyboards.admin import (
     qr_management_kb,
     wata_management_kb,
     platega_management_kb,
-    cardlink_management_kb,
     payment_rates_kb,
     base_currency_switch_input_kb,
     base_currency_switch_confirm_kb,
@@ -129,16 +129,16 @@ async def show_payments_menu(callback: CallbackQuery, state: FSMContext):
     wata = is_wata_enabled()
     platega = is_platega_enabled()
     cardlink = is_cardlink_enabled()
+    cardlink_web = is_cardlink_enabled('cardlink_web')
 
-    text = (
-        _tr('payments.show_payments_menu.1')
-    )
+    text = _tr('payments.show_payments_menu.1', videos=video_guides(PLATEGA_PAYMENTS))
 
     rows = [
         ('stars', stars, 'Telegram Stars'), ('cryptobot', cryptobot, 'Crypto Pay (@CryptoBot)'),
         ('crypto', crypto, 'Ya.Seller'), ('cards', cards, 'TG Payments'),
         ('yookassa_qr', qr, _tr('payment_provider_adapters.module.1')),
         ('wata', wata, 'WATA'), ('platega', platega, 'Platega'), ('cardlink', cardlink, 'Cardlink'),
+        ('cardlink_web', cardlink_web, 'cardlink-web'),
         ('demo', demo, _tr('payment_provider_adapters.module.2')),
         *((pid, is_gateway_enabled(pid), title) for pid, (title, _, _) in INTERNATIONAL_PROVIDERS.items()),
     ]
@@ -166,6 +166,7 @@ async def show_payments_menu(callback: CallbackQuery, state: FSMContext):
             cardlink,
             notify_enabled=notify,
             cryptobot_enabled=cryptobot,
+            cardlink_web_enabled=cardlink_web,
         )
     )
     await callback.answer()
@@ -1717,224 +1718,3 @@ async def platega_setup_secret_handler(message: Message, state: FSMContext):
 
     fake = FakeCallback(menu_message, message.from_user)
     await show_platega_management_menu(fake, state)
-
-
-# ============================================================================
-# CARDLINK SETUP
-# ============================================================================
-
-@router.callback_query(F.data == "admin_payments_cardlink")
-async def show_cardlink_management_menu(callback: CallbackQuery, state: FSMContext):
-    """Shows the Cardlink payment management menu."""
-    if not is_admin(callback.from_user.id):
-        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
-        return
-
-    await state.set_state(AdminStates.payments_menu)
-
-    is_enabled = is_cardlink_enabled()
-    shop_id = get_setting('cardlink_shop_id', '') or ''
-    api_token = get_setting('cardlink_api_token', '') or ''
-
-    status_emoji = "🟢" if is_enabled else "⚪"
-    status_text = _tr('coupons.render_purchase_settings.1') if is_enabled else _tr('coupons.render_purchase_settings.2')
-
-    if shop_id:
-        if len(shop_id) >= 8:
-            shop_display = _tr('cryptobot.masked_token.3', p0=f'{escape_html(shop_id[:4])}', p1=f'{escape_html(shop_id[-4:])}')
-        else:
-            shop_display = _tr('cryptobot.masked_token.2')
-    else:
-        shop_display = _tr('cryptobot.masked_token.1')
-
-    if api_token:
-        if len(api_token) >= 12:
-            token_display = _tr('cryptobot.masked_token.3', p0=f'{escape_html(api_token[:4])}', p1=f'{escape_html(api_token[-4:])}')
-        else:
-            token_display = _tr('cryptobot.masked_token.2')
-    else:
-        token_display = _tr('cryptobot.masked_token.1')
-
-    # bot_name for return links
-    try:
-        bot_info = await callback.bot.get_me()
-        bot_username = bot_info.username or "your_bot"
-    except Exception:
-        bot_username = "your_bot"
-
-    text = (
-        _tr('payments.show_cardlink_management_menu.1', p0=f"{build_telegram_link(bot_username, 'pay_cardlink_ORDER_ID')}", p1=f'{status_emoji}', p2=f'{status_text}', p3=f'{shop_display}', p4=f'{token_display}')
-    )
-
-    await safe_edit_or_send(
-        callback.message,
-        text,
-        reply_markup=cardlink_management_kb(is_enabled),
-    )
-    await callback.answer()
-
-
-async def _set_cardlink_enabled(callback: CallbackQuery, state: FSMContext, target_enabled: bool):
-    """Sets the payment status via Cardlink."""
-    if not is_admin(callback.from_user.id):
-        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
-        return
-
-    current = is_cardlink_enabled()
-    if current == target_enabled:
-        status = _tr('coupons.set_coupon_scenario_enabled.3') if target_enabled else _tr('coupons.set_coupon_scenario_enabled.4')
-        await callback.answer(_tr('payments.set_cardlink_enabled.1', p0=f'{status}'))
-        return
-
-    if target_enabled:
-        shop_id = get_setting('cardlink_shop_id', '')
-        api_token = get_setting('cardlink_api_token', '')
-        if not shop_id or not shop_id.strip() or not api_token or not api_token.strip():
-            await callback.answer(_tr('payments.set_cardlink_enabled.2'), show_alert=True)
-            return
-
-    new_value = '1' if target_enabled else '0'
-    set_setting('cardlink_enabled', new_value)
-
-    status = _tr('payments.set_cards_enabled.2') if new_value == '1' else _tr('payments.toggle_demo.2')
-    await callback.answer(_tr('payments.set_cardlink_enabled.1', p0=f'{status}'))
-    await show_cardlink_management_menu(callback, state)
-
-
-@router.callback_query(F.data.startswith("admin_cardlink_mgmt_set:"))
-async def cardlink_mgmt_set(callback: CallbackQuery, state: FSMContext):
-    """Enables or disables Cardlink with the selected state."""
-    target_enabled = callback.data.rsplit(":", 1)[1] == "1"
-    await _set_cardlink_enabled(callback, state, target_enabled)
-
-
-@router.callback_query(F.data == "admin_cardlink_mgmt_toggle")
-async def cardlink_mgmt_toggle(callback: CallbackQuery, state: FSMContext):
-    """Compatible toggle for old posts."""
-    await _set_cardlink_enabled(callback, state, not is_cardlink_enabled())
-
-
-@router.callback_query(F.data == "admin_cardlink_mgmt_edit_shop_id")
-async def cardlink_edit_shop_id(callback: CallbackQuery, state: FSMContext):
-    """Requests Shop ID Cardlink."""
-    if not is_admin(callback.from_user.id):
-        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
-        return
-
-    await state.set_state(AdminStates.cardlink_setup_shop_id)
-    await state.update_data(last_menu_msg_id=callback.message.message_id)
-
-    await safe_edit_or_send(
-        callback.message,
-        _tr('payments.cardlink_edit_shop_id.1'),
-        reply_markup=back_and_home_kb("admin_payments_cardlink"),
-    )
-    await callback.answer()
-
-
-@router.message(AdminStates.cardlink_setup_shop_id)
-async def cardlink_setup_shop_id_handler(message: Message, state: FSMContext):
-    """Processes Shop ID Cardlink input."""
-    from bot.utils.text import get_message_text_for_storage
-
-    shop_id = get_message_text_for_storage(message, 'plain').strip()
-
-    if len(shop_id) < 4:
-        await safe_edit_or_send(message, _tr('payments.cardlink_setup_shop_id_handler.1'))
-        return
-
-    try:
-        await message.delete()
-    except Exception:
-        pass
-
-    set_setting('cardlink_shop_id', shop_id)
-
-    data = await state.get_data()
-    last_menu_msg_id = data.get('last_menu_msg_id')
-
-    class FakeCallback:
-        def __init__(self, msg, user):
-            self.message = msg
-            self.from_user = user
-            self.bot = msg.bot
-        async def answer(self, *args, **kwargs):
-            pass
-
-    menu_message = message
-    if last_menu_msg_id:
-        try:
-            menu_message = await message.bot.edit_message_text(
-                chat_id=message.chat.id,
-                message_id=last_menu_msg_id,
-                text="⌛"
-            )
-        except Exception:
-            menu_message = await safe_edit_or_send(message, "⌛", force_new=True)
-
-    fake = FakeCallback(menu_message, message.from_user)
-    await show_cardlink_management_menu(fake, state)
-
-
-@router.callback_query(F.data == "admin_cardlink_mgmt_edit_api_token")
-async def cardlink_edit_api_token(callback: CallbackQuery, state: FSMContext):
-    """Requests a Cardlink API token."""
-    if not is_admin(callback.from_user.id):
-        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
-        return
-
-    await state.set_state(AdminStates.cardlink_setup_api_token)
-    await state.update_data(last_menu_msg_id=callback.message.message_id)
-
-    await safe_edit_or_send(
-        callback.message,
-        _tr('payments.cardlink_edit_api_token.1'),
-        reply_markup=back_and_home_kb("admin_payments_cardlink"),
-    )
-    await callback.answer()
-
-
-@router.message(AdminStates.cardlink_setup_api_token)
-async def cardlink_setup_api_token_handler(message: Message, state: FSMContext):
-    """Handles Cardlink API token input."""
-    from bot.utils.text import get_message_text_for_storage
-
-    api_token = get_message_text_for_storage(message, 'plain').strip()
-
-    if len(api_token) < 8:
-        await safe_edit_or_send(message, _tr('payments.wata_setup_token_handler.1'))
-        return
-
-    try:
-        await message.delete()
-    except Exception:
-        pass
-
-    set_setting('cardlink_api_token', api_token)
-
-    data = await state.get_data()
-    last_menu_msg_id = data.get('last_menu_msg_id')
-
-    class FakeCallback:
-        def __init__(self, msg, user):
-            self.message = msg
-            self.from_user = user
-            self.bot = msg.bot
-        async def answer(self, *args, **kwargs):
-            pass
-
-    menu_message = message
-    if last_menu_msg_id:
-        try:
-            menu_message = await message.bot.edit_message_text(
-                chat_id=message.chat.id,
-                message_id=last_menu_msg_id,
-                text="⌛"
-            )
-        except Exception:
-            menu_message = await safe_edit_or_send(message, "⌛", force_new=True)
-
-    fake = FakeCallback(menu_message, message.from_user)
-    await show_cardlink_management_menu(fake, state)
-
-

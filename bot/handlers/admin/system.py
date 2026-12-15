@@ -19,6 +19,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import GITHUB_REPO_URL
 from bot.utils.admin import is_admin
+from bot.utils.admin_videos import SERVER_MIGRATION, SETTINGS_OVERVIEW, video_guides
 from bot.utils.placeholder_help import EDITOR_PLACEHOLDER_HELP
 from bot.utils.git_utils import (
     check_git_available,
@@ -36,6 +37,7 @@ from bot.utils.git_utils import (
 from bot.version import BOT_COMMIT, BOT_RELEASE
 from bot.keyboards.admin import (
     bot_settings_kb,
+    maintenance_kb,
     device_limit_mode_kb,
     extensions_diagnostics_kb,
     extensions_details_kb,
@@ -146,13 +148,25 @@ async def show_bot_settings(callback: CallbackQuery, state: FSMContext):
         await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
         return
 
-    text = (
-        _tr('system.show_bot_settings.1')
+    await safe_edit_or_send(
+        callback.message,
+        _tr('system.show_bot_settings.1', videos=video_guides(SETTINGS_OVERVIEW)),
+        reply_markup=bot_settings_kb(),
     )
+    await callback.answer()
 
-    await safe_edit_or_send(callback.message,
-        text,
-        reply_markup=bot_settings_kb()
+
+@router.callback_query(F.data == "admin_maintenance")
+async def show_maintenance(callback: CallbackQuery):
+    """Show the administrator's maintenance actions and server migration guide."""
+    if not is_admin(callback.from_user.id):
+        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
+        return
+
+    await safe_edit_or_send(
+        callback.message,
+        _tr('system.maintenance', videos=video_guides(SERVER_MIGRATION)),
+        reply_markup=maintenance_kb(),
     )
     await callback.answer()
 
@@ -1230,7 +1244,7 @@ async def update_bot_confirmed(callback: CallbackQuery, state: FSMContext):
     if not success:
         await safe_edit_or_send(callback.message, 
             _tr('system.update_bot_confirmed.3', p0=f'{escape_html(detail)}'),
-            reply_markup=back_and_home_kb("admin_bot_settings")
+            reply_markup=back_and_home_kb("admin_maintenance")
         )
         await callback.answer()
         return
@@ -1257,7 +1271,7 @@ async def show_force_overwrite(callback: CallbackQuery, state: FSMContext):
     if not GITHUB_REPO_URL:
         await safe_edit_or_send(callback.message, 
             _tr('system.show_update_confirm.1'),
-            reply_markup=back_and_home_kb("admin_bot_settings")
+            reply_markup=back_and_home_kb("admin_maintenance")
         )
         await callback.answer()
         return
@@ -1278,7 +1292,7 @@ async def _reject_blocked_force_overwrite(callback: CallbackQuery) -> bool:
     await safe_edit_or_send(
         callback.message,
         get_blocked_message(),
-        reply_markup=back_and_home_kb("admin_bot_settings"),
+        reply_markup=back_and_home_kb("admin_maintenance"),
     )
     await callback.answer(_tr('system.reject_blocked_force_overwrite.1'), show_alert=True)
     return True
@@ -1313,7 +1327,7 @@ async def force_overwrite_confirmed(callback: CallbackQuery, state: FSMContext):
         await safe_edit_or_send(
             callback.message,
             _tr('system.force_overwrite_confirmed.2', p0=f'{detail}'),
-            reply_markup=back_and_home_kb("admin_bot_settings"),
+            reply_markup=back_and_home_kb("admin_maintenance"),
         )
         await callback.answer()
         return

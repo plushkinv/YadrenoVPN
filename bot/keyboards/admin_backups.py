@@ -24,5 +24,5 @@ def backup_confirmation_kb(job_id: str) -> InlineKeyboardMarkup:
 
 def backup_settings_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        back_button('admin_bot_settings'), home_button(),
+        back_button('admin_maintenance'), home_button(),
     ]])

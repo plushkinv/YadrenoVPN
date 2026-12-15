@@ -820,13 +820,19 @@ def fulfill_key_purchase_once(
         if existing and existing['vpn_key_id']:
             return {'ok': True, 'already_applied': True, 'key_id': int(existing['vpn_key_id'])}
 
+        from .db_key_plans import set_custom_key_overrides_with_conn
+        from .db_order_terms import _custom_order_tariff, _order_terms_binding, _save_entitlement_with_conn
+        terms = _order_terms_binding(conn, order_id)
+        custom_tariff = _custom_order_tariff(terms, user_id, tariff_id)
+        if custom_tariff:
+            tariff_id = custom_tariff['id']
+        if terms and (terms['user_id'], terms['tariff_id']) != (user_id, tariff_id):
+            return {'ok': False, 'reason': 'order_target_changed'}
         tariff = conn.execute(
             "SELECT id, system_type FROM tariffs WHERE id = ?",
             (int(tariff_id),),
         ).fetchone()
         owner = conn.execute("SELECT id FROM users WHERE id = ?", (int(user_id),)).fetchone()
-        from .db_key_plans import order_custom_tariff_with_conn, set_custom_key_overrides_with_conn
-        custom_tariff = order_custom_tariff_with_conn(conn, order_id, tariff_id)
         if (
             not tariff
             or not owner
@@ -844,9 +850,8 @@ def fulfill_key_purchase_once(
             int(days),
             int(traffic_limit_bytes),
         )
-        from .db_order_terms import _save_entitlement_with_conn
         set_custom_key_overrides_with_conn(conn, key_id, custom_tariff or {})
-        _save_entitlement_with_conn(conn, order_id, key_id)
+        _save_entitlement_with_conn(conn, key_id, terms)
         payload = {'tariff_id': int(tariff_id), 'key_id': key_id}
         conn.execute(
             """
@@ -900,6 +905,12 @@ def fulfill_key_renewal_once(
             """,
             (int(key_id), int(user_id)),
         ).fetchone()
+        from .db_key_plans import apply_key_plan_with_conn
+        from .db_order_terms import _custom_order_tariff, _order_terms_binding, _save_entitlement_with_conn
+        terms = _order_terms_binding(conn, order_id)
+        custom_tariff = _custom_order_tariff(terms, user_id, tariff_id)
+        if custom_tariff:
+            tariff_id = custom_tariff['id']
         tariff = conn.execute(
             """
             SELECT id, group_id, system_type
@@ -907,22 +918,17 @@ def fulfill_key_renewal_once(
             """,
             (int(tariff_id),),
         ).fetchone()
-        terms_row = conn.execute('SELECT tariff_json FROM payment_order_terms WHERE order_id=?', (order_id,)).fetchone()
-        order = conn.execute('SELECT user_id,tariff_id,vpn_key_id FROM payments WHERE order_id=?', (order_id,)).fetchone()
-        from .db_key_plans import order_custom_tariff_with_conn, apply_key_plan_with_conn
-        custom_tariff = order_custom_tariff_with_conn(conn, order_id, tariff_id)
         if not key or not tariff or (tariff['system_type'] is not None and not (
                 tariff['system_type'] == 'admin_custom' and custom_tariff)):
             return {'ok': False, 'reason': 'owned_key_or_tariff_not_found'}
-        if terms_row:
-            if not order or (order['user_id'], order['tariff_id'], order['vpn_key_id']) != (user_id, tariff_id, key_id):
+        if terms:
+            if (terms['user_id'], terms['tariff_id'], terms['vpn_key_id']) != (user_id, tariff_id, key_id):
                 return {'ok': False, 'reason': 'order_target_changed'}
         elif key['tariff_group_id'] != tariff['group_id']:
             return {'ok': False, 'reason': 'owned_key_or_tariff_not_found'}
         if not apply_key_plan_with_conn(conn, dict(key), custom_tariff or dict(tariff), days, traffic_limit_bytes):
             return {'ok': False, 'reason': 'key_update_failed'}
-        from .db_order_terms import _save_entitlement_with_conn
-        _save_entitlement_with_conn(conn, order_id, key_id)
+        _save_entitlement_with_conn(conn, key_id, terms)
         _complete_effect_in_connection(
             conn,
             order_id,

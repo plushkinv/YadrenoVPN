@@ -118,7 +118,7 @@ def update_group_name(group_id: int, name: str) -> bool:
 def delete_group(group_id: int) -> bool:
     """
     Deletes a tariff group. Group id=1 (“Main”) cannot be deleted.
-    Tariffs and servers from the deleted group are transferred to group id=1.
+    Tariffs, server memberships and purchased key terms move to the main group atomically.
     
     Args:
         group_id: Group ID to delete
@@ -131,6 +131,7 @@ def delete_group(group_id: int) -> bool:
         return False
     
     with get_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         target_admin_tariff = ensure_admin_custom_tariff(1, conn=conn)
         source_admin_tariff = conn.execute(
             """
@@ -169,6 +170,8 @@ def delete_group(group_id: int) -> bool:
         cursor = conn.execute("DELETE FROM tariff_groups WHERE id = ?", (group_id,))
         success = cursor.rowcount > 0
         if success:
+            from .db_order_terms import _move_deleted_group_entitlements
+            _move_deleted_group_entitlements(conn, group_id)
             logger.info(f"Удалена группа ID {group_id}, тарифы/серверы перенесены в «Основная»")
         return success
 

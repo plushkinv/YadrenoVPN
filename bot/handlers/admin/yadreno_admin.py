@@ -27,7 +27,7 @@ from bot.keyboards.admin import (
     yadreno_admin_no_key_kb,
     yadreno_admin_request_error_kb,
 )
-from bot.keyboards.admin_yadreno import yadreno_admin_input_kb
+from bot.keyboards.admin_yadreno import YadrenoResume, yadreno_admin_final_kb, yadreno_admin_input_kb
 from bot.handlers.admin.yadreno_admin_input import (
     PENDING_YAA_INPUT_KEY,
     PendingYaaInput,
@@ -62,6 +62,7 @@ from bot.services.yadreno_admin import (
     detect_public_server_ip,
     fetch_latest_dialog_event,
     get_active_request_id,
+    get_last_request_id,
     is_local_request_active,
     normalize_yadreno_admin_api_key,
     run_dialog,
@@ -72,6 +73,7 @@ from bot.services.yadreno_admin import (
 )
 from bot.states.admin_states import AdminStates
 from bot.utils.admin import is_admin
+from bot.utils.admin_videos import AGENT_MODES, CUSTOMIZATION_GUIDES, video_guides
 from bot.utils.page_renderer import (
     get_page_data,
     render_page,
@@ -85,7 +87,7 @@ from bot.utils.yadreno_admin_errors import (
     format_yadreno_admin_error,
     yadreno_admin_error_alert,
 )
-from bot.utils.yadreno_admin_delivery import deliver_final_images, edit_or_send_yadreno_admin_final
+from bot.utils.yadreno_admin_delivery import deliver_final_images, edit_or_send_yadreno_admin_final, send_yadreno_admin_final
 from database.requests import (
     create_bot_database_backup,
     get_display_timezone,
@@ -181,19 +183,19 @@ async def _show_yadreno_callback_error(
     await callback.answer(yadreno_admin_error_alert(error), show_alert=True)
 
 
-def _missing_key_text() -> str:
+def _missing_key_text(topic_id: int = YADRENO_ADMIN_CHAT_TOPIC_ID) -> str:
     """The text of the api_key setup screen."""
     yadreno_admin_link = build_telegram_link('YadrenoAdmin_Bot')
-    return (
-        _tr('yadreno_admin.missing_key_text.1', p0=f'{yadreno_admin_link}', p1=f'{yadreno_admin_link}')
+    guides = CUSTOMIZATION_GUIDES if topic_id == YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID else (AGENT_MODES,)
+    return _tr(
+        'yadreno_admin.missing_key_text.1', p0=yadreno_admin_link, p1=yadreno_admin_link,
+        videos=video_guides(*guides),
     )
 
 
 def _chat_intro_text() -> str:
     """Agent chat screen text."""
-    return (
-        _tr('yadreno_admin.chat_intro_text.1')
-    )
+    return _tr('yadreno_admin.chat_intro_text.1', videos=video_guides(AGENT_MODES))
 
 
 def _customization_intro_text() -> str:
@@ -206,8 +208,10 @@ def _customization_intro_text() -> str:
         core_policy_text = (
             _tr('yadreno_admin.customization_intro_text.2')
         )
-    return (
-        _tr('yadreno_admin.customization_intro_text.3', p0=f'{core_policy_text}')
+    return _tr(
+        'yadreno_admin.customization_intro_text.3',
+        p0=core_policy_text,
+        videos=video_guides(*CUSTOMIZATION_GUIDES),
     )
 
 
@@ -222,23 +226,19 @@ def _format_final_response(content: str) -> str:
     return content or _tr('yadreno_admin.format_final_response.1')
 
 
-def _final_response_keyboard(
-    topic_id: int,
-    viewer_url: str | None,
-):
-    """Build the inactive controls shown after an agent request completes."""
-    if topic_id == YADRENO_ADMIN_BROADCAST_TOPIC_ID:
-        return broadcast_editor_kb()
-    return yadreno_admin_agent_kb(
-        topic_id,
-        active_request=False,
-        viewer_url=viewer_url,
-    )
-
-
 async def _deliver_message_images(message, final):
     if getattr(final, "image_request", None) is not None:
         await deliver_final_images(message.bot, message.chat.id, final, thread_id=message.message_thread_id)
+
+
+async def _deliver_after_page_refresh(message: Message, final: YadrenoAdminFinal, topic_id: int):
+    if final.show_resume:
+        await send_yadreno_admin_final(
+            message.bot, chat_id=message.chat.id, thread_id=message.message_thread_id,
+            fallback_html=_format_final_response(final.content), rich_markdown=final.rich_markdown,
+            reply_markup=yadreno_admin_final_kb(topic_id, final),
+        )
+    await _deliver_message_images(message, final)
 
 
 async def _deliver_final_response(
@@ -260,7 +260,7 @@ async def _deliver_final_response(
         message,
         fallback_html=fallback_html,
         rich_markdown=rich_markdown,
-        reply_markup=_final_response_keyboard(topic_id, final.viewer_url),
+        reply_markup=yadreno_admin_final_kb(topic_id, final),
     )
     await _deliver_message_images(message, final)
     return delivered
@@ -309,7 +309,7 @@ async def _show_idle_agent_controls(message: Message, topic_id: int) -> None:
     await safe_edit_or_send(
         message,
         _existing_message_html(message),
-        reply_markup=_final_response_keyboard(topic_id, None),
+        reply_markup=yadreno_admin_final_kb(topic_id, None),
     )
 
 
@@ -503,7 +503,7 @@ async def _show_yadreno_customization_entry(
         await state.clear()
         await safe_edit_or_send(
             message,
-            _missing_key_text(),
+            _missing_key_text(YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID),
             reply_markup=yadreno_admin_no_key_kb(),
         )
         return
@@ -745,7 +745,7 @@ async def nudge_yadreno_dialog(callback: CallbackQuery):
             return
 
     latest_keyboard = (
-        _final_response_keyboard(topic_id, latest.final.viewer_url)
+        yadreno_admin_final_kb(topic_id, latest.final)
         if latest.final is not None
         else yadreno_admin_agent_kb(
             topic_id,
@@ -840,7 +840,7 @@ async def cancel_yadreno_dialog(message: Message, state: FSMContext):
     if not api_key:
         await safe_edit_or_send(
             message,
-            _missing_key_text(),
+            _missing_key_text(topic_id),
             reply_markup=yadreno_admin_no_key_kb(),
             force_new=True,
         )
@@ -895,17 +895,35 @@ async def handle_yadreno_chat_message(message: Message, state: FSMContext):
         return
 
     topic_id = await _current_yadreno_chat_topic_id(state)
+    await _run_chat_turn(message, message.from_user.id, state, topic_id, _message_prompt_text(message, topic_id))
+
+
+@router.callback_query(YadrenoResume.filter())
+async def continue_yadreno_report(callback: CallbackQuery, callback_data: YadrenoResume, state: FSMContext):
+    actor = callback.from_user.id
+    topic_id = callback_data.topic_id
+    if not is_admin(actor) or topic_id not in YADRENO_ADMIN_ALLOWED_TOPIC_IDS:
+        await callback.answer(_tr("broadcast.show_broadcast_menu.1"), show_alert=True)
+        return
+    if get_last_request_id(actor, topic_id) != callback_data.request_id:
+        await callback.answer(_tr("yadreno_admin.resume_unavailable"), show_alert=True)
+        return
+    await callback.answer()
+    await _run_chat_turn(callback.message, actor, state, topic_id, "", resume_request_id=callback_data.request_id)
+
+
+async def _run_chat_turn(message: Message, actor: int, state: FSMContext, topic_id: int, text: str,
+                         *, resume_request_id: int | None = None):
     api_key = get_yadreno_admin_api_key()
     if not api_key:
         await safe_edit_or_send(
             message,
-            _missing_key_text(),
+            _missing_key_text(topic_id),
             reply_markup=yadreno_admin_no_key_kb(),
             force_new=True,
         )
         return
 
-    text = _message_prompt_text(message, topic_id)
     thinking = await safe_edit_or_send(
         message,
         _tr('yadreno_admin.handle_yadreno_chat_message.1'),
@@ -917,25 +935,29 @@ async def handle_yadreno_chat_message(message: Message, state: FSMContext):
         topic_id=topic_id,
     )
     bound_page, bound_page_before = _capture_bound_yaa_page_state(
-        message.from_user.id,
+        actor,
         topic_id,
     )
+    turn_options = progress.turn_options(actor)
+    if resume_request_id is not None:
+        turn_options.update(resume_request_id=resume_request_id,
+                            accepted_callback=partial(_activate_yadreno_chat_lane, state, topic_id))
     try:
         final = await run_dialog(
-            message.from_user.id,
+            actor,
             api_key,
             text,
             topic_id=topic_id,
-            **progress.turn_options(message.from_user.id),
+            **turn_options,
         )
         if await _rerender_bound_yaa_page_if_changed(
             progress,
-            message.from_user.id,
+            actor,
             bound_page,
             bound_page_before,
             topic_id,
         ):
-            await _deliver_message_images(progress.final_target, final)
+            await _deliver_after_page_refresh(progress.final_target, final, topic_id)
             return
         await _deliver_final_response(
             progress.final_target,
@@ -949,7 +971,7 @@ async def handle_yadreno_chat_message(message: Message, state: FSMContext):
             progress.final_target,
             format_yadreno_admin_error(e),
             reply_markup=_yadreno_request_error_keyboard(
-                message.from_user.id,
+                actor,
                 topic_id,
                 e,
             ),
@@ -1541,7 +1563,7 @@ async def _process_yadreno_album_buffer(buffer: _YadrenoAlbumBuffer) -> None:
             bound_page_before,
             buffer.topic_id,
         ):
-            await _deliver_message_images(progress.final_target, final)
+            await _deliver_after_page_refresh(progress.final_target, final, buffer.topic_id)
             return
         await _deliver_final_response(
             progress.final_target, final, buffer.topic_id,
@@ -1886,7 +1908,7 @@ async def _submit_page_yaa(
         before,
         YADRENO_ADMIN_YAA_TOPIC_ID,
     ):
-        await _deliver_message_images(progress.final_target, final)
+        await _deliver_after_page_refresh(progress.final_target, final, YADRENO_ADMIN_YAA_TOPIC_ID)
         return
 
     await _deliver_final_response(
@@ -2034,7 +2056,7 @@ async def handle_yadreno_chat_attachment(message: Message, state: FSMContext):
     if not api_key:
         await safe_edit_or_send(
             message,
-            _missing_key_text(),
+            _missing_key_text(topic_id),
             reply_markup=yadreno_admin_no_key_kb(),
             force_new=True,
         )
@@ -2118,7 +2140,7 @@ async def handle_yadreno_chat_attachment(message: Message, state: FSMContext):
             bound_page_before,
             topic_id,
         ):
-            await _deliver_message_images(progress.final_target, final)
+            await _deliver_after_page_refresh(progress.final_target, final, topic_id)
             return
         await _deliver_final_response(progress.final_target, final, topic_id)
     except YadrenoAdminRequestStopped:
