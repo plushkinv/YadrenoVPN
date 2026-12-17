@@ -1634,6 +1634,31 @@ class XUIClient(BaseVPNClient):
                     except PanelRequestError as exc:
                         failed[inbound_id] = self._safe_detail(exc)
 
+                # 3X-UI can confirm the local attachment before its managed node
+                # has finished applying the change, so a fresh client may appear
+                # briefly attached to only part of the inbound set. Poll briefly
+                # and retry only the still-missing inbounds so callers do not get
+                # a partial subscription during that node-sync window.
+                for attempt in range(4):
+                    missing = targets - attached
+                    if not missing:
+                        break
+                    await asyncio.sleep(2.0)
+                    record = await self._get_client_record(email)
+                    if record:
+                        _, attached = self._split_record(record)
+                    missing = targets - attached
+                    if missing and attempt >= 1:
+                        for inbound_id in sorted(missing):
+                            try:
+                                record = await self._attach_one(email, inbound_id)
+                                _, attached = self._split_record(record)
+                                failed.pop(inbound_id, None)
+                            except PanelRequestError as exc:
+                                failed[inbound_id] = self._safe_detail(exc)
+                for inbound_id in sorted(attached):
+                    failed.pop(inbound_id, None)
+
                 try:
                     update_client, update_attached = self._split_record(record)
                     update_state = PanelClientState(
