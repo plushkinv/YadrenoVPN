@@ -1106,6 +1106,13 @@ class XUIClient(BaseVPNClient):
                 return cls._int(payload.get(key))
         return None
 
+    async def get_client_record(self, email: str) -> Optional[Dict[str, Any]]:
+        """Public bounded client lookup used by subscription workflows."""
+        normalized_email = str(email or "").strip()
+        if not normalized_email:
+            return None
+        return await self._get_client_record(normalized_email)
+
     async def _get_client_record(self, email: str) -> Optional[Dict[str, Any]]:
         endpoint = f"/panel/api/clients/get/{urllib.parse.quote(email, safe='')}"
         try:

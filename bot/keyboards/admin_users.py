@@ -8,6 +8,7 @@ from .admin_misc import back_button, home_button, cancel_button
 from bot.services.admin_user_filters import (
     USER_FILTER_LABELS, available_user_filters, visible_user_filters,
 )
+from bot.utils.inbounds import format_inbound_label
 
 USERS_FILTERS = USER_FILTER_LABELS
 
@@ -21,6 +22,7 @@ def users_menu_kb(stats: Dict[str, int]) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.1', p0=f"{stats.get('total', 0)}"), callback_data='admin_users_list'))
     builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.2'), callback_data='admin_users_select'))
+    builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.6'), callback_data='admin_client_create'))
     builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.3'), callback_data='admin_sync_db_to_panel'))
     builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.4'), callback_data='admin_sync_panel_to_db'))
     builder.row(InlineKeyboardButton(text=_tr('admin_users.users_menu_kb.5'), callback_data='admin_sync_deleted_menu'))
@@ -302,6 +304,154 @@ def add_key_confirm_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text=_tr('admin_users.add_key_confirm_kb.1'), callback_data='admin_add_key_confirm'))
     builder.row(InlineKeyboardButton(text=_tr('system.extension_settings_kb.7'), callback_data='admin_add_key_back'), InlineKeyboardButton(text=_tr('system.extension_setting_cancel_kb.1'), callback_data='admin_user_add_key_cancel'))
+    return builder.as_markup()
+
+
+def client_create_server_kb(servers: List[Dict[str, Any]]) -> InlineKeyboardMarkup:
+    """Server selection for a standalone panel client."""
+    builder = InlineKeyboardBuilder()
+    for server in servers:
+        builder.row(InlineKeyboardButton(
+            text=f"🖥️ {server['name']}",
+            callback_data=f"admin_client_server:{server['id']}",
+        ))
+    builder.row(InlineKeyboardButton(
+        text=_tr('system.extension_setting_cancel_kb.1'),
+        callback_data='admin_client_create_cancel',
+    ))
+    return builder.as_markup()
+
+
+def client_create_days_kb() -> InlineKeyboardMarkup:
+    """Validity step: unlimited button, back and cancel."""
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(
+        text=_tr('client_create.days_unlimited.1'),
+        callback_data='admin_client_days_unlimited',
+    ))
+    builder.row(
+        back_button('admin_client_back:email'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_traffic_kb() -> InlineKeyboardMarkup:
+    """Traffic step: unlimited button, back and cancel."""
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(
+        text=_tr('client_create.traffic_unlimited.1'),
+        callback_data='admin_client_traffic_unlimited',
+    ))
+    builder.row(
+        back_button('admin_client_back:days'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_email_kb() -> InlineKeyboardMarkup:
+    """Email step: back to server selection and cancel."""
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        back_button('admin_client_back:server'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_devices_kb() -> InlineKeyboardMarkup:
+    """Device limit step: unlimited button, back and cancel."""
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(
+        text=_tr('client_create.devices_unlimited.1'),
+        callback_data='admin_client_devices_unlimited',
+    ))
+    builder.row(
+        back_button('admin_client_back:traffic'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_inbounds_kb(
+    descriptors: List[Dict[str, Any]],
+    selected_ids: List[int],
+) -> InlineKeyboardMarkup:
+    """Toggle available inbounds before creating the client."""
+    selected = {int(value) for value in selected_ids}
+    builder = InlineKeyboardBuilder()
+    for item in descriptors:
+        inbound_id = int(item['id'])
+        mark = '✅' if inbound_id in selected else '⬜'
+        label = format_inbound_label(item, max_length=40)
+        builder.row(InlineKeyboardButton(
+            text=f"{mark} {label}",
+            callback_data=f"admin_client_inbound:{inbound_id}",
+        ))
+    builder.row(
+        InlineKeyboardButton(
+            text=_tr('client_create.inbounds_all.1'),
+            callback_data='admin_client_inbounds_all',
+        ),
+        InlineKeyboardButton(
+            text=_tr('client_create.inbounds_none.1'),
+            callback_data='admin_client_inbounds_none',
+        ),
+    )
+    builder.row(InlineKeyboardButton(
+        text=_tr('client_create.inbounds_done.1'),
+        callback_data='admin_client_inbounds_done',
+    ))
+    builder.row(
+        back_button('admin_client_back:devices'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_confirm_kb() -> InlineKeyboardMarkup:
+    """Confirmation of standalone panel client creation."""
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(
+        text=_tr('client_create.confirm.1'),
+        callback_data='admin_client_confirm',
+    ))
+    builder.row(
+        back_button('admin_client_back:inbounds'),
+        InlineKeyboardButton(
+            text=_tr('system.extension_setting_cancel_kb.1'),
+            callback_data='admin_client_create_cancel',
+        ),
+    )
+    return builder.as_markup()
+
+
+def client_create_result_kb() -> InlineKeyboardMarkup:
+    """Return from the created client result to the users menu."""
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text=_tr('client_create.result_kb.1'),
+            callback_data='admin_users',
+        ),
+        home_button(),
+    )
     return builder.as_markup()
 
 def users_input_cancel_kb() -> InlineKeyboardMarkup:

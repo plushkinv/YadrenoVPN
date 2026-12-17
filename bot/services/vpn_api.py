@@ -52,6 +52,11 @@ async def get_client_inbound_descriptors(
     return await result if inspect.isawaitable(result) else result
 
 
+async def panel_client_exists(client: BaseVPNClient, email: str) -> bool:
+    """Return whether the panel already hosts a client with this identifier."""
+    return bool(await client.get_client_record(str(email or "").strip()))
+
+
 async def provision_client_on_server(
     *,
     server_id: int,
@@ -1052,6 +1057,7 @@ __all__ = [
     "get_key_traffic_snapshot",
     "get_subscription_url_for_key",
     "invalidate_client_cache",
+    "panel_client_exists",
     "provision_client_on_server",
     "push_key_to_panel",
     "refresh_client_capabilities",

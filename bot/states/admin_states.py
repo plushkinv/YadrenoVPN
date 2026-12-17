@@ -133,6 +133,15 @@ class AdminStates(StatesGroup):
     add_key_days = State()           # Enter validity period (days)
     add_key_devices = State()        # Enter device limit
     add_key_confirm = State()        # Creation Confirmation
+
+    # ========== Creating a standalone panel client by administrator ==========
+    create_client_server = State()   # Server selection
+    create_client_email = State()    # Entering client email/identifier
+    create_client_days = State()     # Enter validity period (days) or unlimited
+    create_client_traffic = State()  # Enter traffic limit (GB) or unlimited
+    create_client_devices = State()  # Enter device limit or unlimited
+    create_client_inbounds = State() # Selecting available inbounds
+    create_client_confirm = State()  # Creation confirmation
     
     # ========== Management of tariff groups ==========
     group_add_name = State()         # Entering a new group name

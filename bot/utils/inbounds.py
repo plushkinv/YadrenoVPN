@@ -76,3 +76,18 @@ def filter_visible_inbounds(inbounds: List[Dict[str, Any]]) -> List[Dict[str, An
     """Returns only inbounds without the hidden service prefix."""
     visible, _ = split_ignored_inbounds(inbounds)
     return visible
+
+
+def format_inbound_label(
+    item: Dict[str, Any],
+    *,
+    max_length: Optional[int] = None,
+) -> str:
+    """Build a compact identifier label for one panel inbound."""
+    name = item.get("remark") or item.get("tag") or item.get("protocol") or "?"
+    label = f"#{int(item['id'])} {name}"
+    if item.get("port"):
+        label += f":{item['port']}"
+    if max_length is not None and len(label) > max_length:
+        label = label[: max_length - 1].rstrip() + "…"
+    return label
