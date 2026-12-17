@@ -363,6 +363,10 @@ class BaseVPNClient(abc.ABC):
     async def get_nodes(self) -> List[Dict[str, Any]]:
         pass
 
+    async def get_client_record(self, email: str) -> Optional[Dict[str, Any]]:
+        """Return one logical client record, or None when it does not exist."""
+        raise NotImplementedError("Client record lookup is not supported")
+
     @abc.abstractmethod
     async def get_client_stats(self, email: str) -> Optional[Dict[str, Any]]:
         pass

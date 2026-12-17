@@ -16,6 +16,7 @@ from bot.keyboards.admin import (
 from bot.services.key_plans import reissue_key_plan
 from bot.states.admin_states import AdminStates
 from bot.utils.admin import is_admin
+from bot.utils.key_limits import format_duration_days, format_traffic_gb
 from bot.utils.text import escape_html, get_message_text_for_storage, safe_edit_or_send
 from database.requests import (
     get_admin_custom_tariff,
@@ -27,14 +28,6 @@ from database.requests import (
 )
 
 router = Router()
-
-
-def _duration_text(days: int) -> str:
-    return _tr('key_plans.duration_text.1') if int(days) == 0 else _tr('key_plans.duration_text.2', p0=f'{int(days)}', count=int(days))
-
-
-def _traffic_text(gigabytes: int) -> str:
-    return _tr('key_plans.traffic_text.1') if int(gigabytes) == 0 else _tr('key_plans.traffic_text.2', p0=f'{int(gigabytes)}')
 
 
 async def _input_target(
@@ -142,7 +135,7 @@ async def select_key_plan(callback: CallbackQuery, state: FSMContext) -> None:
     hidden_line = _tr('key_plans.select_key_plan.5') if not tariff.get('is_active') else ''
     await safe_edit_or_send(
         callback.message,
-        _tr('key_plans.select_key_plan.6', p0=f"{escape_html(tariff['name'])}", p1=f'{_traffic_text(traffic)}', p2=f'{_duration_text(duration)}', p3=f"{int(tariff.get('max_ips') or 1)}", p4=f'{hidden_line}'),
+        _tr('key_plans.select_key_plan.6', p0=f"{escape_html(tariff['name'])}", p1=f'{format_traffic_gb(traffic)}', p2=f'{format_duration_days(duration)}', p3=f"{int(tariff.get('max_ips') or 1)}", p4=f'{hidden_line}'),
         reply_markup=key_plan_confirm_kb(key_id, tariff_id),
     )
     await callback.answer()
@@ -225,7 +218,7 @@ async def custom_plan_devices(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     await safe_edit_or_send(
         target,
-        _tr('key_plans.custom_plan_devices.2', p0=f"{_traffic_text(data['key_plan_custom_traffic_gb'])}", p1=f"{_duration_text(data['key_plan_custom_days'])}", p2=f"{data['key_plan_custom_devices']}"),
+        _tr('key_plans.custom_plan_devices.2', p0=f"{format_traffic_gb(data['key_plan_custom_traffic_gb'])}", p1=f"{format_duration_days(data['key_plan_custom_days'])}", p2=f"{data['key_plan_custom_devices']}"),
         reply_markup=key_plan_custom_confirm_kb(data['current_key_id']),
     )
 
@@ -286,7 +279,7 @@ async def _apply_plan(
         )
     await safe_edit_or_send(
         callback.message,
-        _tr('key_plans.apply_plan.4', p0=f"{_traffic_text(result['traffic_limit'] // 1024 ** 3)}", p1=f"{_duration_text(result['duration_days'])}", p2=f"{result['max_ips']}", p3=f'{suffix}'),
+        _tr('key_plans.apply_plan.4', p0=f"{format_traffic_gb(result['traffic_limit'] // 1024 ** 3)}", p1=f"{format_duration_days(result['duration_days'])}", p2=f"{result['max_ips']}", p3=f'{suffix}'),
         reply_markup=key_action_cancel_kb(key_id, 0),
     )
 
