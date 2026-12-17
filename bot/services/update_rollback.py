@@ -2333,10 +2333,6 @@ def perform_rollback(
                     raise UpdateRollbackError(
                         "Bot service did not become stably active after rollback"
                     )
-            if not _prepare_web_toolchain(root):
-                success_message += (
-                    _tr('update_rollback.perform_rollback.2')
-                )
             _write_rollback_result(
                 root,
                 admin_id=admin_id,
@@ -2511,19 +2507,6 @@ asyncio.run(deliver())
         logger.exception('Cannot deliver update preflight result; saved result remains for startup')
 
 
-def _prepare_web_toolchain(root: Path) -> bool:
-    """Prepare derived compiler inputs after service recovery; never undo the update."""
-    if not (root / 'web_tools/toolchain.py').is_file():
-        return True
-    try:
-        _run_checked([sys.executable, '-m', 'web_tools.toolchain', '--root', str(root), 'prepare'],
-                     cwd=root, timeout=660, stage='Preparing local Web compiler')
-    except (OSError, subprocess.SubprocessError, UpdateRollbackError) as error:
-        logger.warning('Web compiler preparation failed; installed bot and UI remain active: %s', str(error)[-2000:])
-        return False
-    return True
-
-
 def _prepare_web_release(root: Path, snapshot: PreparedUpdateSnapshot, target_commit: str) -> None:
     if (root / 'web_tools/release.py').is_file():
         _web_release_command(root, 'preflight', '--target', target_commit,
@@ -2650,14 +2633,9 @@ def perform_update_transaction(
                 )
             else:
                 _update_health_path(root).unlink(missing_ok=True)
-            compiler_ready = _prepare_web_toolchain(root)
             success_message = (
                 _tr('update_rollback.perform_update_transaction.3', p0=f'{target_commit[:8]}', p1=f'{snapshot.snapshot_id}')
             )
-            if not compiler_ready:
-                success_message += (
-                    _tr('update_rollback.perform_rollback.2')
-                )
             _try_write_update_result(
                 root,
                 admin_id=admin_id,

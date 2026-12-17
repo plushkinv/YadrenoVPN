@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>设置已保存</b>",
   "server_edit.save": "💾 保存",
   "server_edit.cancel": "❌ 取消",
-  "yadreno_admin.images_failed": "有 {count} 张图片未能发送。"
+  "yadreno_admin.images_failed": "有 {count} 张图片未能发送。",
+  "transition.notice": "🔒 <b>切换到新编辑器</b>\n\n网站仍可正常访问。要继续更新，请使用智能体迁移并确认发布，或安装标准网站。智能体会消耗您密钥的令牌。如需补偿，请联系 @plushkinva。",
+  "transition.start": "🚀 迁移我的网站",
+  "transition.contact": "💬 申请补偿",
+  "transition.standard": "🔄 安装标准网站",
+  "transition.preview": "👁 查看结果",
+  "transition.publish": "✅ 发布并解除更新限制",
+  "transition.refine": "✏️ 与智能体继续修改",
+  "transition.warning": "⚠️ <b>替换网站？</b>\n\n备份后将使用标准网站替换网站和草稿。用户、密钥、设置和扩展均会保留。",
+  "transition.confirm": "✅ 确认替换",
+  "transition.cancel": "❌ 取消",
+  "transition.done": "✅ <b>已发布。可以继续更新。</b>",
+  "transition.missing": "⚠️ <b>切换到新编辑器</b>\n\n无法验证已发布的源文件。未启动智能体。请联系 @plushkinva。",
+  "transition.stale": "⚠️ <b>切换到新编辑器</b>\n\n操作不可用。请在更新中检查当前网站和草稿。",
+  "transition.skipped": "⚠️ 将跳过旧编辑器的网站。保留现有或标准网站并恢复其他数据。"
 }

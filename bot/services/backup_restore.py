@@ -175,8 +175,12 @@ def prepare_restore(job_id: str, admin_id: int, *, root: Path = PROJECT_ROOT) ->
         if result.returncode:
             raise ValueError(_tr('backup_restore.prepare_restore.1'))
         version = validate_backup_database(database)
-        signing_key = validate_restored_ui(stage)
-        job.update(status='prepared', trees=trees, panels=panels, signing_key=signing_key,
+        from web_tools.release import skip_retired_site
+        web_skipped = skip_retired_site(stage)
+        if web_skipped:
+            trees = [name for name in trees if name not in {'custom_web', 'web_runtime'}]
+        signing_key = False if web_skipped else validate_restored_ui(stage)
+        job.update(status='prepared', trees=trees, panels=panels, web_skipped=web_skipped, signing_key=signing_key,
                    source_schema=original_version, schema=version, inventory=_inventory(stage),
                    commit=maintenance._current_commit(root),
                    archive_sha256=maintenance._sha256_file(folder / 'original.zip'))

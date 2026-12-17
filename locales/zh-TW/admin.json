@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>設定已儲存</b>",
   "server_edit.save": "💾 儲存",
   "server_edit.cancel": "❌ 取消",
-  "yadreno_admin.images_failed": "有 {count} 張圖片未能傳送。"
+  "yadreno_admin.images_failed": "有 {count} 張圖片未能傳送。",
+  "transition.notice": "🔒 <b>切換至新編輯器</b>\n\n網站仍可正常存取。若要繼續更新，請使用代理程式移轉並確認發布，或安裝標準網站。代理程式會消耗您金鑰的權杖。如需補償，請聯絡 @plushkinva。",
+  "transition.start": "🚀 移轉我的網站",
+  "transition.contact": "💬 申請補償",
+  "transition.standard": "🔄 安裝標準網站",
+  "transition.preview": "👁 查看結果",
+  "transition.publish": "✅ 發布並解除更新限制",
+  "transition.refine": "✏️ 與代理程式繼續修改",
+  "transition.warning": "⚠️ <b>取代網站？</b>\n\n備份後將使用標準網站取代網站和草稿。使用者、金鑰、設定和擴充功能均會保留。",
+  "transition.confirm": "✅ 確認取代",
+  "transition.cancel": "❌ 取消",
+  "transition.done": "✅ <b>已發布。可以繼續更新。</b>",
+  "transition.missing": "⚠️ <b>切換至新編輯器</b>\n\n無法驗證已發布的原始檔。未啟動代理程式。請聯絡 @plushkinva。",
+  "transition.stale": "⚠️ <b>切換至新編輯器</b>\n\n無法操作。請在更新中檢查目前網站和草稿。",
+  "transition.skipped": "⚠️ 將略過舊編輯器的網站。保留現有或標準網站並還原其他資料。"
 }

@@ -2149,5 +2149,19 @@
   "server_edit.saved": "✅ <b>Nastavenia uložené</b>",
   "server_edit.save": "💾 Uložiť",
   "server_edit.cancel": "❌ Zrušiť",
-  "yadreno_admin.images_failed": "Počet neodoslaných obrázkov: {count}."
+  "yadreno_admin.images_failed": "Počet neodoslaných obrázkov: {count}.",
+  "transition.notice": "🔒 <b>Prechod na nový editor</b>\n\nWeb zostáva dostupný. Pre ďalšie aktualizácie ho preneste s agentom a potvrďte zverejnenie alebo nainštalujte štandardný web. Agent čerpá tokeny z vášho kľúča. O náhradu požiadajte @plushkinva.",
+  "transition.start": "🚀 Preniesť môj web",
+  "transition.contact": "💬 Požiadať o náhradu",
+  "transition.standard": "🔄 Nainštalovať štandardný web",
+  "transition.preview": "👁 Zobraziť výsledok",
+  "transition.publish": "✅ Zverejniť a odblokovať aktualizácie",
+  "transition.refine": "✏️ Upraviť s agentom",
+  "transition.warning": "⚠️ <b>Nahradiť web?</b>\n\nVytvoríme zálohu a nahradíme web aj koncept štandardným webom. Používatelia, kľúče, nastavenia a rozšírenia zostanú.",
+  "transition.confirm": "✅ Potvrdiť náhradu",
+  "transition.cancel": "❌ Zrušiť",
+  "transition.done": "✅ <b>Web je zverejnený. Aktualizácie sú dostupné.</b>",
+  "transition.missing": "⚠️ <b>Prechod na nový editor</b>\n\nZdroje sa nepodarilo overiť. Agent sa nespustil. Kontaktujte @plushkinva.",
+  "transition.stale": "⚠️ <b>Prechod na nový editor</b>\n\nAkcia nie je dostupná. Skontrolujte web a koncept v aktualizáciách.",
+  "transition.skipped": "⚠️ Web starého editora preskočíme. Zostane aktuálny alebo štandardný web a ostatné údaje sa obnovia."
 }

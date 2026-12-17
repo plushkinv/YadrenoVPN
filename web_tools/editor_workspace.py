@@ -52,7 +52,7 @@ class EditorWorkspace:
 
     @contextlib.contextmanager
     def _locked(self):
-        # Separate from publication locking: compilation signs under that lock.
+        # Packaging signs under the separate publication lock.
         with publication_lock(self._project / 'web_runtime/source-lock'):
             yield
 
@@ -107,10 +107,9 @@ class EditorWorkspace:
 
     def build_candidate(self):
         from web_tools.build import build
-        from web_tools.compiler_sandbox import compile_isolated
         with self._locked():
             _, _, revision = self._snapshot()
-            candidate = build(self._project, self._project / 'web_runtime', self._custom, compiler=compile_isolated)
+            candidate = build(self._project, self._project / 'web_runtime', self._custom)
             if fingerprint(scan_sources(self._custom)) != revision:
                 raise StaleRevision('Working files changed during the build; no candidate was applied.')
             self.record_candidate(candidate, revision)
@@ -127,6 +126,31 @@ class EditorWorkspace:
 
     def candidate(self, *, expected_revision=None):
         return self.candidate_bundle(expected_revision=expected_revision)[0]
+
+    def read_preview(self, grant, name):
+        # The grant pins the full ZIP checked on opening. A module fetch must
+        # never occupy the editor write lock or repackage the entire project.
+        import io
+        import zipfile
+        from web_tools.publication import read_pointer
+        runtime = self._project / 'web_runtime'
+        if name == 'manifest.json' or fingerprint(scan_sources(self._custom)) != grant.revision:
+            raise StaleRevision('Preview source changed')
+        record = self._folder / 'candidate.json'
+        if record.exists():
+            receipt = json.loads(read_regular(self._folder, record.name, maximum=4096))
+            if receipt.get('build_id') != grant.build_id or receipt.get('revision') != grant.revision:
+                raise StaleRevision('Preview candidate changed')
+        folder = local_path(runtime, 'staging/' + grant.build_id)
+        if not record.exists() or not (folder / 'package.zip').exists():
+            if read_pointer(runtime)['current'] != grant.build_id:
+                raise StaleRevision('Preview expired')
+            folder = local_path(runtime, 'publications/' + grant.build_id)
+        content = read_regular(folder, 'package.zip')
+        if digest(content) != grant.package_sha256:
+            raise StaleRevision('Preview package changed')
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            return archive.read(name)
 
     def candidate_bundle(self, *, expected_revision=None):
         with self._locked():
@@ -145,7 +169,7 @@ class EditorWorkspace:
         if (binding.get('format_version') != 2 or not re.fullmatch(r'[a-f0-9]{32}', binding.get('build_id', ''))):
             raise ValueError('invalid editor candidate metadata')
         if binding['revision'] != revision or binding['base_revision'] != source_version(self._project, include_commit=False)[0]:
-            raise StaleRevision('The checked candidate no longer matches the working files or installed compiler inputs.')
+            raise StaleRevision('The checked candidate no longer matches the working files or installed platform inputs.')
         runtime = self._project / 'web_runtime'
         stage = local_path(runtime, 'staging/' + binding['build_id'])
         if not (stage / 'package.zip').exists():

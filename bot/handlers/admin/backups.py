@@ -54,6 +54,8 @@ def _preview(job: dict) -> str:
         composition.append(_tr('backups.preview.2'))
     if 'custom_web' in job['trees'] or 'web_runtime' in job['trees']:
         composition.append(_tr('backups.preview.3'))
+    if job.get('web_skipped'):
+        composition.append(_tr('transition.skipped'))
     if job['signing_key']:
         composition.append(_tr('backups.preview.4'))
     text = (_tr('backups.preview.5', p0=f"{escape_html(job['filename'])}") + '\n'.join(composition))

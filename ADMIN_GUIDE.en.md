@@ -734,6 +734,19 @@ The Telegram restore button accepts archives up to **20 MB**. If the download or
 
 ## Updates
 
+### Switching to the new site editor
+
+The bot checks the published site. A standard site updates automatically even if the old editor contains an unpublished draft. That draft is discarded. Disabled web access stays disabled.
+
+If you published custom changes, your site and bot keep running while further regular updates pause. Open **Bot settings → Maintenance → Updates** or use the reminder.
+
+- **Migrate my site** starts the Customizer with your key and consumes tokens. Contact [@plushkinva](https://t.me/plushkinva) for reimbursement. The result may need further work.
+- **Preview result** opens the draft in the Mini App when web access is configured and enabled. Check your pages, buttons and styling. Select **Refine with the agent** to request changes.
+- **Publish and unlock updates** replaces your live site with the checked draft without another agent request.
+- **Install the standard site** creates a backup and replaces the site and draft after separate confirmation. Users, keys, Telegram settings and extensions stay intact.
+
+If a backup preview warns that its site is incompatible, your current site stays in place or the standard site is installed. Other data is restored from the backup. The original archive is retained.
+
 ### 1. Ordinary admin-panel update — the primary method
 
 Open **Настройки бота → Техничка → Обновления (Bot settings → Maintenance → Updates)**, check for updates and confirm installation. Choose a stable release for routine use. If an intermediate release is required, the bot offers it first. Check for updates again after installing it.

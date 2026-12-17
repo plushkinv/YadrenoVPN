@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>Ayarlar kaydedildi</b>",
   "server_edit.save": "💾 Kaydet",
   "server_edit.cancel": "❌ İptal",
-  "yadreno_admin.images_failed": "Gönderilemeyen görsel sayısı: {count}."
+  "yadreno_admin.images_failed": "Gönderilemeyen görsel sayısı: {count}.",
+  "transition.notice": "🔒 <b>Yeni düzenleyiciye geçiş</b>\n\nSiteniz çalışmaya devam ediyor. Güncellemeler için ajanla taşıyıp yayını onaylayın veya standart siteyi kurun. Ajan anahtarınızdaki tokenleri kullanır. Telafi için @plushkinva ile iletişime geçin.",
+  "transition.start": "🚀 Sitemi taşı",
+  "transition.contact": "💬 Telafi iste",
+  "transition.standard": "🔄 Standart siteyi kur",
+  "transition.preview": "👁 Sonucu görüntüle",
+  "transition.publish": "✅ Yayınla ve güncellemeleri aç",
+  "transition.refine": "✏️ Ajanla düzenle",
+  "transition.warning": "⚠️ <b>Site değiştirilsin mi?</b>\n\nYedek alınıp site ve taslak standart siteyle değiştirilecek. Kullanıcılar, anahtarlar, ayarlar ve eklentiler korunacak.",
+  "transition.confirm": "✅ Değişimi onayla",
+  "transition.cancel": "❌ İptal",
+  "transition.done": "✅ <b>Site yayınlandı. Güncellemeler açık.</b>",
+  "transition.missing": "⚠️ <b>Yeni düzenleyiciye geçiş</b>\n\nYayınlanan kaynaklar doğrulanamadı. Ajan başlatılmadı. @plushkinva ile iletişime geçin.",
+  "transition.stale": "⚠️ <b>Yeni düzenleyiciye geçiş</b>\n\nİşlem yapılamıyor. Güncellemeler bölümünde site ve taslağı kontrol edin.",
+  "transition.skipped": "⚠️ Eski düzenleyici sitesi atlanacak. Mevcut veya standart site korunup diğer veriler geri yüklenecek."
 }

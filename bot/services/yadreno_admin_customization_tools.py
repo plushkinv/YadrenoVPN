@@ -333,12 +333,11 @@ def _inspect_settings(key: str | None, cursor: int, limit: int) -> dict[str, Any
     result = _paginated('settings', rows, cursor, limit)
     result['settings_contract_version'] = 1
     if any(row['setting_key'].startswith('web_ui_') for row in result['items']):
-        from web_tools.toolchain import describe
         result['web_ui_contract'] = {'format_version': 1, 'core_api_version': 1, 'environment_contract': 1,
             'source_root': 'custom_web', 'runtime_root': 'web_runtime', 'manifest': 'custom_web/manifest.json',
             'local_cli': 'python -m web_tools', 'admin_preview_context_version': 1,
             'preview_authority': 'verified_mini_app_administrator'}
-        result['web_ui_contract']['compiler'] = describe()
+        result['web_ui_contract'].update(editor='vanilla', requires_compiler=False, entry='src/main.js')
     if any('event_type' in row for row in result['items']):
         result['placeholder_contract'] = get_placeholder_contract(include_events=True)
     return result

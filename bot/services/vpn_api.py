@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
 
-from bot.services.panel_key_state import should_panel_client_exist
+from bot.services.panel_key_state import should_panel_client_exist, traffic_quota_basis
 from bot.services.panel_sync_coordinator import panel_sync_coordinator, regular_panel_operation
 from bot.utils.panel_email import is_managed_panel_email, is_managed_panel_binding, is_managed_key
 
@@ -509,6 +509,12 @@ def _cumulative_traffic_used_from_panel(
 ) -> int:
     limit = int(key.get("traffic_limit") or 0)
     stored_used = int(key.get("traffic_used") or 0)
+    if key.get("renewal_base_limit") is not None:
+        # Until the first write the panel still represents the previous quota.
+        # After that write either total can be observed if the reply was lost.
+        offset = key.get("renewal_panel_offset")
+        limit = (int(key["renewal_base_limit"]) if offset is None
+                 else min(limit, int(total_on_server) + int(offset)))
     if limit > 0 and total_on_server > 0:
         remaining = max(0, int(total_on_server) - int(used_on_server))
         return max(stored_used, max(0, limit - remaining))
@@ -678,6 +684,7 @@ async def _ensure_subscription_keys_on_server_impl(
     panel_snapshot: Optional[PanelServerSnapshot] = None,
     dry_run: bool = False,
     device_limit_mode: Optional[str] = None,
+    expected_quota: Optional[tuple] = None,
 ) -> Dict[str, int]:
     """Reconcile one database key with its logical panel client."""
     from database.requests import get_vpn_key_by_id
@@ -710,9 +717,36 @@ async def _ensure_subscription_keys_on_server_impl(
             return stats
 
         try:
+            if expected_quota is not None and expected_quota != traffic_quota_basis(key):
+                # The batch started before another writer changed this quota.
+                stats["skipped"] = stats["ok"] = 1
+                return stats
             client = get_client_from_server_data(_build_server_data_from_key(key))
             snapshot = panel_snapshot or await client.get_sync_snapshot()
             state = snapshot.get_client(email)
+            panel_used = 0 if reset_traffic else (
+                state.traffic_used if state is not None and state.traffic_known else 0
+            )
+            renewing = key.get("renewal_base_limit") is not None
+            if (renewing and not reset_traffic and state is not None
+                    and state.traffic_known and state.total_gb > 0):
+                # Recovery can run before the first poll. Account for real use of
+                # the old allowance. A missing record cannot establish an offset.
+                from database.requests import prepare_renewal_traffic
+                used = _cumulative_traffic_used_from_panel(key, panel_used, state.total_gb)
+                if not dry_run and not prepare_renewal_traffic(key, used, panel_used):
+                    stats["errors"] = 1
+                    return stats
+                key = {**key, "traffic_used": used}
+
+            def finish_sync():
+                if renewing and not dry_run and not stats["errors"]:
+                    from database.requests import confirm_renewal_traffic
+                    if not confirm_renewal_traffic(key):
+                        stats["errors"] += 1
+                stats["ok"] = int(stats["errors"] == 0)
+                return stats
+
             active = should_panel_client_exist(key)
             expiry_time_ms = get_key_expiry_time_ms(key)
             limits = resolve_key_panel_limits(key, mode=device_limit_mode)
@@ -724,9 +758,6 @@ async def _ensure_subscription_keys_on_server_impl(
                 return stats
             target_limit_ip = None if preserve_limits else limits.limit_ip
             target_limit_hwid = limits.limit_hwid if hwid_supported else None
-            panel_used = 0 if reset_traffic else (
-                state.traffic_used if state is not None and state.traffic_known else 0
-            )
             total_bytes = calculate_panel_total_for_key(key, panel_used)
             out_of_scope_before = (
                 set(state.out_of_scope_inbound_ids) if state is not None else set()
@@ -768,8 +799,7 @@ async def _ensure_subscription_keys_on_server_impl(
             if not active:
                 if state is None:
                     stats["skipped"] = 1
-                    stats["ok"] = 1
-                    return stats
+                    return finish_sync()
                 inactive_needs_update = (
                     bool(state.update_inbound_ids)
                     and _client_needs_update(
@@ -804,8 +834,7 @@ async def _ensure_subscription_keys_on_server_impl(
                         stats["updated"] = 1
                     elif not stats["deleted"]:
                         stats["skipped"] = 1
-                stats["ok"] = int(stats["errors"] == 0)
-                return stats
+                return finish_sync()
 
             descriptors = await get_client_inbound_descriptors(
                 client,
@@ -916,8 +945,7 @@ async def _ensure_subscription_keys_on_server_impl(
                             stats["errors"] += len(remaining_after_provision)
             else:
                 stats["skipped"] = int(stats["deleted"] == 0)
-            stats["ok"] = int(stats["errors"] == 0)
-            return stats
+            return finish_sync()
         except Exception:
             stats["errors"] += 1
             logger.exception("Key reconciliation failed key_id=%s", key_id)
@@ -930,6 +958,7 @@ async def ensure_subscription_keys_on_server(
     panel_snapshot: Optional[PanelServerSnapshot] = None,
     dry_run: bool = False,
     device_limit_mode: Optional[str] = None,
+    expected_quota: Optional[tuple] = None,
 ) -> Dict[str, int]:
     """Reconcile one key and make every non-preview failure observable."""
     from database.requests import get_key_entitlement, complete_key_entitlement_sync
@@ -943,6 +972,7 @@ async def ensure_subscription_keys_on_server(
                 panel_snapshot=panel_snapshot,
                 dry_run=dry_run,
                 device_limit_mode=device_limit_mode,
+                expected_quota=expected_quota,
             )
         except Exception as error:
             if not dry_run:

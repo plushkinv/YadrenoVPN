@@ -85,6 +85,7 @@ from database.requests import (
 logger = logging.getLogger(__name__)
 
 from bot.utils.text import escape_html, get_message_text_for_storage, safe_edit_or_send
+from bot.keyboards.web_transition import transition_keyboard
 from bot.utils.update_block import (
     get_blocked_message,
     is_update_blocked,
@@ -991,9 +992,9 @@ async def show_update_confirm(callback: CallbackQuery, state: FSMContext):
     if is_update_blocked():
         await safe_edit_or_send(callback.message,
             get_blocked_message(),
-            reply_markup=update_rollback_entry_kb(
+            reply_markup=transition_keyboard(update_rollback_entry_kb(
                 has_rollback_points=has_rollback_points,
-            ),
+            )),
         )
         await callback.answer()
         return
@@ -1292,7 +1293,7 @@ async def _reject_blocked_force_overwrite(callback: CallbackQuery) -> bool:
     await safe_edit_or_send(
         callback.message,
         get_blocked_message(),
-        reply_markup=back_and_home_kb("admin_maintenance"),
+        reply_markup=transition_keyboard(back_and_home_kb("admin_maintenance")),
     )
     await callback.answer(_tr('system.reject_blocked_force_overwrite.1'), show_alert=True)
     return True

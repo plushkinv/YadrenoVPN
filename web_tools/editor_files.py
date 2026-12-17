@@ -135,7 +135,7 @@ def scan_sources(root):
                     if entry.name in CUSTOM_SOURCE_IGNORED:
                         continue
                     name = '/'.join(filter(None, (relative, entry.name)))
-                    info = entry.stat(follow_symlinks=False)
+                    info = (folder / entry.name).lstat() if descriptor is None else entry.stat(follow_symlinks=False)
                     if stat.S_ISDIR(info.st_mode):
                         checked_info(info, directory=True, path=folder / entry.name)
                         directories += 1

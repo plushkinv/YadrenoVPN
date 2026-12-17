@@ -13,7 +13,6 @@ from urllib.parse import urlsplit
 import uuid
 
 from core.results import CoreError
-from web_tools.errors import CompilerExecutionError
 
 logger = logging.getLogger(__name__)
 _ROOT = Path(__file__).resolve().parents[2]
@@ -240,10 +239,6 @@ def report(error, public_error=None):
                   causes=[{'type': type(cause).__name__,
                            'errno': cause.errno if isinstance(cause, OSError) and type(cause.errno) is int else None,
                            'traceback': _trace(cause) if internal else []} for cause in causes])
-    compiler_error = next((cause for cause in causes if isinstance(cause, CompilerExecutionError)), None)
-    if compiler_error is not None:
-        record['compiler'] = compiler_error.evidence
-        record['reason'] = compiler_error.evidence['reason']
     # The formatter prints message text, so fields must not exist only in LogRecord.extra.
     level = logging.WARNING if category in {'validation', 'hub_rejection', 'maintenance', 'configuration'} else logging.ERROR
     logger.log(level, 'web_editor_failed %s', json.dumps(record, ensure_ascii=False, separators=(',', ':')))

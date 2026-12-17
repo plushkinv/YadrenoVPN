@@ -12,7 +12,7 @@ from bot.services.panels.base import (
     PanelClientState,
     PanelServerSnapshot,
 )
-from bot.services.panel_key_state import should_panel_client_exist
+from bot.services.panel_key_state import should_panel_client_exist, traffic_quota_basis
 from bot.utils.panel_email import is_managed_key
 
 logger = logging.getLogger(__name__)
@@ -63,6 +63,8 @@ class PanelImportChange:
     expiry_changed: bool
     traffic_changed: bool
     revived: bool
+    renewal_base_limit: Optional[int] = None
+    expected_traffic_limit: Optional[int] = None
 
     def as_database_update(self) -> Dict[str, Any]:
         return {
@@ -71,6 +73,8 @@ class PanelImportChange:
             "traffic_used": self.traffic_used,
             "traffic_limit": self.traffic_limit,
             "traffic_notified_pct": self.traffic_notified_pct,
+            "renewal_base_limit": self.renewal_base_limit,
+            "expected_traffic_limit": self.expected_traffic_limit,
         }
 
 
@@ -97,6 +101,17 @@ class PanelSyncPlan:
 class SnapshotCollection:
     snapshots: Dict[int, PanelServerSnapshot] = field(default_factory=dict)
     errors: Dict[int, str] = field(default_factory=dict)
+    quota_basis: Dict[int, tuple] = field(default_factory=dict)
+
+    def matches_quota(self, key) -> bool:
+        captured = self.quota_basis.get(key.get("id"))
+        return captured is None or captured == traffic_quota_basis(key)
+
+    def reconciliation_kwargs(self, key) -> dict:
+        args = {"panel_snapshot": self.snapshots[int(key["server_id"])]}
+        if key["id"] in self.quota_basis:
+            args["expected_quota"] = self.quota_basis[key["id"]]
+        return args
 
 
 def _server_map(servers: Iterable[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
@@ -127,14 +142,16 @@ def _managed_keys(
 ) -> List[Dict[str, Any]]:
     """Return only bot-owned key rows and report invalid ownership boundaries."""
     from database.connection import request_connection_scope
-    from database.requests import get_pending_panel_identity_ids
+    from database.requests import get_changed_traffic_limit_ids, get_pending_panel_identity_ids
 
     # Reuse connection setup, not ownership results or a transaction across the batch.
     with request_connection_scope():
+        keys = list(keys)
         pending_ids = get_pending_panel_identity_ids()
+        changed_limits = get_changed_traffic_limit_ids(keys)
         managed: List[Dict[str, Any]] = []
         for key in keys:
-            if key.get('id') in pending_ids:
+            if key.get('id') in pending_ids or key.get('id') in changed_limits:
                 continue
             if is_managed_key(key):
                 managed.append(key)
@@ -164,7 +181,10 @@ async def collect_server_snapshots(
         if allowed_server_ids is not None
         else None
     )
-    collection = SnapshotCollection()
+    collection = SnapshotCollection(quota_basis={
+        key["id"]: traffic_quota_basis(key) for rows in grouped.values() for key in rows
+        if "id" in key and "traffic_limit" in key
+    })
     semaphore = asyncio.Semaphore(4)
 
     async def collect_one(server_id: int) -> None:
@@ -415,8 +435,11 @@ def collect_changed_traffic_updates(
 ) -> List[tuple[int, int]]:
     """Return only changed ``(traffic_used, key_id)`` database rows."""
     updates: List[tuple[int, int]] = []
-    for key in _managed_keys(keys, operation='traffic synchronization'):
+    keys = list(keys)
+    for key in keys:
         key['_traffic_snapshot_known'] = False
+        key.pop('_new_traffic_used', None)
+    for key in _managed_keys(keys, operation='traffic synchronization'):
         try:
             snapshot = snapshots[int(key["server_id"])]
         except (KeyError, TypeError, ValueError):
@@ -494,7 +517,11 @@ def build_panel_import_change(
     if state.traffic_known:
         panel_used = max(0, int(state.traffic_used or 0))
         panel_total = max(0, int(state.total_gb or 0))
-        if panel_total == 0:
+        if key.get("renewal_base_limit") is not None:
+            # An in-flight package is absent from the old panel remainder.
+            from bot.services.vpn_api import _cumulative_traffic_used_from_panel
+            new_used = _cumulative_traffic_used_from_panel(key, panel_used, panel_total)
+        elif panel_total == 0:
             new_used = max(old_used, panel_used)
             new_limit = 0
         else:
@@ -533,6 +560,8 @@ def build_panel_import_change(
         expiry_changed=expiry_changed,
         traffic_changed=traffic_changed,
         revived=was_expired and panel_revives,
+        renewal_base_limit=key.get("renewal_base_limit"),
+        expected_traffic_limit=key.get("traffic_limit"),
     )
 
 
@@ -711,6 +740,7 @@ async def run_db_to_panel_sync(
                     getattr(panel_client, "panel_version", None) or "unknown",
                     int(bool(apply)),
                 )
+        server_keys = [key for key in server_keys if collection.matches_quota(key)]
         bulk_stats_by_email: Dict[str, Dict[str, int]] = {}
         if apply:
             try:
@@ -730,7 +760,7 @@ async def run_db_to_panel_sync(
             try:
                 stats = await ensure_subscription_keys_on_server(
                     int(key["id"]),
-                    panel_snapshot=snapshot,
+                    **collection.reconciliation_kwargs(key),
                     dry_run=not apply,
                     device_limit_mode=device_limit_mode,
                 )

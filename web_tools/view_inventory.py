@@ -44,7 +44,7 @@ def validate_inventory(value, *, modules=()):
             seen.add(item['id'])
             if 'title' in item and (not isinstance(item['title'], str) or len(item['title']) > 1024):
                 raise ValueError('invalid UI preview page title')
-            source(item['source'], {'.ts', '.tsx'})
+            source(item['source'], {'.ts', '.tsx', '.js', '.mjs', '.html'})
             if 'module_id' in item and (not isinstance(item['module_id'], str)
                     or item['module_id'] not in modules or not item['id'].startswith(item['module_id'] + '.')
                     or item['source']['kind'] != 'custom'):
@@ -84,10 +84,14 @@ def _build_inventory(root, custom, declaration):
 
     def source(item):
         name = item['file'] if isinstance(item, dict) else item
+        if not name.startswith(('src/', 'public/')):
+            raise ValueError('Registered source is outside the packaged src/ and public/ folders: ' + name)
+        if Path(name).suffix not in {'.js', '.html', '.mjs', '.css'}:
+            raise ValueError('Expected native JavaScript, HTML or CSS: ' + name)
         file = local_path(folder, name)
         if not file.is_file() or file.stat().st_nlink != 1:
             raise ValueError('Registered working source is missing: ' + name)
-        return {'kind': kind, 'file': name, **({'export': item['export']} if isinstance(item, dict) else {})}
+        return {'kind': kind, 'file': name, **({'export': item['export']} if isinstance(item, dict) and 'export' in item else {})}
 
     result = {'format_version': 1,
               'pages': [{'id': item['id'], 'source': source(item),

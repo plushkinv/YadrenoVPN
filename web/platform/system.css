@@ -1,4 +1,4 @@
-@import '@fontsource-variable/manrope/index.css';
+@import '../sdk/manrope.css';
 @import './themes/tokens.css';
 @import './admin.css';
 body { margin: 0; }

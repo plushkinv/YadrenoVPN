@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>Đã lưu cài đặt</b>",
   "server_edit.save": "💾 Lưu",
   "server_edit.cancel": "❌ Hủy",
-  "yadreno_admin.images_failed": "Số hình ảnh không gửi được: {count}."
+  "yadreno_admin.images_failed": "Số hình ảnh không gửi được: {count}.",
+  "transition.notice": "🔒 <b>Chuyển sang trình chỉnh sửa mới</b>\n\nTrang vẫn hoạt động. Để tiếp tục cập nhật, hãy chuyển trang với trợ lý và xác nhận xuất bản hoặc cài trang mặc định. Trợ lý dùng token của khóa. Liên hệ @plushkinva để được bồi hoàn.",
+  "transition.start": "🚀 Chuyển trang của tôi",
+  "transition.contact": "💬 Yêu cầu bồi hoàn",
+  "transition.standard": "🔄 Cài trang mặc định",
+  "transition.preview": "👁 Xem kết quả",
+  "transition.publish": "✅ Xuất bản và mở khóa cập nhật",
+  "transition.refine": "✏️ Chỉnh sửa với trợ lý",
+  "transition.warning": "⚠️ <b>Thay trang?</b>\n\nChúng tôi sẽ sao lưu và thay trang cùng bản nháp bằng trang mặc định. Người dùng, khóa, cài đặt và tiện ích được giữ nguyên.",
+  "transition.confirm": "✅ Xác nhận thay thế",
+  "transition.cancel": "❌ Hủy",
+  "transition.done": "✅ <b>Đã xuất bản. Có thể cập nhật.</b>",
+  "transition.missing": "⚠️ <b>Chuyển sang trình chỉnh sửa mới</b>\n\nKhông thể xác minh mã nguồn đã xuất bản. Trợ lý chưa chạy. Liên hệ @plushkinva.",
+  "transition.stale": "⚠️ <b>Chuyển sang trình chỉnh sửa mới</b>\n\nKhông thể thực hiện. Kiểm tra trang và bản nháp trong mục cập nhật.",
+  "transition.skipped": "⚠️ Sẽ bỏ qua trang của trình chỉnh sửa cũ. Giữ trang hiện tại hoặc mặc định và khôi phục dữ liệu khác."
 }

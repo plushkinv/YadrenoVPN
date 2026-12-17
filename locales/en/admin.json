@@ -2145,5 +2145,19 @@
   "server_edit.saved": "✅ <b>Settings saved</b>",
   "server_edit.save": "💾 Save",
   "server_edit.cancel": "❌ Cancel",
-  "yadreno_admin.images_failed": "Images that could not be sent: {count}."
+  "yadreno_admin.images_failed": "Images that could not be sent: {count}.",
+  "transition.notice": "🔒 <b>Switch to the new editor</b>\n\nYour site stays online. To continue updating, migrate it with the agent and confirm publication or install the standard site. The agent uses tokens from your key. Contact @plushkinva for reimbursement.",
+  "transition.start": "🚀 Migrate my site",
+  "transition.contact": "💬 Request reimbursement",
+  "transition.standard": "🔄 Install the standard site",
+  "transition.preview": "👁 Preview result",
+  "transition.publish": "✅ Publish and unlock updates",
+  "transition.refine": "✏️ Refine with the agent",
+  "transition.warning": "⚠️ <b>Replace the site?</b>\n\nWe will back up the site and replace it and the draft with the standard site. Users, keys, bot settings and extensions stay intact.",
+  "transition.confirm": "✅ Confirm replacement",
+  "transition.cancel": "❌ Cancel",
+  "transition.done": "✅ <b>Site published. Updates are available.</b>",
+  "transition.missing": "⚠️ <b>Switch to the new editor</b>\n\nPublished sources could not be verified. The agent did not start. Contact @plushkinva.",
+  "transition.stale": "⚠️ <b>Switch to the new editor</b>\n\nAction unavailable. Check the current site and draft in Updates.",
+  "transition.skipped": "⚠️ The old editor site will be skipped. Your current or standard site stays. Other data will be restored."
 }

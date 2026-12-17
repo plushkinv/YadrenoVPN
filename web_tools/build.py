@@ -14,8 +14,8 @@ from web_tools.package import create_package, verify_package, signing_identity, 
 from web_tools.paths import CUSTOM_SOURCE_IGNORED, atomic_write, canonical, local_path
 from web_tools.publication import publication_lock
 from web_tools.view_inventory import write_source_provenance
-from web_tools.errors import WebSourceError, WebPlatformError
-from web_tools.compiler_diagnostics import node_heap_failure
+from web_tools.errors import WebSourceError
+from web_tools.native import application_files
 from web_tools.permissions import require_permissions
 
 
@@ -37,7 +37,7 @@ def source_version(root, *, include_commit=True):
     names = []
     # Validate directories before walking them and every input before reading
     # any content. rglob/is_file alone can follow an escaped source symlink.
-    for source_name in ('src', 'public', 'platform'):
+    for source_name in ('src', 'public', 'platform', 'sdk'):
         sources = local_path(root, 'web/' + source_name)
         if sources.exists():
             if not sources.is_dir():
@@ -46,9 +46,8 @@ def source_version(root, *, include_commit=True):
                 for name in subdirs:
                     local_path(root, (Path(directory) / name).relative_to(root).as_posix(), hidden=True)
                 names.extend(Path(directory) / name for name in files)
-    names.extend(web / item for item in ('package.json', 'package-lock.json', 'vite.app.config.ts', 'vite.platform.config.ts', 'customization.mjs', 'page-titles.mjs', 'manifest.json'))
-    names.extend(web.glob('tsconfig*.json'))
-    names.extend(root / 'web_tools' / item for item in ('service_worker.js', 'compatibility.json', 'toolchain.json'))
+    names.append(web / 'manifest.json')
+    names.extend(root / 'web_tools' / item for item in ('service_worker.js', 'compatibility.json', 'native.py'))
     names.append(root / 'locales/languages.json')
     inputs = []
     # Path ordering differs between Windows (case-folded) and POSIX. The shipped
@@ -63,7 +62,7 @@ def source_version(root, *, include_commit=True):
         inputs.append(checked)
     for file in inputs:
         content = file.read_bytes()
-        if file.suffix in {'.ts', '.tsx', '.js', '.mjs', '.css', '.json', '.html', '.svg'}:
+        if file.suffix in {'.py', '.js', '.mjs', '.css', '.json', '.html', '.svg'}:
             content = content.replace(b'\r\n', b'\n')
         source.update(file.relative_to(root).as_posix().encode()); source.update(content)
     if not include_commit:
@@ -118,92 +117,8 @@ def custom_source_fingerprint(custom, *, copy_to=None):
     return custom_inventory_fingerprint(inventory)
 
 
-def require_toolchain(root):
-    """Only source compilation needs Node; installation of prepared assets does not."""
-    if local_path(root, 'web_tools/toolchain.json').is_file():
-        from web_tools.toolchain import resolve
-        return resolve(root)
-    node, npm = shutil.which('node'), shutil.which('npm')
-    if not node or not npm:
-        raise ValueError('Node.js and npm are required for local UI builds')
-    web = root / 'web'
-    if not (web / 'node_modules' / '.bin' / ('vite.cmd' if os.name == 'nt' else 'vite')).is_file():
-        raise ValueError('install pinned web dependencies with npm ci before building')
-    return node, npm
-
-
-def compile_files(root, runtime, custom, stage, *, build_id, instance_id, toolchain=None, run=None, customization_version=None):
-    """Compile the same frontend for local customs and portable base distribution."""
-    run = subprocess.run if run is None else run
-    node, npm = toolchain or require_toolchain(root)
-    web = root / 'web'
-    for name in ('package.json', 'package-lock.json', 'vite.app.config.ts', 'customization.mjs', 'tsconfig.json'):
-        if not (web / name).is_file():
-            raise WebPlatformError('Installed compiler input is missing: web/' + name)
-    env = {**os.environ, 'YADRENO_CUSTOM_WEB': str(custom), 'YADRENO_UI_OUT': str(stage / 'files'),
-           'YADRENO_VITE_CACHE': str(local_path(runtime, 'cache', directory=True)), 'YADRENO_UI_BUILD': build_id,
-           'YADRENO_UI_BASE': '/ui/versions/' + build_id + '/', 'YADRENO_UI_INSTANCE': instance_id,
-           'NODE_OPTIONS': '--max-old-space-size=512'}
-    env['PATH'] = str(Path(node).parent) + os.pathsep + env.get('PATH', os.defpath)
-    if customization_version is not None or custom == web:
-        env['YADRENO_UI_CUSTOMIZATION'] = customization_version or 'base'
-    declaration = run([node, '--input-type=module', '-e',
-        "import {readCustomization} from './customization.mjs'; console.log(JSON.stringify(readCustomization(process.env.YADRENO_CUSTOM_WEB)));"],
-        cwd=web, env=env, capture_output=True, text=True, timeout=180)
-    if declaration.returncode:
-        if 'UI compiler isolation is unavailable' in declaration.stderr:
-            raise WebPlatformError('The installed compiler isolation check failed.')
-        raise WebSourceError('web_project_invalid', 'Project metadata validation failed: ' + declaration.stderr.strip()[-4000:], file='manifest.json')
-    customization = json.loads(declaration.stdout)
-    from web_tools.compatibility import check_requirements
-    try:
-        check_requirements(customization['requirements'])
-    except ValueError as error:
-        raise WebSourceError('web_project_invalid', str(error), file='manifest.json',
-                             next_action='Correct module compatibility metadata in the working manifest, then run web.build.') from error
-    if 'YADRENO_UI_CUSTOMIZATION' in env:
-        customization['version'] = env['YADRENO_UI_CUSTOMIZATION']
-    # The type checker and Vite consume exactly one complete source tree.
-    paths = json.loads((web / 'tsconfig.json').read_bytes())['compilerOptions']['paths']
-    paths = {key: [str((web / value).resolve()) for value in values] for key, values in paths.items()}
-    paths['@ui/*'] = [str(custom / 'src' / '*')]
-    for alias, name in {'context': 'runtime/context.tsx', 'client': 'api/client.ts', 'contracts': 'api/contracts.ts',
-                        'environment': 'runtime/environment.ts', 'storage': 'runtime/application-storage.ts',
-                        'i18n': 'i18n/catalog.ts'}.items():
-        paths['@ui/' + alias] = [str(web / 'platform' / name)]
-    paths['@application/*'] = [str(custom / 'src' / '*')]
-    # Stock web/ also contains Node-only build configs, outside its UI source tree.
-    typecheck_root = custom / 'src' if custom == web else custom
-    tsconfig = {'extends': str(web / 'tsconfig.json'),
-                'compilerOptions': {'paths': paths, 'types': [], 'typeRoots': [str(web / 'node_modules/@types')]},
-                'include': [str(web / 'node_modules/vite/client.d.ts'),
-                            str(web / 'platform/app-entry.tsx'), str(typecheck_root / '**' / '*.tsx'), str(typecheck_root / '**' / '*.ts')]}
-    atomic_write(stage / 'tsconfig.json', canonical(tsconfig))
-    with (stage / 'build.log').open('wb') as log:
-        try:
-            run([npm, 'exec', '--no', '--', 'tsc', '--project', str(stage / 'tsconfig.json')], cwd=web, env=env, check=True, stdout=log, stderr=log, timeout=180)
-            run([npm, 'exec', '--no', '--', 'vite', 'build', '--config', 'vite.app.config.ts'], cwd=web, env=env, check=True, stdout=log, stderr=log, timeout=180)
-        except subprocess.TimeoutExpired as exc:
-            raise WebPlatformError('The installed compiler exceeded its execution deadline.') from exc
-        except subprocess.CalledProcessError as exc:
-            log.flush()
-            output = (stage / 'build.log').read_bytes()
-            if node_heap_failure(output, exc.returncode):
-                raise WebPlatformError('The installed compiler exhausted its JavaScript heap.') from exc
-            if exc.returncode in {137, -9, 143, -15}:
-                raise WebPlatformError('The compiler process was terminated.') from exc
-            detail = output.decode('utf-8', errors='replace').replace('\r\n', '\n')
-            # PostCSS identifies the broken stylesheet even when Vite points to its importer.
-            report = detail.partition('error during build:\n')[2] or detail
-            report = report.partition('\n    at ')[0]
-            cause = next((line for line in report.splitlines() if line.startswith('CssSyntaxError: ')), report)
-            raise WebSourceError('web_build_failed', ('Working project did not compile.\n' + cause.strip())[:4000]) from exc
-    return customization
-
-
-def build(root, runtime, custom, *, product_version=None, toolchain=None, compiler=None):
+def build(root, runtime, custom, *, product_version=None):
     root, runtime, custom = admin_directory(root), admin_directory(runtime), admin_directory(custom)
-    toolchain = toolchain or require_toolchain(root)
     source_fingerprint = custom_source_fingerprint(custom)
     build_id = uuid.uuid4().hex
     stage = local_path(runtime, 'staging/' + build_id, directory=True)
@@ -211,14 +126,14 @@ def build(root, runtime, custom, *, product_version=None, toolchain=None, compil
     product_version = detected_version if product_version is None else product_version
     with publication_lock(runtime):
         key, identity = signing_identity(runtime)
-    compile_source = compile_files if compiler is None else compiler
     from web_tools.source_tree import unchanged, archive_bytes
     from web_tools.editor_files import scan_sources
-    customization = compile_source(root, runtime, custom, stage, build_id=build_id,
-                                   instance_id=identity['instance_id'], toolchain=toolchain,
-                                   customization_version='base' if unchanged(root, scan_sources(custom)) else None)
+    sources = scan_sources(custom)
+    customization = application_files(root, stage, sources, custom=custom)
+    if unchanged(root, sources):
+        customization['version'] = 'base'
     if source_version(root)[0] != base_hash or custom_source_fingerprint(custom) != source_fingerprint:
-        raise ValueError('UI sources changed during compilation; rebuild before publication')
+        raise ValueError('UI sources changed during packaging; rebuild before publication')
     with publication_lock(runtime):
         try:
             signed, content = create_package(stage / 'files', key=key, identity=identity, product_version=product_version,
@@ -230,7 +145,7 @@ def build(root, runtime, custom, *, product_version=None, toolchain=None, compil
         verify_package(content, identity)
         atomic_write(stage / 'manifest.json', canonical(signed))
         atomic_write(stage / 'package.zip', content)
-        atomic_write(stage / 'sources.zip', archive_bytes(scan_sources(custom)))
+        atomic_write(stage / 'sources.zip', archive_bytes(sources))
         write_source_provenance(stage, signed, root=root, custom=custom, declaration=customization,
                                 fingerprint=source_fingerprint)
     return {'build_id': build_id, 'stage': str(stage), 'content_hash': signed['manifest']['content_hash'],

@@ -22,7 +22,7 @@ def capabilities():
     try:
         if sys.platform != 'linux':
             raise RuntimeError('Extension checking requires a root-managed Linux systemd installation.')
-        from web_tools.compiler_rootfs import prerequisites
+        from .process import prerequisites
         prerequisites()
         missing = [name for name in ('aiohttp', 'pydantic', 'aiogram', 'argon2',
                                     'phonenumbers', 'cryptography', 'jwt', 'PIL', 'qrcode')
@@ -30,7 +30,7 @@ def capabilities():
         if missing:
             reason = 'Missing installed Python dependencies: ' + ', '.join(missing)
     except Exception as error:
-        reason = str(error).replace('UI compilation', 'Extension checking')[:500]
+        reason = str(error)[:500]
     return {'available': reason is None, 'contract_version': 1, 'version': VERSION,
             'reason': reason, **invocation(),
             'shell_timeout_seconds': 240,

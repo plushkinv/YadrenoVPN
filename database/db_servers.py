@@ -332,7 +332,8 @@ def delete_server(server_id: int) -> bool:
             UPDATE vpn_keys
             SET server_id = NULL,
                 panel_email = NULL,
-                sub_id = NULL
+                sub_id = NULL,
+                renewal_base_limit = NULL, renewal_panel_offset = NULL
             WHERE server_id = ?
             """,
             (server_id,),

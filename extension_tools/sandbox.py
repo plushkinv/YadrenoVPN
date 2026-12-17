@@ -1,4 +1,4 @@
-"""Closed Python filesystem using the existing compiler's process containment."""
+"""Closed Python filesystem for isolated extension checks."""
 from __future__ import annotations
 
 import hashlib
@@ -10,9 +10,9 @@ import subprocess
 import sys
 import sysconfig
 
-from web_tools.compiler_rootfs import (HOST_ENV, _destination, _directory,
+from .process import (HOST_ENV, _destination, _directory,
                                       _libraries, _trusted_tree, reclaim_output)
-from web_tools.compiler_sandbox import _CompilerSandbox, _property_word, SCRATCH_BYTES
+from .process import Process, _property_word, SCRATCH_BYTES
 from web_tools.paths import atomic_write
 
 ROOT = Path('/run/yadreno-extension-check')
@@ -43,12 +43,12 @@ def regular_bytes(path, maximum=2 * 1024 * 1024):
     return content
 
 
-class PythonSandbox(_CompilerSandbox):
+class PythonSandbox(Process):
     unit_prefix = 'yadreno-extension-check'
     unit_description = 'Yadreno extension check'
 
     def __init__(self, root, extensions, tests, output):
-        super().__init__(root, root, None)
+        super().__init__(root)
         self.folder, self.private_folder = ROOT / self.token, PRIVATE_ROOT / self.token
         self.work, self.public_work = self.private_folder / 'work', self.folder / 'work'
         self.rootfs, self.parent_stage = self.folder / 'rootfs', self.folder / 'parent-stage'

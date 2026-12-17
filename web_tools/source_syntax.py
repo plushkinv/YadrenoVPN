@@ -1,19 +1,16 @@
-"""Advisory syntax feedback on saved Web files, using the installed parsers."""
+"""Advisory syntax feedback on saved Web files, without external programs."""
 from __future__ import annotations
 
 import json
 import os
 import stat
-import subprocess
 from pathlib import Path
 
 from web_tools.editor_files import read_regular, source_name
 from web_tools.package import MAX_BYTES, MAX_FILES
 from web_tools.paths import CUSTOM_SOURCE_IGNORED
-from web_tools.toolchain import resolve
 
 SUFFIXES = {'.css', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.json'}
-PARSER = Path(__file__).resolve().parents[1] / 'web/source-syntax.mjs'
 
 
 def file_stamps(custom):
@@ -58,15 +55,13 @@ def syntax_issues(root, changed):
     if not sources:
         return []
 
-    try:
-        node, _ = resolve(root)
-        result = subprocess.run(
-            [node, '--max-old-space-size=256', str(PARSER)], cwd=PARSER.parent,
-            input=json.dumps(sources, ensure_ascii=False).encode('utf-8'),
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=5,
-            env={key: os.environ[key] for key in ('SystemRoot',) if key in os.environ},
-        )
-        return json.loads(result.stdout)
-    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-        # Syntax hints are optional. A saved edit keeps its original receipt.
-        return []
+    errors = []
+    for name, value in sources.items():
+        try:
+            if name.endswith('.json'):
+                json.loads(value)
+            elif name.endswith(('.tsx', '.jsx', '.ts')):
+                errors.append(f'{name}: expected native JavaScript, HTML or CSS')
+        except json.JSONDecodeError as error:
+            errors.append(f'{name}:{error.lineno}:{error.colno} {error.msg}')
+    return errors

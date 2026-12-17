@@ -1,5 +1,5 @@
-@import '@fontsource-variable/manrope/index.css';
-@import './themes/tokens.css';
+@import '../sdk/manrope.css';
+
 
 @layer base {
 * { box-sizing: border-box; }

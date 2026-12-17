@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>Pengaturan tersimpan</b>",
   "server_edit.save": "💾 Simpan",
   "server_edit.cancel": "❌ Batal",
-  "yadreno_admin.images_failed": "Jumlah gambar yang gagal dikirim: {count}."
+  "yadreno_admin.images_failed": "Jumlah gambar yang gagal dikirim: {count}.",
+  "transition.notice": "🔒 <b>Beralih ke editor baru</b>\n\nSitus tetap aktif. Untuk melanjutkan pembaruan, pindahkan situs dengan agen dan konfirmasi publikasi atau pasang situs standar. Agen menggunakan token kunci Anda. Hubungi @plushkinva untuk penggantian biaya.",
+  "transition.start": "🚀 Pindahkan situs saya",
+  "transition.contact": "💬 Minta penggantian biaya",
+  "transition.standard": "🔄 Pasang situs standar",
+  "transition.preview": "👁 Lihat hasil",
+  "transition.publish": "✅ Terbitkan dan buka pembaruan",
+  "transition.refine": "✏️ Perbaiki dengan agen",
+  "transition.warning": "⚠️ <b>Ganti situs?</b>\n\nKami akan mencadangkan lalu mengganti situs dan draf dengan situs standar. Pengguna, kunci, pengaturan dan ekstensi tetap ada.",
+  "transition.confirm": "✅ Konfirmasi penggantian",
+  "transition.cancel": "❌ Batal",
+  "transition.done": "✅ <b>Situs diterbitkan. Pembaruan tersedia.</b>",
+  "transition.missing": "⚠️ <b>Beralih ke editor baru</b>\n\nSumber situs tidak dapat diverifikasi. Agen tidak dijalankan. Hubungi @plushkinva.",
+  "transition.stale": "⚠️ <b>Beralih ke editor baru</b>\n\nTindakan tidak tersedia. Periksa situs dan draf di Pembaruan.",
+  "transition.skipped": "⚠️ Situs editor lama dilewati. Situs saat ini atau standar dipertahankan dan data lain dipulihkan."
 }

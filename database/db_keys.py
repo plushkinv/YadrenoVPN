@@ -1,5 +1,6 @@
 
 from localization import text as _tr
+import json
 import sqlite3
 import logging
 import secrets
@@ -30,6 +31,9 @@ __all__ = [
     'get_all_active_keys_with_server',
     'get_active_keys_for_monthly_traffic_reset',
     'get_all_panel_sync_keys',
+    'get_changed_traffic_limit_ids',
+    'prepare_renewal_traffic',
+    'confirm_renewal_traffic',
     'bulk_update_traffic',
     'apply_panel_import_batch',
     'update_key_traffic',
@@ -229,7 +233,8 @@ def update_vpn_key_binding(
         cursor = conn.execute(
             """
             UPDATE vpn_keys
-            SET server_id = ?, panel_email = ?, sub_id = ?
+            SET server_id = ?, panel_email = ?, sub_id = ?,
+                renewal_base_limit = NULL, renewal_panel_offset = NULL
             WHERE id = ?
             """,
             (server_id, normalized_email, normalized_sub_id, key_id),
@@ -402,6 +407,7 @@ def get_all_active_keys_with_server() -> List[Dict[str, Any]]:
         cursor = conn.execute("""
             SELECT
                 vk.id, vk.panel_email, vk.traffic_used, vk.traffic_limit,
+                vk.renewal_base_limit, vk.renewal_panel_offset,
                 vk.traffic_notified_pct, vk.custom_name,
                 vk.tariff_id, vk.expires_at, vk.sub_id,
                 vk.traffic_limit_override, vk.max_ips_override,
@@ -458,6 +464,7 @@ def get_all_panel_sync_keys() -> List[Dict[str, Any]]:
         cursor = conn.execute("""
             SELECT
                 vk.id, vk.panel_email, vk.traffic_used, vk.traffic_limit,
+                vk.renewal_base_limit, vk.renewal_panel_offset,
                 vk.traffic_notified_pct, vk.custom_name,
                 vk.tariff_id, vk.expires_at, vk.sub_id,
                 vk.traffic_limit_override, vk.max_ips_override,
@@ -499,6 +506,39 @@ def get_all_keys_with_server() -> List[Dict[str, Any]]:
         """)
         return [dict(row) for row in cursor.fetchall()]
 
+def get_changed_traffic_limit_ids(keys) -> set[int]:
+    """Recheck a whole batch after network I/O, before notifications or bulk actions."""
+    observed = {key['id']: key['traffic_limit'] for key in keys if 'renewal_base_limit' in key}
+    if not observed:
+        return set()
+    with get_db() as conn:
+        rows = conn.execute('SELECT id, traffic_limit FROM vpn_keys WHERE id IN (SELECT value FROM json_each(?))',
+                            (json.dumps(list(observed)),))
+        return {row['id'] for row in rows if row['traffic_limit'] != observed[row['id']]}
+
+
+def prepare_renewal_traffic(key, used: int, panel_used: int) -> bool:
+    """Remember the counter offset before a write whose response can be lost."""
+    with get_db() as conn:
+        return conn.execute("""
+            UPDATE vpn_keys SET renewal_panel_offset=:offset, traffic_used=:used,
+                traffic_updated_at=CASE WHEN traffic_used<>:used THEN CURRENT_TIMESTAMP ELSE traffic_updated_at END
+            WHERE id=:id AND server_id=:server_id AND panel_email=:panel_email AND sub_id=:sub_id
+              AND traffic_limit=:traffic_limit AND renewal_base_limit=:renewal_base_limit
+              AND traffic_used IS :traffic_used AND renewal_panel_offset IS :renewal_panel_offset
+        """, {**key, 'used': used, 'offset': used - panel_used}).rowcount == 1
+
+
+def confirm_renewal_traffic(key) -> bool:
+    """A late panel acknowledgement must never release a newer purchase."""
+    with get_db() as conn:
+        return conn.execute("""
+            UPDATE vpn_keys SET renewal_base_limit=NULL, renewal_panel_offset=NULL
+            WHERE id=:id AND server_id=:server_id AND panel_email=:panel_email AND sub_id=:sub_id
+              AND traffic_limit=:traffic_limit AND renewal_base_limit=:renewal_base_limit
+        """, key).rowcount == 1
+
+
 def bulk_update_traffic(updates: List[tuple]) -> None:
     """
     Massive traffic update for keys.
@@ -511,14 +551,15 @@ def bulk_update_traffic(updates: List[tuple]) -> None:
     
     from .db_key_operations import get_pending_key_mutation_ids
     pending = get_pending_key_mutation_ids()
-    updates = [item for item in updates if int(item[1]) not in pending]
+    updates = [(used, key_id, used) for used, key_id in updates if int(key_id) not in pending]
     with get_db() as conn:
-        conn.executemany("""
-            UPDATE vpn_keys 
+        # A poll started before a renewal retry can finish after a fresher read.
+        cursor = conn.executemany("""
+            UPDATE vpn_keys
             SET traffic_used = ?, traffic_updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
+            WHERE id = ? AND COALESCE(traffic_used, 0) < ?
         """, updates)
-        logger.info(f"Обновлён трафик для {len(updates)} ключей")
+        logger.info(f"Обновлён трафик для {cursor.rowcount} ключей")
 
 def apply_panel_import_batch(updates: List[Dict[str, Any]]) -> int:
     """Atomically apply a normalized Panel -> DB import for one server."""
@@ -532,21 +573,24 @@ def apply_panel_import_batch(updates: List[Dict[str, Any]]) -> int:
             max(0, int(update.get('traffic_limit', 0) or 0)),
             int(update.get('traffic_notified_pct', 100) or 0),
             int(update['key_id']),
+            update.get('renewal_base_limit'),
+            update.get('expected_traffic_limit'),
         )
         for update in updates
     ]
     with get_db() as conn:
-        conn.executemany("""
+        cursor = conn.executemany("""
             UPDATE vpn_keys
             SET expires_at = ?,
                 traffic_used = ?,
                 traffic_limit = ?,
                 traffic_notified_pct = ?,
                 traffic_updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
+            WHERE id = ? AND renewal_base_limit IS ? AND traffic_limit IS COALESCE(?, traffic_limit)
         """, rows)
-    logger.info("Applied Panel -> DB state for %s keys", len(rows))
-    return len(rows)
+        applied = cursor.rowcount
+    logger.info("Applied Panel -> DB state for %s keys", applied)
+    return applied
 
 
 def update_key_traffic(key_id: int, traffic_used: int) -> None:
@@ -591,7 +635,8 @@ def reset_key_traffic_notification(key_id: int) -> None:
         _assert_key_mutation_ready(conn, key_id)
         conn.execute("""
             UPDATE vpn_keys 
-            SET traffic_notified_pct = 100, traffic_used = 0, traffic_updated_at = NULL
+            SET traffic_notified_pct = 100, traffic_used = 0, traffic_updated_at = NULL,
+                renewal_base_limit = NULL, renewal_panel_offset = NULL
             WHERE id = ?
         """, (key_id,))
 
@@ -608,7 +653,8 @@ def update_key_traffic_limit(key_id: int, traffic_limit_bytes: int) -> None:
         from .db_key_operations import _assert_key_mutation_ready
         _assert_key_mutation_ready(conn, key_id)
         conn.execute("""
-            UPDATE vpn_keys SET traffic_limit = ? WHERE id = ?
+            UPDATE vpn_keys SET traffic_limit = ?, renewal_base_limit = NULL, renewal_panel_offset = NULL
+            WHERE id = ?
         """, (traffic_limit_bytes, key_id))
 
 def update_vpn_key_tariff_and_traffic_limit(
@@ -623,35 +669,32 @@ def update_vpn_key_tariff_and_traffic_limit(
     for a limit tariff, the new limit becomes traffic_used + purchased package,
     so that the user receives a full new balance from the current moment.
     """
+    from .db_key_plans import renewal_traffic_values
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         from .db_key_operations import _assert_key_mutation_ready
         _assert_key_mutation_ready(conn, key_id)
         row = conn.execute("""
-            SELECT traffic_limit, traffic_used
+            SELECT traffic_limit, traffic_used, server_id, panel_email, sub_id,
+                   renewal_base_limit, renewal_panel_offset
             FROM vpn_keys
             WHERE id = ?
         """, (key_id,)).fetchone()
         if not row:
             return False
 
-        current_limit = row['traffic_limit'] or 0
-        current_used = row['traffic_used'] or 0
-        if traffic_limit_bytes <= 0:
-            new_limit = 0
-        elif current_limit <= 0:
-            new_limit = current_used + traffic_limit_bytes
-        else:
-            new_limit = current_limit + traffic_limit_bytes
-
+        new_limit, base, offset = renewal_traffic_values(row, traffic_limit_bytes)
         cursor = conn.execute("""
             UPDATE vpn_keys
             SET tariff_id = ?,
                 traffic_limit = ?,
+                renewal_base_limit = ?,
+                renewal_panel_offset = ?,
                 traffic_limit_override = NULL,
                 max_ips_override = NULL,
                 traffic_notified_pct = 100
             WHERE id = ?
-        """, (tariff_id, new_limit, key_id))
+        """, (tariff_id, new_limit, base, offset, key_id))
         success = cursor.rowcount > 0
         if success:
             # This explicit legacy plan change supersedes a previous snapshot.
@@ -720,6 +763,8 @@ def reissue_vpn_key_plan(
                 END,
                 traffic_used = 0,
                 traffic_limit = ?,
+                renewal_base_limit = NULL,
+                renewal_panel_offset = NULL,
                 traffic_updated_at = NULL,
                 traffic_notified_pct = 100,
                 traffic_limit_override = ?,

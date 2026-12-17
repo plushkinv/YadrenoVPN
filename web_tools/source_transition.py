@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import posixpath
 import re
 import shutil
 import uuid
@@ -10,108 +9,6 @@ import uuid
 from web_tools.editor_files import read_regular, scan_sources
 from web_tools.paths import atomic_write, canonical, local_path
 from web_tools.source_tree import archive_bytes, fingerprint, replace_tree, template, read_archive
-
-
-def relative_import(name, folder='src/runtime'):
-    path = posixpath.relpath(name, folder)
-    return path if path.startswith('.') else './' + path
-
-
-def materialized(root, overlay):
-    """Freeze former replacements into the installation's own ordinary imports."""
-    files = template(root)
-    files.update(overlay)
-    manifest = json.loads(overlay.get('manifest.json', b'{}'))
-    metadata = {key: manifest.get(key, default) for key, default in {
-        'format_version': 2, 'version': '1.0.0', 'api': {'min': 1, 'max': 1},
-        'frontend_api': {'min': 1, 'max': 1}, 'environment_contract': 1, 'modules': [],
-    }.items()}
-    metadata['format_version'] = 2
-    files['manifest.json'] = canonical(metadata)
-    imports, components, pages = [], [], []
-    for group, target in (('components', components), ('pages', pages)):
-        for index, item in enumerate(manifest.get(group, [])):
-            symbol = group + str(index)
-            path = relative_import(item['file'])
-            imports.append(f'import {symbol} from {json.dumps(path)};')
-            if group == 'components':
-                components.append(json.dumps(item['id']) + ': ' + symbol)
-            else:
-                fields = {key: value for key, value in item.items() if key != 'file'}
-                pages.append('{...' + json.dumps(fields) + ', component: ' + symbol + '}')
-    for name in manifest.get('styles', []):
-        imports.append('import ' + json.dumps(relative_import(name)) + ';')
-    site = "import type { ComponentType } from 'react';\n" + '\n'.join(imports)
-    site += '\nexport const site = {components: {' + ','.join(components) + '}, pages: [' + ','.join(pages) + '] as {id: string; title?: string; module_id?: string; component: ComponentType}[]'
-    if 'navigation' in manifest:
-        site += ', navigation: ' + json.dumps(manifest['navigation'], ensure_ascii=False)
-    site += '};\n'
-    files['src/runtime/site.tsx'] = site.encode()
-    files['src/runtime/registry.ts'] = (
-        "import { basePages } from './pages';\n"
-        "import { site } from './site';\n"
-        "export const customization = {...__UI_BUILD__, ...site};\n"
-        "export const registeredPages = basePages;\n"
-    ).encode()
-    # These ordinary source components belong to this converted customer tree.
-    # The platform and future stock templates have no replacement resolver.
-    files['src/runtime/overrides.tsx'] = (
-        "import type { ComponentType, ReactNode } from 'react';\n"
-        "import { site } from './site';\n"
-        "export function replaceable<P extends object>(id: string, Base: ComponentType<P>) {\n"
-        " return function View(props: P) {\n"
-        " const map = site.components as unknown as Record<string, ComponentType<any>>;\n"
-        " const tag = (props as Record<string, unknown>)['data-ui'];\n"
-        " const View = typeof tag === 'string' && map[tag] || map[id];\n"
-        " return View ? <View {...props} Base={Base}/> : <Base {...props}/>;\n };\n}\n"
-        "export function UiOverrideProvider({children}: {components: unknown; children: ReactNode}) {return <>{children}</>;}\n"
-    ).encode()
-    registry = json.loads(files['src/runtime/view-registry.json'])
-    registry['styles'] = list(dict.fromkeys([*registry['styles'], *manifest.get('styles', [])]))
-    for group in ('pages', 'components'):
-        for item in manifest.get(group, []):
-            existing = next((entry for entry in registry[group] if entry['id'] == item['id']), None)
-            entry = {**(existing or {}), **item, 'export': 'default'}
-            if existing is not None:
-                registry[group][registry[group].index(existing)] = entry
-            else:
-                registry[group].append(entry)
-    files['src/runtime/view-registry.json'] = canonical(registry)
-    if 'src/runtime/pages.ts' not in overlay:
-        page_files = sorted({page['file'] for page in registry['pages']})
-        bindings = [f'import * as PageFile{i} from {json.dumps(relative_import(name))};'
-                    for i, name in enumerate(page_files)]
-        modules = '{' + ','.join(json.dumps(name.replace('src/', '../')) + f': PageFile{i}'
-                                 for i, name in enumerate(page_files)) + '}'
-        text = files['src/runtime/pages.ts'].decode()
-        text = '\n'.join(bindings) + '\n' + text.replace(
-            "const modules = import.meta.glob<Record<string, ComponentType>>('../pages/**/*.tsx', { eager: true });",
-            'const modules = ' + modules + ' as unknown as Record<string, Record<string, ComponentType>>;')
-        files['src/runtime/pages.ts'] = text.encode()
-    for filename, exports in {'src/components/Ui.tsx': {
-        'Button': 'button', 'PageHeading': 'page.heading', 'Badge': 'badge',
-        'RowButton': 'row.button', 'Dialog': 'dialog', 'CheckList': 'check.list'},
-        'src/components/Shell.tsx': {'Shell': 'app.shell'}}.items():
-        if filename in overlay:
-            continue
-        text = files[filename].decode()
-        text = "import { replaceable } from '../runtime/overrides';\n" + text
-        for name, identity in exports.items():
-            text = text.replace(f'export const {name} = Base{name};',
-                                f"export const {name} = replaceable('{identity}', Base{name});")
-        files[filename] = text.encode()
-    if 'navigation' in manifest and 'src/App.tsx' not in overlay:
-        files['src/App.tsx'] = files['src/App.tsx'].replace(b'title={settings.title}', b'navigation={customization.navigation} title={settings.title}')
-    for name in manifest.get('assets', []):
-        files['public/assets/' + name] = overlay[name]
-    # Normalize the one obsolete virtual import in formerly mirrored sources.
-    for name, content in list(files.items()):
-        if name.endswith(('.ts', '.tsx')) and b'virtual:yadreno-customization' in content:
-            relative = relative_import('src/runtime/registry', posixpath.dirname(name))
-            files[name] = re.sub(rb"import customization from ['\"]virtual:yadreno-customization['\"]",
-                                 ('import { customization } from ' + json.dumps(relative)).encode(), content)
-    files['src/customization.d.ts'] = template(root)['src/customization.d.ts']
-    return files
 
 
 def materialize(root, *, overlay=None):
@@ -123,7 +20,7 @@ def materialize(root, *, overlay=None):
     if not marker.exists():
         backup_id = 'web-' + uuid.uuid4().hex
         atomic_write(local_path(root, 'backup/' + backup_id + '.zip'), archive_bytes(before))
-        after = materialized(root, before if overlay is None else overlay)
+        after = template(root)
         atomic_write(runtime / 'source-transition-after.zip', archive_bytes(after))
         atomic_write(marker, canonical({'backup_id': backup_id}))
     else:
@@ -148,7 +45,7 @@ def materialize(root, *, overlay=None):
                 baseline = task / 'editor/baseline'
                 if baseline.exists():
                     published_sources.append(scan_sources(baseline))
-                content = materialized(root, draft)
+                content = draft
                 archive = local_path(root, 'backup/web-' + task.name + '.zip')
                 state_path = task / 'editor/state.json'
                 old_state = json.loads(state_path.read_bytes()) if state_path.exists() else {}
@@ -168,8 +65,13 @@ def materialize(root, *, overlay=None):
                     obsolete = local_path(task, 'editor/' + name)
                     if obsolete.exists():
                         obsolete_trees.append(obsolete)
+    # Finish the old archive journal without synthesizing removed editor modules.
+    # Preserve old overlays in the archives above and seed a native working tree.
+    after = template(root)
     replace_tree(folder, after)
-    # Baseline is deliberately not invented for a formerly modified overlay.
+    from web_tools.source_tree import inventory, STATE
+    atomic_write(runtime / STATE, canonical({'format_version': 1, 'template_version': fingerprint(after),
+                                             'template': inventory(after)}))
     from web_tools.publication import read_pointer
     selected = read_pointer(runtime)['current']
     if selected:
@@ -178,8 +80,8 @@ def materialize(root, *, overlay=None):
         if proof_path.exists():
             proof = json.loads(read_regular(publication, 'source.json'))
             for candidate in published_sources:
-                if proof.get('custom_fingerprint') == fingerprint(candidate):
-                    atomic_write(publication / 'sources.zip', archive_bytes(materialized(root, candidate)))
+                if not (publication / 'sources.zip').exists() and proof.get('custom_fingerprint') == fingerprint(candidate):
+                    atomic_write(publication / 'sources.zip', archive_bytes(candidate))
                     break
             if proof.get('custom_fingerprint') is None and proof.get('customization_version') == 'base':
                 from web_tools.build import source_version

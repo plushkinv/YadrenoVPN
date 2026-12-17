@@ -944,7 +944,8 @@ async def check_and_notify_updates(bot: Bot) -> None:
         # OK button to close the notification
         builder = InlineKeyboardBuilder()
         builder.row(InlineKeyboardButton(text="✅ OK", callback_data="dismiss_msg"))
-        kb = builder.as_markup()
+        from bot.keyboards.web_transition import transition_keyboard
+        kb = transition_keyboard(builder.as_markup())
         for admin_id in ADMIN_IDS:
             try:
                 await bot.send_message(
@@ -1128,11 +1129,11 @@ async def _monthly_traffic_reset_impl(bot: Bot) -> None:
     sync_fixed = 0
     sync_errors = 0
     
-    reconciliation_snapshots = (
-        await collect_server_snapshots(all_keys, all_servers)
-        if reset_enabled
-        else initial_snapshots
-    )
+    reconciliation_snapshots = initial_snapshots
+    if reset_enabled:
+        # Match the new panel snapshot to the quotas just reset in SQLite.
+        all_keys = get_all_active_keys_with_server()
+        reconciliation_snapshots = await collect_server_snapshots(all_keys, all_servers)
     reconciliation_plan = await run_db_to_panel_sync(
         all_keys,
         all_servers,
@@ -1203,6 +1204,7 @@ async def sync_traffic_stats(
         )
 
     # Only changed cumulative counters are written to SQLite.
+    keys = [key for key in keys if collection.matches_quota(key)]
     traffic_updates = collect_changed_traffic_updates(keys, collection.snapshots)
     
     # Mass update of traffic in the database
@@ -1296,7 +1298,7 @@ async def sync_traffic_stats(
             try:
                 await ensure_subscription_keys_on_server(
                     key['id'],
-                    panel_snapshot=panel_snapshot,
+                    **collection.reconciliation_kwargs(key),
                     device_limit_mode=device_limit_mode,
                 )
             except Exception as e:

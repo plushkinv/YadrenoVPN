@@ -12,6 +12,20 @@ from web_tools.paths import PROJECT_ROOT, local_path
 from web_tools.publication import activate, publication_lock
 
 
+def _publish(runtime, content, trust, **versions):
+    from web_tools.compatibility import current_capabilities
+    from web_tools.native import LEGACY, NATIVE
+    from web_tools.publication import read_pointer
+    from web_tools.release import publication
+
+    pointer = read_pointer(runtime)
+    if pointer['current']:
+        signed, _, _ = publication(runtime, pointer['current'], current_capabilities())
+        if signed['manifest']['format_version'] == LEGACY:
+            raise ValueError('Confirm the site transition in Telegram.')
+    return activate(runtime, content, trust, supported_formats=(NATIVE,), expected_pointer=pointer, **versions)
+
+
 def main():
     parser = argparse.ArgumentParser(description=_tr('__main__.main.1'))
     parser.add_argument('--root', type=Path, default=PROJECT_ROOT)
@@ -43,9 +57,8 @@ def main():
     try:
         if args.command == 'build':
             from web_tools.source_tree import ensure
-            from web_tools.compiler_sandbox import compile_isolated
             with publication_lock(runtime / 'source-lock'):
-                result = build(args.root, runtime, ensure(args.root), compiler=compile_isolated)
+                result = build(args.root, runtime, ensure(args.root))
         elif args.command in {'build-base', 'install-base'}:
             from web_tools.distribution import build_base, install_base
             result = (build_base if args.command == 'build-base' else install_base)(args.root, runtime)
@@ -61,7 +74,7 @@ def main():
                 result['system'] = restore_system(args.backup, args.root)
         elif args.command == 'consume':
             # Explicit trust input is provisioned independently of this package.
-            result = activate(runtime, args.package.read_bytes(), json.loads(args.trust.read_bytes()),
+            result = _publish(runtime, args.package.read_bytes(), json.loads(args.trust.read_bytes()),
                               api_version=args.api_version, environment_version=args.environment_version)
         else:
             trust = json.loads(local_path(runtime, 'identity.json').read_bytes())
@@ -94,8 +107,8 @@ def main():
                         proof = source_provenance(stage, signed)
                         if (proof is None or proof['custom_fingerprint'] != fingerprint(scan_sources(args.root / 'custom_web'))
                                 or signed['manifest']['base_build_id'] != source_version(args.root, include_commit=False)[0]):
-                            raise StaleRevision('Working files or compiler inputs changed after this candidate was checked.')
-                        result = activate(runtime, content, trust)
+                            raise StaleRevision('Working files or platform inputs changed after this candidate was checked.')
+                        result = _publish(runtime, content, trust)
                 else:
                     from web_tools.preview import preview
                     from web_tools.platform_assets import install_platform

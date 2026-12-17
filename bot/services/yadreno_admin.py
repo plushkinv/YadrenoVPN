@@ -754,6 +754,9 @@ def _bind_web_request(telegram_id, topic_id, request_id, binding, api_key):
     # Retain the accepted ID even if saving its local binding fails.
     _remember_request(telegram_id, topic_id, request_id, active=True)
     binding.bind_request(request_id, api_key)
+    if topic_id == YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID:
+        from bot.services.web_transition import admitted
+        admitted(binding, request_id, api_key)
     if topic_id != YADRENO_ADMIN_WEB_TOPIC_ID:
         set_yadreno_admin_last_request_id(WEB_LANE_ACTOR, topic_id, request_id)
 
@@ -2426,6 +2429,9 @@ async def _poll_until_final(
                 if final.image_request and topic_id != YADRENO_ADMIN_WEB_TOPIC_ID:
                     final.image_request.mark_pending(True)
                 final_received = True
+                if topic_id == YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID and web_binding is not None:
+                    from bot.services.web_transition import completed
+                    completed(web_binding, request_id)
                 return final
 
             raise YadrenoAdminError(_tr('yadreno_admin.poll_until_final.3', p0=f'{event}'))
@@ -2479,7 +2485,7 @@ async def run_dialog(
             negotiated_capabilities,
         )
         _require_knowledge_version_support(negotiated_capabilities)
-        if topic_id == YADRENO_ADMIN_WEB_TOPIC_ID and (
+        if (topic_id == YADRENO_ADMIN_WEB_TOPIC_ID or web_binding is not None) and (
             not runtime_context_supported or CUSTOMIZATION_TOOLS_V3_CAPABILITY not in negotiated_capabilities
         ):
             raise _incompatible_customization_hub('Web editor requires customization_tools_v3')
@@ -2631,7 +2637,7 @@ async def run_dialog_with_uploads(
             negotiated_capabilities,
         )
         _require_knowledge_version_support(negotiated_capabilities)
-        if topic_id == YADRENO_ADMIN_WEB_TOPIC_ID and (
+        if (topic_id == YADRENO_ADMIN_WEB_TOPIC_ID or web_binding is not None) and (
             not runtime_context_supported or CUSTOMIZATION_TOOLS_V3_CAPABILITY not in negotiated_capabilities
         ):
             raise _incompatible_customization_hub('Web editor requires customization_tools_v3')

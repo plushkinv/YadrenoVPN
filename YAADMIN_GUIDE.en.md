@@ -367,6 +367,8 @@ Technical implementation instructions are unnecessary; a clear goal and expected
 
 ### Shared rules for the website and bot
 
+When switching editors, select **Migrate my site** in the update message. The Customizer uses the published version to prepare a draft. Continue the conversation with **Refine with the agent**. Visitors see the existing site until you confirm publication. Migration and further edits consume tokens from your key. Contact [@plushkinva](https://t.me/plushkinva) for reimbursement. See the [administrator guide](ADMIN_GUIDE.en.md#switching-to-the-new-site-editor).
+
 Describe what website visitors should see and be able to do, including visitors without Telegram. The website and bot pages can be styled separately. For website correspondence, connect a support module. Requests appear in shared support and the customer receives replies on the website. Connect the domain and HTTPS through the installer menu.
 
 To change the account area's name or avatar, update the bot profile in @BotFather. Allow up to five minutes and refresh the account area. For a custom header or colors, describe them to the Customizer.

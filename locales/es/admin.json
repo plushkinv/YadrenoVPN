@@ -2145,5 +2145,19 @@
   "server_edit.saved": "✅ <b>Configuración guardada</b>",
   "server_edit.save": "💾 Guardar",
   "server_edit.cancel": "❌ Cancelar",
-  "yadreno_admin.images_failed": "Imágenes que no se pudieron enviar: {count}."
+  "yadreno_admin.images_failed": "Imágenes que no se pudieron enviar: {count}.",
+  "transition.notice": "🔒 <b>Nuevo editor</b>\n\nTu sitio sigue activo. Para seguir actualizando, migra con el agente y confirma la publicación o instala el sitio estándar. El agente usa tokens de tu clave. Para solicitar el reembolso, escribe a @plushkinva.",
+  "transition.start": "🚀 Migrar mi sitio",
+  "transition.contact": "💬 Solicitar reembolso",
+  "transition.standard": "🔄 Instalar sitio estándar",
+  "transition.preview": "👁 Ver resultado",
+  "transition.publish": "✅ Publicar y desbloquear actualizaciones",
+  "transition.refine": "✏️ Mejorar con el agente",
+  "transition.warning": "⚠️ <b>¿Reemplazar sitio?</b>\n\nHaremos una copia y reemplazaremos el sitio y el borrador por el sitio estándar. Se conservarán usuarios, claves, ajustes y extensiones.",
+  "transition.confirm": "✅ Confirmar reemplazo",
+  "transition.cancel": "❌ Cancelar",
+  "transition.done": "✅ <b>Sitio publicado. Ya puedes actualizar.</b>",
+  "transition.missing": "⚠️ <b>Nuevo editor</b>\n\nNo se pudieron verificar los archivos publicados. El agente no se inició. Contacta con @plushkinva.",
+  "transition.stale": "⚠️ <b>Nuevo editor</b>\n\nAcción no disponible. Revisa el sitio y el borrador en Actualizaciones.",
+  "transition.skipped": "⚠️ Se omitirá el sitio del editor antiguo. Se conservará el sitio actual o estándar y se restaurarán los demás datos."
 }

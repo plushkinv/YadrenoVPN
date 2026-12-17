@@ -13,7 +13,8 @@ from web_tools.editor_workspace import EditorWorkspace, StaleRevision
 from web_tools.errors import WebSourceError
 from web_tools.paths import canonical, local_path, publication_lock
 from web_tools.publication import _activate_verified, read_pointer
-from web_tools.release import publication
+from web_tools.release import active_site, publication
+from web_tools.native import LEGACY, NATIVE, ENTRY
 from web_tools.source_tree import archive_bytes, fingerprint, read_archive, replace_tree, restore_source
 
 JOURNAL = 'editor-activation.json'
@@ -82,12 +83,20 @@ def recover(root):
             raise StaleRevision('Another publication followed the interrupted operation.')
 
 
-def _activate(workspace, bundle, *, before_sources, after_sources, base_build_id, operation, authorize):
+def _activate(workspace, bundle, *, before_sources, after_sources, base_build_id, operation, authorize, transition=False):
     """Caller holds the source lock; pointer commit also selects its source archive."""
     runtime = workspace._project / 'web_runtime'
     candidate, signed, files, content = bundle
     with publication_lock(runtime):
         pointer = read_pointer(runtime)
+        if signed['manifest']['format_version'] != NATIVE:
+            raise StaleRevision('Only native site candidates can be published.')
+        if active_site(workspace._project).get('format_version') == LEGACY:
+            if not transition or base_build_id != pointer['current']:
+                raise WebSourceError('web_transition_confirmation', 'The administrator must confirm this site in Telegram.',
+                                     next_action='Leave the checked candidate for local confirmation.')
+        elif transition:
+            raise StaleRevision('This site has already transitioned.')
         if pointer['current'] == candidate['build_id']:
             return {**_projection(pointer, _record(workspace)), 'changed': False}
         receipt = _record(workspace)
@@ -117,7 +126,7 @@ def _activate(workspace, bundle, *, before_sources, after_sources, base_build_id
     return {**_projection(journal['after'], journal), 'changed': True}
 
 
-def apply(workspace, *, build_id, base_build_id, authorize):
+def apply(workspace, *, build_id, base_build_id, authorize, transition=False):
     recover(workspace._project)
     with workspace._locked():
         _, sources, revision = workspace._snapshot()
@@ -129,7 +138,7 @@ def apply(workspace, *, build_id, base_build_id, authorize):
                                  next_action=f'Use web.publish with build_id="{checked_id}" to apply this candidate. '
                                  'No rebuild is needed while the working files remain unchanged.')
         return _activate(workspace, bundle, before_sources=sources, after_sources=sources,
-                         base_build_id=base_build_id, operation='publish', authorize=authorize)
+                         base_build_id=base_build_id, operation='publish', authorize=authorize, transition=transition)
 
 
 def restore(workspace, *, source, publish, base_build_id, authorize):
@@ -139,6 +148,9 @@ def restore(workspace, *, source, publish, base_build_id, authorize):
         before = scan_sources(workspace._custom)
         pointer = read_pointer(workspace._project / 'web_runtime')
         after = restore_source(workspace._project, source)
+        if ENTRY not in after or any(name.endswith(('.tsx', '.ts', '.jsx')) for name in after):
+            raise WebSourceError('web_restore_invalid', 'This source snapshot is incompatible with the native editor.',
+                                 next_action='Use a native site request backup.')
         authorize()
         if not publish:
             try:
@@ -158,14 +170,12 @@ def restore(workspace, *, source, publish, base_build_id, authorize):
             return {'changed': before != after, 'publication_changed': False,
                     'source': source, 'revision': fingerprint(after)}
         from web_tools.build import build
-        from web_tools.compiler_sandbox import compile_isolated
         folder = local_path(workspace._folder, 'restore-' + uuid.uuid4().hex, directory=True)
         candidate_path = workspace._folder / 'candidate.json'
         previous_candidate = candidate_path.read_bytes() if candidate_path.exists() else None
         try:
             replace_tree(folder, after)
-            candidate = build(workspace._project, workspace._project / 'web_runtime', folder,
-                              compiler=compile_isolated)
+            candidate = build(workspace._project, workspace._project / 'web_runtime', folder)
             # Record only after the full build succeeds. Exact package checks do
             # not depend on the temporary source directory surviving.
             workspace.record_candidate(candidate, fingerprint(after))

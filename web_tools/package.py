@@ -20,7 +20,7 @@ from web_tools.permissions import require_permissions
 
 MAX_FILES = 2000
 MAX_BYTES = 64 * 1024 * 1024
-EXTENSIONS = {'.html', '.js', '.css', '.woff2', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.ico', '.json'}
+EXTENSIONS = {'.html', '.js', '.mjs', '.css', '.woff2', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.ico', '.json'}
 MANIFEST_FIELDS = {'format_version', 'product', 'product_version', 'base_build_id', 'build_id', 'instance_id',
                    'core_api', 'environment_contract', 'customization_version', 'key_id', 'content_hash', 'files'}
 
@@ -85,7 +85,7 @@ def file_inventory(folder, *, required=('application.json',)):
         total += len(content)
         if total > MAX_BYTES or len(files) >= MAX_FILES:
             raise ValueError('UI package exceeds resource limits')
-        if path.suffix in {'.html', '.js', '.css', '.json', '.svg'} and re.search(
+        if path.suffix in {'.html', '.js', '.mjs', '.css', '.json', '.svg'} and re.search(
                 rb'-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----|\bBOT_TOKEN\s*[:=]|\bTELEGRAM_API_URL\s*[:=]', content):
             raise ValueError('possible installation secret in UI output')
         files[relative] = {'sha256': digest(content), 'size': len(content)}
@@ -98,7 +98,7 @@ def create_package(folder, *, key, identity, product_version, base_build_id, bui
     files = file_inventory(folder)
     from web_tools.application import read_application
     read_application({name: local_path(folder, name).read_bytes() for name in files})
-    manifest = {'format_version': 3, 'product': 'yadreno-vpn', 'product_version': product_version,
+    manifest = {'format_version': 4, 'product': 'yadreno-vpn', 'product_version': product_version,
         'base_build_id': base_build_id, 'build_id': build_id, 'instance_id': identity['instance_id'],
         'core_api': bounds({'min': 1, 'max': 1} if core_api is None else core_api, 1, 'core API'), 'environment_contract': 1, 'customization_version': customization_version,
         'key_id': identity['key_id'], 'content_hash': digest(canonical(files)), 'files': files}
@@ -113,7 +113,7 @@ def create_package(folder, *, key, identity, product_version, base_build_id, bui
 
 
 def verify_manifest(signed, trust, *, api_version=1, environment_version=1, frontend_version=1,
-                    module_api_version=1, supported_formats=(3,)):
+                    module_api_version=1, supported_formats=(3, 4)):
     """Trust is installed independently; a downloaded key is never a trust root."""
     if (not isinstance(trust, dict) or set(trust) != {'instance_id', 'key_id', 'public_key'}
             or any(not isinstance(value, str) or not 1 <= len(value) <= 128 for value in trust.values())):
@@ -121,7 +121,7 @@ def verify_manifest(signed, trust, *, api_version=1, environment_version=1, fron
     if not isinstance(signed, dict) or set(signed) != {'manifest', 'signature'}:
         raise ValueError('invalid signed manifest envelope')
     value = signed['manifest']
-    expected = MANIFEST_FIELDS | ({'requirements'} if isinstance(value, dict) and value.get('format_version') in {2, 3} else set())
+    expected = MANIFEST_FIELDS | ({'requirements'} if isinstance(value, dict) and value.get('format_version') in {2, 3, 4} else set())
     if not isinstance(value, dict) or set(value) != expected:
         raise ValueError('invalid manifest fields')
     try:
@@ -131,7 +131,7 @@ def verify_manifest(signed, trust, *, api_version=1, environment_version=1, fron
         Ed25519PublicKey.from_public_bytes(public).verify(base64.b64decode(signed['signature'], validate=True), canonical(value))
     except (InvalidSignature, KeyError, TypeError) as exc:
         raise ValueError('invalid UI signature/trust') from exc
-    if (type(value['format_version']) is not int or value['format_version'] not in {1, 2, 3}
+    if (type(value['format_version']) is not int or value['format_version'] not in {1, 2, 3, 4}
             or value['format_version'] not in supported_formats or value['product'] != 'yadreno-vpn'
             or type(value['environment_contract']) is not int or value['environment_contract'] != environment_version):
         raise ValueError('incompatible UI format/product/environment')
@@ -139,7 +139,7 @@ def verify_manifest(signed, trust, *, api_version=1, environment_version=1, fron
     if (not isinstance(bounds, dict) or set(bounds) != {'min', 'max'} or any(type(v) is not int for v in bounds.values())
             or not 1 <= bounds['min'] <= api_version <= bounds['max']):
         raise ValueError('incompatible core API range')
-    if value['format_version'] in {2, 3}:
+    if value['format_version'] in {2, 3, 4}:
         check_requirements(value['requirements'], api_version=api_version, frontend_version=frontend_version,
                            environment_version=environment_version, module_api_version=module_api_version)
     elif frontend_version != 1 or module_api_version != 1:
@@ -156,7 +156,7 @@ def verify_manifest(signed, trust, *, api_version=1, environment_version=1, fron
         if not isinstance(info, dict) or set(info) != {'sha256', 'size'} or type(info['size']) is not int or info['size'] < 0 or not isinstance(info['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', info['sha256']):
             raise ValueError('invalid UI asset description')
         size += info['size']
-    required = {'application.json'} if value['format_version'] == 3 else {'index.html', 'preview.html'}
+    required = {'application.json'} if value['format_version'] in {3, 4} else {'index.html', 'preview.html'}
     if size > MAX_BYTES or not required.issubset(files) or digest(canonical(files)) != value['content_hash']:
         raise ValueError('invalid UI content inventory/hash')
     return value
@@ -185,7 +185,7 @@ def verify_package(content, trust, **versions):
                 if len(data) != info['size'] or digest(data) != info['sha256']:
                     raise ValueError('corrupted UI asset: ' + name)
                 files[name] = data
-            if manifest['format_version'] == 3:
+            if manifest['format_version'] in {3, 4}:
                 from web_tools.application import read_application
                 read_application(files)
             return signed, files

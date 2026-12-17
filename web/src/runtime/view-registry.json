@@ -2,167 +2,167 @@
   "pages": [
     {
       "id": "home",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "HomeAccount",
       "title_key": "page_home"
     },
     {
       "id": "subscriptions",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "SubscriptionList",
       "title_key": "subscriptions"
     },
     {
       "id": "subscription",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "SubscriptionDetails",
       "title_key": "subscription",
       "preview_parameter": "1"
     },
     {
       "id": "connect",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "Connection",
       "title_key": "connect",
       "preview_parameter": "1"
     },
     {
       "id": "purchase",
-      "file": "src/pages/Checkout.tsx",
+      "file": "src/pages/Checkout.js",
       "export": "Checkout",
       "title_key": "buy"
     },
     {
       "id": "renewal",
-      "file": "src/pages/Checkout.tsx",
+      "file": "src/pages/Checkout.js",
       "export": "Checkout",
       "title_key": "renew",
       "preview_parameter": "1"
     },
     {
       "id": "payment",
-      "file": "src/pages/Checkout.tsx",
+      "file": "src/pages/Checkout.js",
       "export": "OrderStatus",
       "preview_parameter": "preview-order",
       "title_key": "page_payment"
     },
     {
       "id": "payments",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "History",
       "title_key": "history"
     },
     {
       "id": "history",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "History",
       "title_key": "history",
       "preview_parameter": "1"
     },
     {
       "id": "operation",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "KeyOperation",
       "title_key": "checkOperation",
       "preview_parameter": "preview-operation"
     },
     {
       "id": "devices",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "Devices",
       "title_key": "devices",
       "preview_parameter": "1"
     },
     {
       "id": "hosts",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "Hosts",
       "title_key": "hosts",
       "preview_parameter": "1"
     },
     {
       "id": "trials",
-      "file": "src/pages/SubscriptionAccount.tsx",
+      "file": "src/pages/SubscriptionAccount.js",
       "export": "Trials",
       "title_key": "trialTitle",
       "feature": "trial"
     },
     {
       "id": "balance",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "History",
       "title_key": "balance",
       "feature": "balance"
     },
     {
       "id": "promotion",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "Promotion",
       "title_key": "promo",
       "feature": "promotions"
     },
     {
       "id": "referrals",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "Referrals",
       "title_key": "referrals",
       "feature": "referrals"
     },
     {
       "id": "import",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "SubscriptionImport",
       "title_key": "import",
       "feature": "subscription_import"
     },
     {
       "id": "account",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "Account",
       "title_key": "account"
     },
     {
       "id": "telegram-link",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "TelegramLink",
       "title_key": "telegramLink"
     },
     {
       "id": "credentials",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "Authentication",
       "title_key": "credentials"
     },
     {
       "id": "login",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "Authentication",
       "title_key": "login",
       "public": true
     },
     {
       "id": "register",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "Authentication",
       "title_key": "register",
       "public": true
     },
     {
       "id": "reset",
-      "file": "src/pages/Account.tsx",
+      "file": "src/pages/Account.js",
       "export": "Authentication",
       "title_key": "reset",
       "public": true
     },
     {
       "id": "help",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "Help",
       "title_key": "help"
     },
     {
       "id": "more",
-      "file": "src/pages/Information.tsx",
+      "file": "src/pages/Information.js",
       "export": "MoreAccount",
       "title_key": "page_more"
     }
@@ -170,62 +170,62 @@
   "components": [
     {
       "id": "button",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Button"
     },
     {
       "id": "page.heading",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "PageHeading"
     },
     {
       "id": "badge",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Badge"
     },
     {
       "id": "row.button",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "RowButton"
     },
     {
       "id": "dialog",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Dialog"
     },
     {
       "id": "check.list",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "CheckList"
     },
     {
       "id": "app.shell",
-      "file": "src/components/Shell.tsx",
+      "file": "src/components/Shell.js",
       "export": "Shell"
     },
     {
       "id": "home.connect.primary",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Button",
       "fallback": "button"
     },
     {
       "id": "home.client.change",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Button",
       "fallback": "button"
     },
     {
       "id": "purchase.continue",
-      "file": "src/components/Ui.tsx",
+      "file": "src/components/Ui.js",
       "export": "Button",
       "fallback": "button"
     }
   ],
   "styles": [
+    "src/themes/tokens.css",
     "src/styles.css",
-    "src/app.css",
-    "src/themes/tokens.css"
+    "src/app.css"
   ],
   "scenarios": {
     "active": "Активная подписка",

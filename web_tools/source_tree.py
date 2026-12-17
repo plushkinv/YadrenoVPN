@@ -121,22 +121,30 @@ def unchanged(root, files=None):
     return (isinstance(state, dict) and state.get('format_version') == 1 and state.get('template') == inventory(files))
 
 
-def update_template(root):
+def baseline(runtime):
+    try:
+        state = json.loads(read_regular(runtime, STATE))
+        return state if isinstance(state, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def update_template(root, *, force=False):
     """Compare to the locally installed old baseline, independent of skipped releases."""
     root = Path(root)
     folder = ensure(root)
     runtime = root / 'web_runtime'
     with publication_lock(runtime):
-        if not unchanged(root):
+        if not force and not unchanged(root):
             return False
         before = scan_sources(folder)
         files = template(root)
-        if before == files:
+        if before == files and not force:
             return False
         # Recovery material is persisted before replacing either source or baseline.
         atomic_write(runtime / 'template-update.zip', archive_bytes(before))
         atomic_write(runtime / 'template-update.json', canonical({
-            'before': json.loads(read_regular(runtime, STATE)), 'after': inventory(files)}))
+            'before': baseline(runtime), 'after': inventory(files)}))
         try:
             replace_tree(folder, files)
             atomic_write(runtime / STATE, canonical({'format_version': 1, 'template_version': fingerprint(files),
@@ -157,7 +165,7 @@ def _recover_template(runtime, folder):
         from web_tools.customization_reset import recover_reset
         recover_reset(runtime, folder, transaction)
         return
-    state = json.loads(read_regular(runtime, STATE))
+    state = baseline(runtime)
     if state.get('template') != transaction['after']:
         before = read_archive(read_regular(runtime, 'template-update.zip'))
         expected = inventory(before)

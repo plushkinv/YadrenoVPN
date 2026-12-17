@@ -172,7 +172,7 @@ UI_MANIFEST_FIELDS = {'product': S, 'product_version': S, 'base_build_id': S, 'b
 UI_REQUIREMENTS = obj({'frontend_api': UI_API_RANGE, 'modules': array(obj({'id': S, 'version': S,
     'api_version': I, 'core_api': UI_API_RANGE, 'frontend_api': UI_API_RANGE, 'environment_contract': I}))})
 route('GET', 'ui/manifest', obj({'manifest': {'anyOf': [
-    obj({**UI_MANIFEST_FIELDS, 'format_version': {'type': 'integer', 'enum': [3]}, 'requirements': UI_REQUIREMENTS}),
+    obj({**UI_MANIFEST_FIELDS, 'format_version': {'type': 'integer', 'enum': [3, 4]}, 'requirements': UI_REQUIREMENTS}),
 ]}, 'signature': S}), anonymous=True)
 route('GET', 'ui/packages/{content_hash}', {'type': 'string', 'format': 'binary'}, anonymous=True)
 route('GET', 'admin/ui/preview', ref('UiPreview'))
@@ -182,7 +182,8 @@ route('GET', 'admin/ui/editor/requests/{request_id}/files/{file_id}', {'type': '
       response_types=('image/png', 'image/jpeg', 'image/webp'))
 route('POST', 'admin/ui/editor/preview', obj({'task_id': S, 'candidate': ref('EditorCandidate'),
     'viewed': ref('EditorViewed'), 'preview_url': S, 'published': B,
-    'pages': array(obj({'id': S, 'title': nullable(S), 'preview_parameter': S}, required=['id']))}), obj())
+    'pages': array(obj({'id': S, 'title': nullable(S), 'preview_parameter': S}, required=['id']))}), obj(),
+    query={'migration': {'type': 'string', 'pattern': '^[a-f0-9]{32}$', 'minLength': 32, 'maxLength': 32}})
 route('POST', 'admin/ui/editor/apply', obj({'current_build_id': S, 'changed': B}),
     obj({'task_id': text_bound(32), 'build_id': text_bound(32)}))
 route('POST', 'admin/ui/editor/turns', obj({'status': {'type': 'string', 'enum': ['accepted']},

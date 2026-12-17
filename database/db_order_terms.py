@@ -230,7 +230,8 @@ def complete_key_entitlement_sync(key_id: int, order_id: str) -> bool:
     with get_db() as conn:
         conn.execute('BEGIN IMMEDIATE')
         row = conn.execute('SELECT k.id FROM key_entitlements ke JOIN vpn_keys k ON k.id=ke.key_id '
-                            "WHERE ke.key_id=? AND ke.order_id=? AND k.server_id IS NOT NULL AND k.panel_email<>'' AND k.sub_id<>''",
+                            "WHERE ke.key_id=? AND ke.order_id=? AND k.server_id IS NOT NULL AND k.panel_email<>'' AND k.sub_id<>'' "
+                            "AND k.renewal_base_limit IS NULL",
                             (key_id, order_id)).fetchone()
         if not row:
             return False

@@ -28,7 +28,19 @@ def is_update_blocked() -> bool:
     return get_setting('update_blocked', '0') == '1'
 
 
+def web_transition_required() -> bool:
+    try:
+        mod = importlib.import_module('bot.blocking_update')
+        check = getattr(mod, 'web_transition_required', None)
+        return bool(check and check())
+    except Exception:
+        logger.exception('Could not verify the active site for the update boundary')
+        return False
+
+
 def get_blocked_message() -> str:
+    if web_transition_required():
+        return _tr('transition.notice')
     try:
         mod = importlib.import_module('bot.blocking_update')
         custom = getattr(mod, 'BLOCKING_MESSAGE', '')
@@ -60,6 +72,9 @@ def try_unblock() -> bool:
         True if the lock has been removed
     """
     if not is_update_blocked():
+        # A restored database may predate the transition flag.
+        if web_transition_required():
+            set_update_blocked()
         return False
 
     try:

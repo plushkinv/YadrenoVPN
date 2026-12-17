@@ -90,10 +90,15 @@ def _inspect(binding, workspace, api_key, args):
     if scope == 'web.context':
         from localization.discovery import describe
         targets = workspace.inspect_targets()
+        from web_tools.release import active_site
+        from web_tools.native import LEGACY
+        site = active_site(binding.project_root)
+        can_publish = site.get('format_version') != LEGACY
         return _paginated({'status': 'ok', **binding.runtime_context(api_key),
                 'localization': describe(binding.project_root),
                 'inspect_scopes': sorted(WEB_INSPECT_SCOPES), 'apply_operations': list(WEB_APPLY_FIELDS),
-                'publication_available': True}, targets['targets'], cursor, limit)
+                'publication_available': can_publish, 'editor': 'vanilla',
+                'published_format': site.get('format_version'), 'confirmation_required': not can_publish}, targets['targets'], cursor, limit)
     if scope == 'web.publication':
         from web_tools.editor_publication import inspect
         return {'status': 'ok', **inspect(workspace)}

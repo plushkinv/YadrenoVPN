@@ -182,7 +182,7 @@ def installation_files(root=PROJECT_ROOT, *, secrets=False):
             if _custom_source_path(path.relative_to(root).as_posix()):
                 return any(part in CUSTOM_SOURCE_IGNORED for part in parts)
             return (any(part in {'node_modules', '__pycache__'} or part.startswith('.') for part in parts)
-                    or name == 'web_runtime' and parts[0] in {'staging', 'cache', 'preview', 'locks', 'source-lock'}
+                    or name == 'web_runtime' and parts[0] in {'staging', 'cache', 'preview', 'locks', 'source-lock', 'transition-lock'}
                     or name == 'web_runtime' and parts[0] == 'secrets' and not secrets)
         for directory, subdirs, files in os.walk(folder, followlinks=False):
             parent = Path(directory)
@@ -408,6 +408,9 @@ def restore_local(source, destination):
             local_path(stage, name, directory=True)
         for relative, content in contents.items():
             atomic_write(local_path(stage, relative, hidden=_custom_source_path(relative)), content)
+        from web_tools.release import skip_retired_site
+        if skip_retired_site(stage):
+            raise ValueError('This standalone Web backup requires the transition release.')
         _replace_ui_trees(stage, destination, roots)
     finally:
         _remove_owned_tree(stage, destination)

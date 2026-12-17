@@ -2145,5 +2145,19 @@
   "server_edit.saved": "✅ <b>Configurações salvas</b>",
   "server_edit.save": "💾 Salvar",
   "server_edit.cancel": "❌ Cancelar",
-  "yadreno_admin.images_failed": "Imagens que não foram enviadas: {count}."
+  "yadreno_admin.images_failed": "Imagens que não foram enviadas: {count}.",
+  "transition.notice": "🔒 <b>Novo editor</b>\n\nSeu site continua ativo. Para atualizar, migre com o agente e confirme a publicação ou instale o site padrão. O agente usa tokens da sua chave. Para reembolso, fale com @plushkinva.",
+  "transition.start": "🚀 Migrar meu site",
+  "transition.contact": "💬 Solicitar reembolso",
+  "transition.standard": "🔄 Instalar site padrão",
+  "transition.preview": "👁 Ver resultado",
+  "transition.publish": "✅ Publicar e liberar atualizações",
+  "transition.refine": "✏️ Ajustar com o agente",
+  "transition.warning": "⚠️ <b>Substituir o site?</b>\n\nFaremos um backup e substituiremos o site e o rascunho pelo site padrão. Usuários, chaves, configurações e extensões serão mantidos.",
+  "transition.confirm": "✅ Confirmar substituição",
+  "transition.cancel": "❌ Cancelar",
+  "transition.done": "✅ <b>Site publicado. Atualizações disponíveis.</b>",
+  "transition.missing": "⚠️ <b>Novo editor</b>\n\nNão foi possível verificar os arquivos publicados. O agente não foi iniciado. Fale com @plushkinva.",
+  "transition.stale": "⚠️ <b>Novo editor</b>\n\nAção indisponível. Confira o site e o rascunho em Atualizações.",
+  "transition.skipped": "⚠️ O site do editor antigo será ignorado. O site atual ou padrão será mantido e os demais dados serão restaurados."
 }

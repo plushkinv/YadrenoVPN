@@ -913,7 +913,7 @@ async def continue_yadreno_report(callback: CallbackQuery, callback_data: Yadren
 
 
 async def _run_chat_turn(message: Message, actor: int, state: FSMContext, topic_id: int, text: str,
-                         *, resume_request_id: int | None = None):
+                         *, resume_request_id: int | None = None, web_binding=None):
     api_key = get_yadreno_admin_api_key()
     if not api_key:
         await safe_edit_or_send(
@@ -939,6 +939,9 @@ async def _run_chat_turn(message: Message, actor: int, state: FSMContext, topic_
         topic_id,
     )
     turn_options = progress.turn_options(actor)
+    if web_binding is not None:
+        turn_options.update(web_binding=web_binding,
+                            accepted_callback=partial(_activate_yadreno_chat_lane, state, topic_id))
     if resume_request_id is not None:
         turn_options.update(resume_request_id=resume_request_id,
                             accepted_callback=partial(_activate_yadreno_chat_lane, state, topic_id))
@@ -967,6 +970,9 @@ async def _run_chat_turn(message: Message, actor: int, state: FSMContext, topic_
     except YadrenoAdminRequestStopped:
         return
     except YadrenoAdminError as e:
+        if web_binding is not None and e.kind in {'authentication', 'configuration', 'hub_rejection', 'maintenance'}:
+            from bot.services.web_transition import rejected
+            await asyncio.to_thread(rejected, web_binding)
         await safe_edit_or_send(
             progress.final_target,
             format_yadreno_admin_error(e),
@@ -976,6 +982,70 @@ async def _run_chat_turn(message: Message, actor: int, state: FSMContext, topic_
                 e,
             ),
         )
+
+    finally:
+        if topic_id == YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID:
+            from bot.services.web_transition import STATE
+            from web_tools.paths import PROJECT_ROOT
+            if (PROJECT_ROOT / 'web_runtime' / STATE).exists():
+                await _show_site_transition(message)
+
+
+async def _show_site_transition(message):
+    from bot.keyboards.web_transition import transition_keyboard
+    from bot.utils.update_block import get_blocked_message
+    keyboard = await asyncio.to_thread(transition_keyboard)
+    if keyboard:
+        await safe_edit_or_send(message, get_blocked_message(), reply_markup=keyboard, force_new=True)
+
+
+@router.callback_query(F.data.regexp(r"^site:(start|ask|reset|publish):[a-f0-9]{32}$"))
+async def web_transition_action(callback: CallbackQuery, state: FSMContext):
+    from bot.keyboards.web_transition import confirm_standard
+    from bot.services import web_transition as migration
+    from bot.utils.update_block import try_unblock, get_blocked_message, is_update_blocked
+    from core.results import CoreError
+    from web_tools.paths import PROJECT_ROOT
+
+    actor = callback.from_user.id
+    if not is_admin(actor):
+        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
+        return
+    await callback.answer()
+    _, action, identifier = callback.data.split(':')
+    message = callback.message
+    api_key = get_yadreno_admin_api_key()
+    if action in ('start', 'publish') and not api_key:
+        await _show_yadreno_customization_entry(callback, state)
+        return
+    try:
+        if action == 'ask':
+            await asyncio.to_thread(migration._expected, PROJECT_ROOT, identifier)
+            await safe_edit_or_send(message, _tr('transition.warning'),
+                                    reply_markup=confirm_standard(identifier), force_new=True)
+            return
+        if action == 'start':
+            turn = await asyncio.to_thread(migration.begin, actor, api_key, identifier)
+            if turn is None:
+                await _show_site_transition(message)
+                return
+        elif action == 'publish':
+            await asyncio.to_thread(migration.publish, actor, api_key, identifier)
+        else:
+            await asyncio.to_thread(migration.reset, actor, identifier)
+    except migration.MissingReference:
+        await safe_edit_or_send(message, _tr('transition.missing'), force_new=True)
+        return
+    except (ValueError, RuntimeError, OSError, CoreError, KeyError):
+        await safe_edit_or_send(message, _tr('transition.stale'), force_new=True)
+        await _show_site_transition(message)
+        return
+    if action == 'start':
+        binding, prompt = turn
+        await _run_chat_turn(message, actor, state, YADRENO_ADMIN_CUSTOMIZATION_TOPIC_ID, prompt, web_binding=binding)
+        return
+    try_unblock()
+    await safe_edit_or_send(message, get_blocked_message() if is_update_blocked() else _tr('transition.done'))
 
 
 def _serialize_for_compare(data: Any) -> str:

@@ -73,7 +73,8 @@ def switch_key_operation_binding(user_id, operation_id):
         key_id, progress = request['inputs']['key_id'], request['progress']
         _assert_key_mutation_ready(conn, key_id)
         old, target = progress['old'], progress['target']
-        changed = conn.execute('UPDATE vpn_keys SET server_id=?,panel_email=?,sub_id=?,traffic_used=?,traffic_limit=?,expires_at=? '
+        changed = conn.execute('UPDATE vpn_keys SET server_id=?,panel_email=?,sub_id=?,traffic_used=?,traffic_limit=?,expires_at=?, '
+                               'renewal_base_limit=NULL,renewal_panel_offset=NULL '
                                'WHERE id=? AND user_id=? AND server_id IS ? AND panel_email IS ? AND sub_id IS ?',
                                (target['server_id'], target['email'], target['sub_id'], progress['traffic_used'],
                                 progress['traffic_limit'], progress['expires_at'],

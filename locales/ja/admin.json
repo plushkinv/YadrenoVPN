@@ -2143,5 +2143,19 @@
   "server_edit.saved": "✅ <b>設定を保存しました</b>",
   "server_edit.save": "💾 保存",
   "server_edit.cancel": "❌ キャンセル",
-  "yadreno_admin.images_failed": "送信できなかった画像は {count} 件です。"
+  "yadreno_admin.images_failed": "送信できなかった画像は {count} 件です。",
+  "transition.notice": "🔒 <b>新しいエディターへの移行</b>\n\n現在のサイトは引き続き利用できます。更新を続けるにはエージェントで移行して公開を承認するか、標準サイトを導入してください。キーのトークンを消費します。補償は @plushkinva にご相談ください。",
+  "transition.start": "🚀 サイトを移行",
+  "transition.contact": "💬 補償を申請",
+  "transition.standard": "🔄 標準サイトを導入",
+  "transition.preview": "👁 結果を見る",
+  "transition.publish": "✅ 公開して更新を再開",
+  "transition.refine": "✏️ エージェントで修正",
+  "transition.warning": "⚠️ <b>サイトを置き換えますか？</b>\n\nバックアップ後、サイトと下書きを標準サイトに置き換えます。ユーザー、キー、設定、拡張機能は維持されます。",
+  "transition.confirm": "✅ 置き換えを確認",
+  "transition.cancel": "❌ キャンセル",
+  "transition.done": "✅ <b>公開しました。更新できます。</b>",
+  "transition.missing": "⚠️ <b>新しいエディターへの移行</b>\n\n公開済みソースを確認できず、エージェントは起動していません。@plushkinva にご連絡ください。",
+  "transition.stale": "⚠️ <b>新しいエディターへの移行</b>\n\n操作できません。更新画面でサイトと下書きを確認してください。",
+  "transition.skipped": "⚠️ 旧エディターのサイトをスキップします。現在または標準のサイトを維持し、他のデータを復元します。"
 }

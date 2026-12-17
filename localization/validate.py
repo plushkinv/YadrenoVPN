@@ -147,7 +147,7 @@ def source_references():
                     yield 'core', path.relative_to(ROOT).as_posix(), call.args[0].value
     for namespace, folder in (('application', 'web/src'), ('system', 'web/platform')):
         for path in (ROOT / folder).rglob('*'):
-            if path.suffix not in {'.ts', '.tsx'}:
+            if path.suffix not in {'.js', '.mjs'}:
                 continue
             for key in re.findall(r'\b_tr\([\s]*[\'"]([^\'"]+)[\'"]', path.read_text(encoding='utf-8')):
                 yield namespace, path.relative_to(ROOT).as_posix(), key

@@ -50,6 +50,7 @@ class PreviewGrant:
     revision: str
     build_id: str
     package_sha256: str
+    migration: str | None = None
 
 
 class EditorPreviews:
@@ -60,12 +61,18 @@ class EditorPreviews:
         self.handles = {}
         self._read_lock = threading.Lock()
 
-    def _candidate(self, api_key, request_id=None):
+    def _candidate(self, api_key, request_id=None, migration=None):
         # Browsers request several chunks/fonts concurrently. Serialize these
         # bounded reads and application before the workspace's nonblocking lock.
         # The worker owns this lock even if its HTTP awaiter is cancelled.
         with self._read_lock:
-            if request_id is None:
+            if migration is not None:
+                from bot.services.web_transition import bound_candidate
+                state, binding, _ = bound_candidate(api_key, migration)
+                if request_id is not None and request_id != state['request_id']:
+                    raise ValueError('The migration request changed')
+                request_id = state['request_id']
+            elif request_id is None:
                 request_id, binding = self.dialog._binding(api_key)
                 if binding is None:
                     raise CoreError('action_unavailable', details={'reason': 'editor_candidate_unavailable'})
@@ -89,7 +96,9 @@ class EditorPreviews:
                 folder = 'publications/'
             else:
                 bundle = workspace.candidate_bundle(expected_revision=revision)
-            viewed = dict(binding.runtime_context(api_key)['web_editor']['viewed'])
+            viewed = dict(binding.runtime_context(api_key)['web_editor']['viewed'] or {
+                'contract_version': 1, 'route': 'home', 'scenario': 'active', 'preset': 'clear', 'theme': 'light',
+            })
             proof = source_provenance(local_path(runtime, folder + bundle[0]['build_id']), bundle[1])
             if proof is None or proof['format_version'] != 2:
                 raise ValueError('candidate preview inventory unavailable')
@@ -100,10 +109,10 @@ class EditorPreviews:
             published = read_pointer(binding.project_root / 'web_runtime')['current'] == bundle[0]['build_id']
             return request_id, binding.task_id, viewed, bundle, pages, published
 
-    async def open(self, session):
+    async def open(self, session, *, migration=None):
         api_key = authorize(session)
         try:
-            request_id, task_id, viewed, bundle, pages, published = await asyncio.to_thread(self._candidate, api_key)
+            request_id, task_id, viewed, bundle, pages, published = await asyncio.to_thread(self._candidate, api_key, migration=migration)
             candidate = bundle[0]
         except (ValueError, OSError, RuntimeError) as error:
             from web_tools.errors import failure
@@ -114,7 +123,7 @@ class EditorPreviews:
         current = _current_session(session, api_key)
         viewed.update(ui_version=candidate['build_id'], customization_version=candidate['customization_version'])
         grant = PreviewGrant(session['token_hash'], current['expires_at'], request_id,
-                             task_id, candidate['revision'], candidate['build_id'], candidate['package_sha256'])
+                             task_id, candidate['revision'], candidate['build_id'], candidate['package_sha256'], migration)
         for handle, previous in tuple(self.handles.items()):
             if previous == grant:
                 break
@@ -171,21 +180,34 @@ class EditorPreviews:
                 parent = auth.authenticate_session(request.cookies.get(SESSION_COOKIE))
                 if parent['token_hash'] != grant.session_hash or name != 'preview.html':
                     raise ValueError('preview parent changed')
-            _, task_id, _, bundle, _, _ = await asyncio.to_thread(self._candidate, api_key, grant.request_id)
-            if task_id != grant.task_id:
-                raise ValueError('preview task changed')
-            candidate, _, files, _ = bundle
-            if (candidate['revision'] != grant.revision or candidate['build_id'] != grant.build_id
-                    or candidate['package_sha256'] != grant.package_sha256):
-                raise ValueError('preview candidate changed')
-            if name == 'preview.html':
+                _, task_id, _, bundle, _, _ = await asyncio.to_thread(
+                    self._candidate, api_key, grant.request_id, grant.migration)
+                candidate, _, files, _ = bundle
+                if (task_id != grant.task_id or candidate['revision'] != grant.revision
+                        or candidate['build_id'] != grant.build_id
+                        or candidate['package_sha256'] != grant.package_sha256):
+                    raise ValueError('preview candidate changed')
                 from web_api.ui_publications import RUNTIME_KEY
                 from web_api.ui_platform import descriptor, html
                 application = descriptor(request.app[RUNTIME_KEY], bundle[1], files,
                                          prefix=PREFIX + handle + '/', mode='preview')
                 content = html(request.app[RUNTIME_KEY], application, frame=True)
             else:
-                content = files[name]
+                def resource():
+                    binding = self.dialog._request_binding(grant.request_id, api_key)
+                    if binding.task_id != grant.task_id:
+                        raise ValueError('preview task changed')
+                    if grant.migration:
+                        from bot.services.web_transition import _state
+                        state = _state(binding.project_root)
+                        if (state.get('task_id') != grant.task_id or not state.get('finished')
+                                or read_pointer(binding.project_root / 'web_runtime')['current'] != state['live']):
+                            raise ValueError('migration changed')
+                    with self._read_lock:
+                        workspace = binding.workspace(api_key)
+                    return workspace.read_preview(grant, name)
+
+                content = await asyncio.to_thread(resource)
             current = db.get_account_session(grant.session_hash, int(time.time()))
             if current is None or authorize(current) != api_key:
                 raise ValueError('preview authority changed')
@@ -213,7 +235,8 @@ PREVIEWS_KEY = web.AppKey('web_editor_previews', EditorPreviews)
 
 
 async def open_preview(request):
-    return web.json_response(await request.app[PREVIEWS_KEY].open(request[SESSION_KEY]))
+    return web.json_response(await request.app[PREVIEWS_KEY].open(request[SESSION_KEY],
+                                                              migration=request.query.get('migration')))
 
 
 async def apply_preview(request):

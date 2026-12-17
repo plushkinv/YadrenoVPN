@@ -126,9 +126,10 @@ async def deliver_startup_notifications(bot: Any) -> None:
         from config import ADMIN_IDS
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        from bot.keyboards.web_transition import transition_keyboard
+        keyboard = transition_keyboard(InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text='✅ OK', callback_data='dismiss_msg'),
-        ]])
+        ]]))
         for admin_id in ADMIN_IDS:
             try:
                 await bot.send_message(admin_id, get_blocked_message(), reply_markup=keyboard, parse_mode='HTML')
@@ -210,10 +211,6 @@ class Application:
             self.tasks.extend(self.bot.background_tasks)
             self.bot.pending_update_result_task = asyncio.create_task(deliver_startup_notifications(self.bot))
             self.tasks.append(self.bot.pending_update_result_task)
-            # Older installed updaters cannot call a newly introduced hook.
-            # Provision only after accepting the runtime; serving never waits.
-            from web_tools.toolchain import prepare_after_start
-            self.tasks.append(asyncio.create_task(prepare_after_start(), name='web_compiler_preparation'))
         except BaseException:
             await self.stop()
             raise

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 137
+LATEST_VERSION = 138
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2221,7 +2221,45 @@ def migration_137(conn: sqlite3.Connection) -> None:
     _move_deleted_group_entitlements(conn)
 
 
-MIGRATIONS = {135: migration_135, 136: migration_136, 137: migration_137}
+def migration_138(conn: sqlite3.Connection) -> None:
+    """Keep the quota basis across renewal retries, including a process restart."""
+    if not conn.in_transaction:
+        conn.execute('BEGIN IMMEDIATE')
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(vpn_keys)')}
+    for column in ('renewal_base_limit', 'renewal_panel_offset'):
+        if column not in columns:
+            conn.execute(f'ALTER TABLE vpn_keys ADD COLUMN {column} INTEGER')
+
+    # Only current, unconfirmed grants have evidence of a package still in flight.
+    # Do not infer past usage from the live tariff or rewrite old counters.
+    pending = conn.execute("""
+        SELECT e.key_id, e.tariff_json, k.traffic_limit
+        FROM key_entitlements e JOIN payments p ON p.order_id=e.order_id
+        JOIN vpn_keys k ON k.id=e.key_id
+        WHERE p.purpose='key_renewal' AND NOT EXISTS (
+            SELECT 1 FROM payment_effects a WHERE a.order_id=e.order_id
+            AND a.effect_name='panel_access' AND a.status='completed')
+        UNION ALL
+        SELECT k.id, json_extract(o.metadata,'$.tariff'), k.traffic_limit
+        FROM extension_core_operations o JOIN vpn_keys k
+          ON k.id=CASE WHEN json_valid(o.metadata) THEN json_extract(o.metadata,'$.key_id') END
+        WHERE o.operation='renew_key' AND o.status='applied' AND k.user_id=o.target_user_id
+          AND CASE WHEN json_valid(o.metadata) THEN json_extract(o.metadata,'$.access_status') END='pending'
+          AND NOT EXISTS (SELECT 1 FROM key_entitlements e WHERE e.key_id=k.id)
+    """).fetchall()
+    for key_id, payload, limit in pending:
+        try:
+            package = json.loads(payload)['traffic_limit_gb']
+        except (ValueError, KeyError, TypeError, RecursionError):
+            continue
+        if type(package) is int and type(limit) is int and 0 < package * 1024**3 < limit:
+            conn.execute("""UPDATE vpn_keys SET renewal_base_limit=?
+                            WHERE id=? AND renewal_base_limit IS NULL
+                              AND server_id IS NOT NULL AND panel_email<>'' AND sub_id<>''""",
+                         (limit - package * 1024**3, key_id))
+
+
+MIGRATIONS = {135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138}
 
 
 def _assert_migration_database_integrity(

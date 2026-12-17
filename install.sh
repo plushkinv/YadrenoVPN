@@ -86,9 +86,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Подготовка готового интерфейса сайта и Mini App'
             [setup_ready_web_ui.2]='Готовый интерфейс не прошёл проверку. Веб не активирован.'
             [setup_ready_web_ui.3]='Интерфейс подготовлен без Node. Домен и HTTPS подключаются отдельно.'
-            [setup_web_toolchain.1]='Подготовка инструментов веб-редактора'
-            [setup_web_toolchain.2]='Инструменты веб-редактора подготовлены, требования к окружению проверены'
-            [setup_web_toolchain.3]='Инструменты веб-редактора пока недоступны. Бот и сайт продолжают работать; подготовка повторится при обновлении.'
             [cleanup_legacy_unit_files.1]='Не удалось проверить старые unit-файлы в Git'
             [cleanup_legacy_unit_files.2]='Не удалось удалить старые unit-файлы из рабочего каталога'
             [recover_legacy_tracked_service_file.1]='Не удалось проверить индекс Git перед обновлением'
@@ -228,9 +225,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Preparing a ready-made website interface and Mini App'
             [setup_ready_web_ui.2]='The finished interface did not pass the test. Web is not activated.'
             [setup_ready_web_ui.3]='The interface is prepared without Node. Domain and HTTPS are connected separately.'
-            [setup_web_toolchain.1]='Preparing web editor tools'
-            [setup_web_toolchain.2]='Web editor tools are prepared, environment requirements are checked'
-            [setup_web_toolchain.3]='Web editor tools are not yet available. The bot and the site continue to work; the preparation will be repeated during the update.'
             [cleanup_legacy_unit_files.1]='Failed to check old unit files in Git'
             [cleanup_legacy_unit_files.2]='Failed to remove old unit files from working directory'
             [recover_legacy_tracked_service_file.1]='Failed to check Git index before update'
@@ -370,9 +364,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='آماده سازی رابط وب سایت آماده و مینی اپ'
             [setup_ready_web_ui.2]='رابط تمام شده آزمون را قبول نکرد. وب فعال نیست'
             [setup_ready_web_ui.3]='رابط بدون Node آماده شده است. دامنه و HTTPS به طور جداگانه متصل می شوند.'
-            [setup_web_toolchain.1]='آماده سازی ابزارهای ویرایشگر وب'
-            [setup_web_toolchain.2]='ابزارهای ویرایشگر وب آماده شدند و الزامات محیط بررسی شدند'
-            [setup_web_toolchain.3]='ابزار ویرایشگر وب هنوز در دسترس نیست. ربات و سایت به کار خود ادامه می دهند. آماده سازی در طول به روز رسانی تکرار خواهد شد.'
             [cleanup_legacy_unit_files.1]='بررسی فایل‌های واحد قدیمی در Git انجام نشد'
             [cleanup_legacy_unit_files.2]='فایل‌های واحد قدیمی از فهرست کار حذف نشد'
             [recover_legacy_tracked_service_file.1]='قبل از به‌روزرسانی، شاخص Git بررسی نشد'
@@ -512,9 +503,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='تجهيز واجهة موقع جاهزة وتطبيق مصغر'
             [setup_ready_web_ui.2]='الواجهة النهائية لم تجتاز الاختبار. لم يتم تفعيل الويب.'
             [setup_ready_web_ui.3]='تم إعداد الواجهة بدون Node. يتم توصيل المجال وHTTPS بشكل منفصل.'
-            [setup_web_toolchain.1]='إعداد أدوات محرر الويب'
-            [setup_web_toolchain.2]='تم إعداد أدوات محرر الويب والتحقق من متطلبات البيئة'
-            [setup_web_toolchain.3]='أدوات محرر الويب ليست متاحة بعد. يستمر الروبوت والموقع في العمل؛ سيتم تكرار الإعداد أثناء التحديث.'
             [cleanup_legacy_unit_files.1]='تعذر فحص ملفات unit القديمة في Git'
             [cleanup_legacy_unit_files.2]='فشل في إزالة ملفات الوحدة القديمة من دليل العمل'
             [recover_legacy_tracked_service_file.1]='فشل في التحقق من فهرس Git قبل التحديث'
@@ -654,9 +642,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Preparación de la interfaz lista para usar del sitio web y la Mini App'
             [setup_ready_web_ui.2]='La interfaz terminada no pasó la prueba. La web no está activada.'
             [setup_ready_web_ui.3]='La interfaz está preparada sin Node. El dominio y HTTPS se conectan por separado.'
-            [setup_web_toolchain.1]='Preparando herramientas de edición web'
-            [setup_web_toolchain.2]='Herramientas del editor web preparadas y requisitos del entorno comprobados'
-            [setup_web_toolchain.3]='Las herramientas de edición web aún no están disponibles. El bot y el sitio siguen funcionando; La preparación se repetirá durante la actualización.'
             [cleanup_legacy_unit_files.1]='No se pudieron verificar los archivos de unidades antiguos en Git'
             [cleanup_legacy_unit_files.2]='No se pudieron eliminar los archivos de unidades antiguos del directorio de trabajo'
             [recover_legacy_tracked_service_file.1]='No se pudo verificar el índice de Git antes de la actualización'
@@ -796,9 +781,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Menyiapkan antarmuka siap pakai untuk situs dan Mini App'
             [setup_ready_web_ui.2]='Antarmuka siap pakai gagal diverifikasi. Web tidak diaktifkan.'
             [setup_ready_web_ui.3]='Antarmuka disiapkan tanpa Node. Domain dan HTTPS disambungkan secara terpisah.'
-            [setup_web_toolchain.1]='Mempersiapkan alat editor web'
-            [setup_web_toolchain.2]='Alat editor web telah disiapkan, persyaratan lingkungan diperiksa'
-            [setup_web_toolchain.3]='Alat editor web belum tersedia. Bot dan situs terus berfungsi; persiapan akan diulangi selama pembaruan.'
             [cleanup_legacy_unit_files.1]='Gagal memeriksa file unit lama di Git'
             [cleanup_legacy_unit_files.2]='Gagal menghapus file unit lama dari direktori kerja'
             [recover_legacy_tracked_service_file.1]='Gagal memeriksa indeks Git sebelum pembaruan'
@@ -938,9 +920,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='既製の Web サイトインターフェイスとMini Appの準備'
             [setup_ready_web_ui.2]='完成したインターフェースはテストに合格しませんでした。ウェブがアクティブ化されていません。'
             [setup_ready_web_ui.3]='インターフェースはNodeなしで用意されています。ドメインとHTTPSは別々に接続されます。'
-            [setup_web_toolchain.1]='Webエディタツールの準備'
-            [setup_web_toolchain.2]='Webエディターのツールを準備し、環境要件を確認しました'
-            [setup_web_toolchain.3]='Web エディター ツールはまだ利用できません。ボットとサイトは引き続き動作します。更新中に準備が繰り返されます。'
             [cleanup_legacy_unit_files.1]='Git内の古いunitファイルを確認できませんでした'
             [cleanup_legacy_unit_files.2]='作業ディレクトリから古いユニット ファイルを削除できませんでした'
             [recover_legacy_tracked_service_file.1]='更新前に Git インデックスを確認できませんでした'
@@ -1080,9 +1059,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Preparando a interface pronta do site e do Mini App'
             [setup_ready_web_ui.2]='A interface pronta não passou na verificação. A Web não foi ativada.'
             [setup_ready_web_ui.3]='A interface foi preparada sem Node. O domínio e o HTTPS são configurados separadamente.'
-            [setup_web_toolchain.1]='Preparando ferramentas de edição web'
-            [setup_web_toolchain.2]='As ferramentas do editor Web foram preparadas e os requisitos do ambiente foram verificados'
-            [setup_web_toolchain.3]='As ferramentas de edição da Web ainda não estão disponíveis. O bot e o site continuam funcionando; a preparação será repetida durante a atualização.'
             [cleanup_legacy_unit_files.1]='Falha ao verificar arquivos de unidade antigos no Git'
             [cleanup_legacy_unit_files.2]='Falha ao remover arquivos de unidade antigos do diretório de trabalho'
             [recover_legacy_tracked_service_file.1]='Falha ao verificar o índice do Git antes da atualização'
@@ -1222,9 +1198,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Príprava hotového webového rozhrania a aplikácie Mini App'
             [setup_ready_web_ui.2]='Hotové rozhranie neprešlo testom. Web nie je aktivovaný.'
             [setup_ready_web_ui.3]='Rozhranie je pripravené bez Node. Doména a HTTPS sa pripájajú samostatne.'
-            [setup_web_toolchain.1]='Príprava nástrojov webového editora'
-            [setup_web_toolchain.2]='Nástroje webového editora sú pripravené, požiadavky na prostredie sú overené'
-            [setup_web_toolchain.3]='Nástroje webového editora zatiaľ nie sú k dispozícii. Robot a stránka naďalej fungujú; príprava sa počas aktualizácie zopakuje.'
             [cleanup_legacy_unit_files.1]='Nepodarilo sa skontrolovať staré súbory jednotiek v Git'
             [cleanup_legacy_unit_files.2]='Nepodarilo sa odstrániť staré súbory jednotky z pracovného adresára'
             [recover_legacy_tracked_service_file.1]='Pred aktualizáciou sa nepodarilo skontrolovať index Git'
@@ -1364,9 +1337,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Hazır web sitesi ve Mini App arayüzü hazırlanıyor'
             [setup_ready_web_ui.2]='Hazır arayüz doğrulamadan geçemedi. Web etkinleştirilmedi.'
             [setup_ready_web_ui.3]='Arayüz Node olmadan hazırlandı. Alan adı ve HTTPS ayrı olarak bağlanır.'
-            [setup_web_toolchain.1]='Web düzenleme araçlarının hazırlanması'
-            [setup_web_toolchain.2]='Web düzenleyicisi araçları hazırlandı, ortam gereksinimleri kontrol edildi'
-            [setup_web_toolchain.3]='Web düzenleme araçları henüz mevcut değil. Bot ve site çalışmaya devam ediyor; güncelleme sırasında hazırlık tekrarlanacaktır.'
             [cleanup_legacy_unit_files.1]='Git'"'"'teki eski birim dosyaları kontrol edilemedi'
             [cleanup_legacy_unit_files.2]='Eski birim dosyaları çalışma dizininden kaldırılamadı'
             [recover_legacy_tracked_service_file.1]='Güncellemeden önce Git indeksi kontrol edilemedi'
@@ -1506,9 +1476,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='Chuẩn bị sẵn giao diện website và Mini App'
             [setup_ready_web_ui.2]='Giao diện hoàn thiện không vượt qua bài kiểm tra. Web chưa được kích hoạt.'
             [setup_ready_web_ui.3]='Giao diện được chuẩn bị không có Node. Tên miền và HTTPS được kết nối riêng biệt.'
-            [setup_web_toolchain.1]='Chuẩn bị công cụ soạn thảo web'
-            [setup_web_toolchain.2]='Các công cụ soạn thảo web đã được chuẩn bị, các yêu cầu về môi trường được kiểm tra'
-            [setup_web_toolchain.3]='Công cụ soạn thảo web chưa có sẵn. Bot và trang web tiếp tục hoạt động; việc chuẩn bị sẽ được lặp lại trong quá trình cập nhật.'
             [cleanup_legacy_unit_files.1]='Không thể kiểm tra các tệp unit cũ trong Git'
             [cleanup_legacy_unit_files.2]='Không thể xóa các tệp unit cũ khỏi thư mục làm việc'
             [recover_legacy_tracked_service_file.1]='Không thể kiểm tra chỉ mục Git trước khi cập nhật'
@@ -1648,9 +1615,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='准备预构建的网站和 Mini App 界面'
             [setup_ready_web_ui.2]='预构建界面未通过验证。Web 功能未启用。'
             [setup_ready_web_ui.3]='界面已准备就绪，无需 Node。域名和 HTTPS 需单独配置。'
-            [setup_web_toolchain.1]='准备网页编辑器工具'
-            [setup_web_toolchain.2]='Web 编辑器工具已准备就绪，环境要求已验证'
-            [setup_web_toolchain.3]='Web 编辑器工具尚不可用。机器人和网站继续工作；更新期间将重复准备工作。'
             [cleanup_legacy_unit_files.1]='无法检查 Git 中的旧 unit 文件'
             [cleanup_legacy_unit_files.2]='无法从工作目录中删除旧 unit 文件'
             [recover_legacy_tracked_service_file.1]='更新前无法检查 Git 索引'
@@ -1790,9 +1754,6 @@ load_installer_messages() {
             [setup_ready_web_ui.1]='準備預先建置的網站與 Mini App 介面'
             [setup_ready_web_ui.2]='介面驗證失敗，網站未啟用。'
             [setup_ready_web_ui.3]='介面已準備完成，無須 Node。網域與 HTTPS 需另行設定。'
-            [setup_web_toolchain.1]='準備網頁編輯器工具'
-            [setup_web_toolchain.2]='網頁編輯器工具已準備完成，並已檢查環境需求'
-            [setup_web_toolchain.3]='Web 編輯器工具尚不可用。機器人和網站繼續工作；更新期間將重複準備。'
             [cleanup_legacy_unit_files.1]='無法檢查 Git 中的舊 unit 檔案'
             [cleanup_legacy_unit_files.2]='無法從工作目錄中刪除舊的單元檔案'
             [recover_legacy_tracked_service_file.1]='更新前無法檢查 Git 索引'
@@ -2291,16 +2252,6 @@ setup_ready_web_ui() {
     fi
 }
 
-setup_web_toolchain() {
-    if [ -f "$INSTALL_DIR/web_tools/toolchain.py" ]; then
-        print_header "$(installer_text setup_web_toolchain.1)"
-        if (cd "$INSTALL_DIR" && "$VENV_DIR/bin/python" -m web_tools.toolchain prepare); then
-            print_ok "$(installer_text setup_web_toolchain.2)"
-        else
-            print_warn "$(installer_text setup_web_toolchain.3)"
-        fi
-    fi
-}
 
 # Remove only untracked artifacts left by older installers. Some supported
 # source versions ship the root service template as an ordinary tracked file.
@@ -2347,7 +2298,7 @@ recover_legacy_tracked_service_file() {
         return 0
     fi
     while IFS= read -r legacy_line; do
-        if [ "$legacy_line" = '    if ! rm -f "$INSTALL_DIR/$SERVICE_FILE" "$INSTALL_DIR/$UPDATER_SERVICE_FILE"; then' ]; then
+        if [ "${legacy_line%$'\r'}" = '    if ! rm -f "$INSTALL_DIR/$SERVICE_FILE" "$INSTALL_DIR/$UPDATER_SERVICE_FILE"; then' ]; then
             legacy_cleanup=1
             break
         fi
@@ -2531,7 +2482,6 @@ do_install() {
     print_header "$(installer_text do_install.16)"
     start_service
 
-    setup_web_toolchain
 
     print_header "$(installer_text do_install.17)"
     echo -e "$(installer_text do_install.10 "${GREEN}" "$INSTALL_DIR" "${NC}")"
