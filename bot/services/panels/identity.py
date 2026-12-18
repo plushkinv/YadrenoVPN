@@ -33,8 +33,14 @@ def _record_payload(record, email):
     payload = dict(record, email=email)
     if record.get('uuid'):
         payload['id'] = record['uuid']
-    if isinstance(payload.get('allowedIPs'), str):
-        payload['allowedIPs'] = json.loads(payload['allowedIPs']) if payload['allowedIPs'] else []
+    allowed_ips = record.get('allowedIPs')
+    if isinstance(allowed_ips, str):
+        # 3X-UI reads comma-separated addresses but expects an array on update.
+        raw = allowed_ips.strip()
+        if raw.startswith('[') or raw == 'null':
+            payload['allowedIPs'] = json.loads(raw)
+        else:
+            payload['allowedIPs'] = [ip.strip() for ip in raw.split(',') if ip.strip()]
     return payload
 
 
@@ -62,6 +68,10 @@ async def _current_identity(client, old_email, new_email, original):
             canonical, attached = client._split_record(record)
             if canonical.get('email') != name:
                 raise CoreError('panel_identity_changed')
+            # One card address can overwrite a different tunnel's address on
+            # 3X-UI 3.7. Omission keeps each inbound's own addresses on rename.
+            if len(record.get('tunnelAllowedIPs') or {}) > 1:
+                canonical.pop('allowedIPs', None)
             records.append((name, canonical, attached))
     if len(records) != 1:
         raise CoreError('panel_identity_ambiguous')
