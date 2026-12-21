@@ -636,7 +636,8 @@ async def _execute_key_replace_or_configure(request: CoreActionRequest) -> None:
         await _render_key_action_page(callback, 'key_operation_unavailable', key=key)
         return
     await state.set_state(ReplaceKey.users_server)
-    await state.update_data(replace_key_id=key_id, replace_operation_key=None, replace_operation_kind=None)
+    await state.update_data(replace_key_id=key_id, replace_operation_key=None,
+                            replace_operation_kind='configure' if is_unconfigured else 'replace')
     await render_page(
         callback,
         page_key='key_replace_server_select',
@@ -751,6 +752,9 @@ async def _key_replace_execute_locked(callback: CallbackQuery, state: FSMContext
     operation_key = data.get('replace_operation_key')
     operation_kind = data.get('replace_operation_kind') or ('replace' if key.get('server_id') else 'configure')
     if not operation_key:
+        if (operation_kind == 'configure') == bool(key.get('server_id')):
+            await _render_key_action_page(callback, 'key_operation_unavailable', key=key)
+            return
         operation_key = 'telegram:' + uuid.uuid4().hex
         await state.update_data(replace_operation_key=operation_key, replace_operation_kind=operation_kind)
     target = callback

@@ -7,7 +7,7 @@ def require_lifecycle_lock_available(account):
     """A hook inside a key mutation must not await its caller's user lock."""
     from bot.utils.custom_extensions import _get_current_extension_invocation_kind
     from bot.services.user_locks import user_locks
-    if (_get_current_extension_invocation_kind() == 'lifecycle_hook'
+    if (_get_current_extension_invocation_kind() in {'lifecycle_hook', 'completion_handler'}
             and user_locks[account.account_id].locked()):
         raise CoreError('key_operation_pending', retryable=True)
 

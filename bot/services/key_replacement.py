@@ -94,7 +94,12 @@ async def replace_key(account, operation, key):
         if not await old_client.delete_client(progress['old']['email']):
             raise CoreError('panel_cleanup_pending', retryable=True)
     from bot.services.key_lifecycle import emit_key_lifecycle_event_safe
-    if progress['phase'] != 'completed' and operation['kind'] == 'key.replace':
+    if progress['phase'] != 'completed' and 'attach_order_id' in operation['request']:
+        await emit_key_lifecycle_event_safe('key_configured', {
+            'key_id': key_id, 'user_id': account.account_id, 'telegram_id': account.telegram_id,
+            'tariff_id': current.get('tariff_id'), 'order_id': None, 'server_id': target['server_id'],
+            'panel_email': target['email'], 'sub_id': target['sub_id'], 'created_in_this_flow': False})
+    elif progress['phase'] != 'completed' and operation['kind'] == 'key.replace':
         await emit_key_lifecycle_event_safe('key_replaced', {
             'key_id': key_id, 'user_id': account.account_id, 'telegram_id': account.telegram_id,
             'old_key': progress['old_key'], 'new_key': current, 'old_server_id': progress['old']['server_id'],

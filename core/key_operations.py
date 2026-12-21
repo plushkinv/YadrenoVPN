@@ -17,7 +17,8 @@ _ACTIONS = {'replace': 'key.replace.start', 'configure': 'key.configure.start',
 
 
 @regular_panel_operation
-async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checked=False, _locked=False, _recovery=False):
+async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checked=False, _locked=False,
+                     _recovery=False, _attach=False):
     from runtime.readiness import require_active
     require_active()
     require_account(account, _settlement=_recovery)
@@ -59,8 +60,17 @@ async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checke
                 raise CoreError('action_unavailable')
             if not previous and action in ('replace', 'configure') and bool(key.get('server_id')) != (action == 'replace'):
                 raise CoreError('action_unavailable')
-            operation = previous or db.begin_module_operation(account.account_id, kind, idempotency_key, fingerprint,
-                {'source': account.source, 'inputs': inputs})
+            request = {'source': account.source, 'inputs': inputs}
+            if _attach and not previous:
+                from bot.services.order_terms import key_servers
+                # The policy may have yielded while the owner's access changed.
+                key = owned_key(actor, inputs['key_id'], mutation=True)
+                if key.get('server_id') or not db.is_key_active(key):
+                    raise CoreError('action_unavailable')
+                if inputs['server_id'] not in {server['id'] for server in key_servers(key)}:
+                    raise CoreError('server_unavailable')
+                request.update(headless=True, attach_order_id=db.find_key_setup_order_id(account.account_id, key['id']))
+            operation = previous or db.begin_module_operation(account.account_id, kind, idempotency_key, fingerprint, request)
             actor = replace(actor, operation_id=operation['id'])
             with bind_account_context(actor):
                 try:
@@ -68,27 +78,7 @@ async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checke
                         from bot.services.key_replacement import replace_key
                         result = await replace_key(actor, operation, key)
                     elif action == 'configure':
-                        order = db.find_latest_paid_order_for_key(inputs['key_id'])
-                        if order:
-                            from bot.services.new_key_setup import resolve_new_key_setup, _provision_resolved_new_key, NewKeySetupStatus
-                            setup = await resolve_new_key_setup(order['order_id'], expected_telegram_id=actor.telegram_id,
-                                                                server_id=inputs['server_id'])
-                            if setup.status is NewKeySetupStatus.PROVISIONING:
-                                setup = await _provision_resolved_new_key(setup)
-                            if setup.status is not NewKeySetupStatus.READY:
-                                raise CoreError(setup.error_code or 'key_configuration_pending', retryable=setup.retryable)
-                            entitlement = db.get_key_entitlement(inputs['key_id'])
-                            if entitlement and not entitlement['panel_applied']:
-                                from bot.services.vpn_api import sync_key_to_panel_state
-                                synced = await sync_key_to_panel_state(inputs['key_id'])
-                                if not synced.get('ok') or synced.get('errors'):
-                                    raise CoreError('panel_provisioning_pending', retryable=True)
-                                if not db.complete_key_entitlement_sync(inputs['key_id'], entitlement['order_id']):
-                                    raise CoreError('panel_provisioning_pending', retryable=True)
-                            result = {'key_id': inputs['key_id'], 'state': 'completed'}
-                        else:
-                            from bot.services.key_replacement import replace_key
-                            result = await replace_key(actor, operation, key)
+                        result = await _configure_key(actor, operation, key)
                     elif action == 'delete':
                         from bot.services.key_deletion import delete_key
                         result = await delete_key(actor, operation, key)
@@ -125,6 +115,50 @@ async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checke
                     raise CoreError(exc.code, retryable=True, operation_id=operation['id']) from None
                 except Exception:
                     raise CoreError('key_operation_pending', retryable=True, operation_id=operation['id']) from None
+
+
+async def _configure_key(actor, operation, key):
+    """Keep the original setup order separate from the current access terms."""
+    request = operation['request']
+    inputs = request['inputs']
+    attaching = 'attach_order_id' in request
+    if attaching:
+        order_id = request['attach_order_id']
+        if not key.get('server_id') and not db.is_key_active(key):
+            raise CoreError('action_unavailable')
+    else:
+        order = db.find_latest_paid_order_for_key(key['id'])
+        order_id = order['order_id'] if order else None
+    if order_id:
+        from bot.services.new_key_setup import resolve_new_key_setup, _provision_resolved_new_key, NewKeySetupStatus
+        setup = await resolve_new_key_setup(order_id, expected_telegram_id=actor.telegram_id,
+                                            server_id=inputs['server_id'])
+        if attaching and (setup.key_id != key['id'] or setup.internal_user_id != actor.account_id):
+            raise CoreError('order_unavailable')
+        if setup.status is NewKeySetupStatus.PROVISIONING:
+            setup = await _provision_resolved_new_key(setup, existing_key=attaching)
+        if setup.status is not NewKeySetupStatus.READY:
+            raise CoreError(setup.error_code or 'key_configuration_pending', retryable=setup.retryable)
+        if attaching and setup.server_id != inputs['server_id']:
+            raise CoreError('server_already_assigned')
+        result = {'key_id': key['id'], 'state': 'completed'}
+    else:
+        from bot.services.key_replacement import replace_key
+        result = await replace_key(actor, operation, key)
+        if not attaching:
+            return result
+    entitlement = db.get_key_entitlement(key['id'])
+    if entitlement and not entitlement['panel_applied']:
+        from bot.services.vpn_api import sync_key_to_panel_state
+        synced = await sync_key_to_panel_state(key['id'])
+        if not synced.get('ok') or synced.get('errors'):
+            raise CoreError('panel_provisioning_pending', retryable=True)
+        if not db.complete_key_entitlement_sync(key['id'], entitlement['order_id']):
+            raise CoreError('panel_provisioning_pending', retryable=True)
+    if attaching and order_id:
+        from bot.services.payment_completion import _finish_payment_auto_check
+        _finish_payment_auto_check(order_id)
+    return result
 
 
 async def recover_key_operations(limit=25, *, user_ids=None):

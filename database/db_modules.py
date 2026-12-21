@@ -75,6 +75,14 @@ def begin_module_operation(user_id, kind, idempotency_key, fingerprint, request,
         owner = conn.execute('SELECT is_banned FROM users WHERE id=?', (user_id,)).fetchone()
         if not owner or owner['is_banned']:
             raise CoreError('access_denied')
+        if kind == 'key.configure':
+            # Recheck under the write lock after any asynchronous policy work.
+            from .db_key_operations import _assert_key_mutation_ready
+            key_id = request['inputs']['key_id']
+            _assert_key_mutation_ready(conn, key_id)
+            if not conn.execute('SELECT 1 FROM vpn_keys WHERE user_id=? AND id=? AND server_id IS NULL',
+                                (user_id, key_id)).fetchone():
+                raise CoreError('action_unavailable')
         operation_id = secrets.token_urlsafe(24)
         conn.execute('INSERT INTO account_operations(id,user_id,kind,idempotency_key,fingerprint,request_json,created_at) '
                      'VALUES(?,?,?,?,?,?,?)', (operation_id, user_id, kind, idempotency_key, fingerprint,

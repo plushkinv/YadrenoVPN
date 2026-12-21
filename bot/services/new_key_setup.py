@@ -290,6 +290,10 @@ async def provision_new_key(
                 await mutate_key(account, 'configure', {'key_id': current.key_id, 'server_id': current.server_id},
                                  'setup:' + current.order_id, _policy_checked=True, _locked=True)
                 return replace(current, status=NewKeySetupStatus.READY, key_data=get_vpn_key_by_id(current.key_id))
+            # Legacy orders do not create an account operation of their own.
+            # Respect a pending server choice before touching the panel.
+            from database.requests import assert_key_mutation_ready
+            assert_key_mutation_ready(current.key_id)
             return await _provision_resolved_new_key(current)
         except Exception as error:
             logger.exception(
@@ -310,8 +314,11 @@ async def provision_new_key(
 @regular_panel_operation
 async def _provision_resolved_new_key(
     setup: NewKeySetupResult,
+    *,
+    existing_key: bool = False,
 ) -> NewKeySetupResult:
     from bot.services.vpn_api import (
+        calculate_panel_total_for_key,
         get_client,
         get_key_expiry_time_ms,
         provision_client_on_server,
@@ -362,6 +369,9 @@ async def _provision_resolved_new_key(
         if "traffic_limit" in key
         else None
     )
+    if existing_key:
+        # A detached key can already have usage and a newer tariff than its purchase.
+        persisted_limit_bytes = calculate_panel_total_for_key(key)
     exact_expiry_time_ms = (
         get_key_expiry_time_ms(dict(key))
         if "expires_at" in key
@@ -487,7 +497,7 @@ async def _provision_resolved_new_key(
         {
             "key_id": setup.key_id,
             "user_id": int(order["user_id"]),
-            "tariff_id": int(order.get("tariff_id") or 0),
+            "tariff_id": int((key if existing_key else order).get("tariff_id") or 0),
             "order_id": setup.order_id,
             "server_id": setup.server_id,
             "created_in_this_flow": False,

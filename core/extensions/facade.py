@@ -100,6 +100,13 @@ class SharedCoreFacade:
         require_lifecycle_lock_available(actor)
         return await start_order(actor, order_id)
 
+    async def attach_server_to_key(self, key_id: int, server_id: int) -> dict:
+        """Complete an owned draft without granting or replacing access."""
+        from bot.utils.extension_core import _ensure_new_mutation_allowed
+        from core.extension_keys import attach_server_to_key
+        _ensure_new_mutation_allowed('attach_server_to_key')
+        return await attach_server_to_key(_actor(), key_id, server_id)
+
     async def issue_key(self, *, tariff_id=None, custom_terms=None, server_id=None, reason, idempotency_key):
         from bot.utils.extension_core import _ensure_new_mutation_allowed
         from core.extension_keys import grant_key

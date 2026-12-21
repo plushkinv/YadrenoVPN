@@ -736,7 +736,7 @@ def get_custom_extensions_diagnostics(
         },
         'account_capabilities': {
             'contract_version': 2,
-            'methods': ['import_subscription', 'issue_key', 'renew_key'],
+            'methods': ['import_subscription', 'issue_key', 'renew_key', 'attach_server_to_key'],
             'key_grants': {'terms': ['tariff_id', 'custom_terms'], 'owner': 'current_account',
                            'idempotency': 'permanent_extension_receipt', 'reason_required': True,
                            'server_selection': 'explicit_or_single', 'access_status': ['pending', 'ready', 'unavailable']},

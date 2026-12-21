@@ -8,7 +8,8 @@ from .connection import get_db
 
 __all__ = ['get_account_key_operation', 'save_key_operation_progress', 'switch_key_operation_binding',
            'rename_account_key', 'get_pending_account_key_operations', 'assert_key_mutation_ready',
-           'get_pending_key_mutation_ids', 'mark_key_operation_attempt']
+           'get_pending_key_mutation_ids', 'mark_key_operation_attempt',
+           'get_pending_key_configuration', 'has_silent_key_attachment']
 
 
 def _pending_key_mutation_ids(conn):
@@ -51,6 +52,29 @@ def get_account_key_operation(user_id, operation_id):
     with get_db() as conn:
         return _operation(conn.execute("SELECT * FROM account_operations WHERE id=? AND user_id=? AND kind LIKE 'key.%'",
                                        (operation_id, user_id)).fetchone())
+
+
+def get_pending_key_configuration(user_id, key_id):
+    """Return the one in-progress configuration, including a switched binding."""
+    from .db_modules import _operation
+    with get_db() as conn:
+        return _operation(conn.execute(
+            "SELECT * FROM account_operations WHERE user_id=? AND kind='key.configure' "
+            "AND result_json IS NULL AND json_extract(request_json,'$.inputs.key_id')=? LIMIT 1",
+            (user_id, key_id),
+        ).fetchone())
+
+
+def has_silent_key_attachment(user_id, key_id, order_id):
+    """A queued payment callback may outlive a silent server choice."""
+    with get_db() as conn:
+        return conn.execute(
+            "SELECT 1 FROM account_operations WHERE user_id=? AND kind='key.configure' "
+            "AND json_extract(request_json,'$.inputs.key_id')=? "
+            "AND json_extract(request_json,'$.attach_order_id')=? "
+            "AND (result_json IS NULL OR json_extract(result_json,'$.state')='completed') LIMIT 1",
+            (user_id, key_id, order_id),
+        ).fetchone() is not None
 
 
 def save_key_operation_progress(user_id, operation_id, progress):

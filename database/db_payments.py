@@ -19,6 +19,7 @@ __all__ = [
     'is_key_tariff_group_allowed',
     'find_order_by_order_id',
     'find_latest_paid_order_for_key',
+    'find_key_setup_order_id',
     'update_payment_key_id',
     'save_payment_balance_deduction',
     'cancel_pending_order',
@@ -259,6 +260,16 @@ def find_order_by_order_id(order_id: str) -> Optional[Dict[str, Any]]:
         """, (order_id,))
         row = cursor.fetchone()
         return dict(row) if row else None
+
+
+def find_key_setup_order_id(user_id: int, key_id: int) -> Optional[str]:
+    """Only the originating purchase or trial owns the setup continuation."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT order_id FROM payments WHERE user_id=? AND vpn_key_id=? AND status='paid' "
+            "AND purpose IN ('key_purchase','trial') ORDER BY id DESC LIMIT 1", (user_id, key_id)
+        ).fetchone()
+        return row['order_id'] if row else None
 
 
 def find_latest_paid_order_for_key(key_id: int) -> Optional[Dict[str, Any]]:

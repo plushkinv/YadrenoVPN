@@ -1,5 +1,6 @@
-"""Own-account nonfinancial grants and recovery of their panel access."""
+"""Own-account key configuration, nonfinancial grants and access recovery."""
 import logging
+import uuid
 from contextlib import nullcontext
 
 from bot.services.panel_sync_coordinator import regular_panel_operation
@@ -11,6 +12,47 @@ from core.results import CoreError
 from database import requests as db
 
 logger = logging.getLogger(__name__)
+
+
+def _attachment_result(inputs, status, error_code=None):
+    return {**inputs, 'ok': status in {'applied', 'already_applied'}, 'status': status,
+            'applied': status == 'applied', 'already_applied': status == 'already_applied',
+            'error_code': error_code, 'retryable': status == 'pending'}
+
+
+@regular_panel_operation
+async def attach_server_to_key(account, key_id, server_id):
+    """Resume one unfinished configuration, or start a new one for a live draft."""
+    from core.key_operations import mutate_key
+
+    integer(key_id, 'key_id', minimum=1, maximum=2**63 - 1)
+    integer(server_id, 'server_id', minimum=1, maximum=2**63 - 1)
+    inputs = {'key_id': key_id, 'server_id': server_id}
+    try:
+        require_lifecycle_lock_available(account)
+        async with user_locks[account.account_id]:
+            key = owned_key(account, key_id)
+            if not db.is_key_active(key):
+                raise CoreError('action_unavailable')
+            # A switched candidate may still need repair. Resume it before
+            # treating a persisted binding as a completed replay.
+            receipt = db.get_pending_key_configuration(account.account_id, key_id)
+            if receipt:
+                request = receipt['request']
+                if 'attach_order_id' not in request or request['inputs'] != inputs:
+                    raise CoreError('key_operation_pending', retryable=True)
+            elif key.get('server_id'):
+                db.assert_key_mutation_ready(key_id)
+                if key['server_id'] != server_id:
+                    raise CoreError('server_already_assigned')
+                return _attachment_result(inputs, 'already_applied')
+            # A deleted server can leave a new draft for the same key. Old
+            # completed receipts must never mask that new configuration.
+            token = receipt['idempotency_key'] if receipt else 'attach:' + uuid.uuid4().hex
+            await mutate_key(account, 'configure', inputs, token, _locked=True, _attach=True)
+    except CoreError as error:
+        return _attachment_result(inputs, 'pending' if error.retryable else 'rejected', error.code)
+    return _attachment_result(inputs, 'applied')
 
 
 @regular_panel_operation

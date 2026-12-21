@@ -30,6 +30,11 @@ class ExtensionCoreAPI(ExtensionFinanceAPI):
         from core.extensions.facade import SharedCoreFacade
         return SharedCoreFacade(self.extension_id).get_order_status(order_id)
 
+    async def attach_server_to_key(self, key_id: int, server_id: int) -> dict:
+        """Complete an owned draft without Telegram delivery."""
+        from core.extensions.facade import SharedCoreFacade
+        return await SharedCoreFacade(self.extension_id).attach_server_to_key(key_id, server_id)
+
     async def issue_key(self, *, tariff_id=None, custom_terms=None, server_id=None, reason, idempotency_key):
         from core.extensions.facade import SharedCoreFacade
         return await SharedCoreFacade(self.extension_id).issue_key(

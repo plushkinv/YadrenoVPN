@@ -157,6 +157,18 @@ def _base_context(result: NewKeySetupResult) -> dict[str, Any]:
     }
 
 
+def _silent_background_result(target, result):
+    """A payment retry may have been queued before a silent assignment."""
+    if not isinstance(target, BackgroundKeyFlowTarget) or not result.key_id:
+        return None
+    from database.requests import has_silent_key_attachment
+    if not has_silent_key_attachment(result.internal_user_id, result.key_id, result.order_id):
+        return None
+    if result.status is NewKeySetupStatus.READY:
+        return result
+    return replace(result, status=NewKeySetupStatus.RETRYABLE_FAILURE, error_code='key_operation_pending')
+
+
 async def run_new_key_setup_flow(
     target: Any,
     order_id: str,
@@ -179,6 +191,9 @@ async def run_new_key_setup_flow(
         expected_telegram_id=expected_telegram_id,
         server_id=server_id,
     )
+    silent = _silent_background_result(target, result)
+    if silent is not None:
+        return silent
     await _update_state(
         state,
         new_key_order_id=result.order_id,
@@ -225,6 +240,10 @@ async def run_new_key_setup_flow(
             result,
             expected_telegram_id=expected_telegram_id,
         )
+        # Another caller can win the owner lock while progress is delivered.
+        silent = _silent_background_result(target, result)
+        if silent is not None:
+            return silent
         if result.status is not NewKeySetupStatus.READY:
             await _render_key_flow_page(
                 target,
