@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Recipients: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Style: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Type <code>/yaa your task</code> to open the broadcast editor.",
+  "broadcast.buttons.menu": "🔘 Inline buttons ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Inline buttons</b>\n\nChoose buttons for text or photos. Your selection stays after sending. Polls have no buttons.\n\nAsk /yaa for another layout or a new button.",
   "broadcast.show_broadcast_menu.1": "⛔ Access denied",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Broadcast content</b>\n\nSend the content you want to broadcast.\n\nYou can send:\n• Text (with formatting)\n• A photo with a caption\n• A native Telegram poll\n\n{p0}\n\n💡 You can create a poll here or forward one from Saved Messages, a group or a channel.",
   "broadcast.broadcast_save_message.1": "📊 <b>The poll already has votes</b>\n\n<b>Question:</b> {p0}\n<b>Votes:</b> {p1}\n\nChoose whether to keep the results and visible source or create a fresh poll on behalf of the bot.",

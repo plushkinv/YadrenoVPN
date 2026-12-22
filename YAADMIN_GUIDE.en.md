@@ -171,6 +171,10 @@ For a key-specific notification, `Key: %key(field=name)%` can show `Key: Home`. 
 
 ### Drafts and sending
 
+On **Рассылка (Broadcast)** send `/yaa` and describe the buttons you want under the text or photo. Try “Place Buy and Help side by side and make Buy green” or “Add a button to my promo page and keep it in the list for future broadcasts.” You can supply a link, including `%referral_link%` for each recipient’s personal referral link. Preview the result and save the draft.
+
+Sending keeps your selection. Switching off an added button removes it unless you asked to keep it in the list. You can re-enable a saved button under **🔘 Инлайн-кнопки (Inline buttons)**. Home buttons update automatically except for fields you changed for broadcasts. Ask “Use the home page color for Buy again” to resume automatic updates. The home page stays unchanged. Polls go out without buttons.
+
 The editor always works through a draft and never sends a broadcast itself. Even “send to everyone” only prepares content for launch.
 
 Actions below the editor's response:
@@ -180,11 +184,11 @@ Actions below the editor's response:
 - **🚀 К запуску (Prepare to send)** — save the draft and open the final preview;
 - **🚪 Выйти (Exit)** — close the editor.
 
-Actual sending starts only after separately pressing **✅ Разослать N (Send to N)** on the final screen. Changes to content, conditions or recipient count require renewed confirmation.
+Actual sending starts only after separately pressing **✅ Разослать N (Send to N)** on the final screen. Changes to content, buttons, conditions or recipient count require renewed confirmation.
 
 ### Tool boundaries
 
-The broadcast editor handles only the current broadcast. It does not change bot pages, automatic messages or server operation. Use the **Кастомизатор (Customizer)** for lasting user-message changes.
+The editor handles the current draft and broadcast settings. It does not change bot pages, automatic messages or server operation. Use the **Кастомизатор (Customizer)** for lasting user-message changes.
 
 ## 3. «Админ» — administering the current server
 

@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• 收件人： {p0}\n",
   "broadcast.render_broadcast_menu.8": "• 样式：{p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 输入 <code>/yaa 您的任务</code>，打开群发编辑器。",
+  "broadcast.buttons.menu": "🔘 内联按钮 ({p0})",
+  "broadcast.buttons.title": "🔘 <b>内联按钮</b>\n\n选择文字或照片下方的按钮。发送后将保留选择。投票不显示按钮。\n\n可以请 /yaa 调整布局或添加新按钮。",
   "broadcast.show_broadcast_menu.1": "⛔ 访问被拒绝",
   "broadcast.broadcast_edit_message.1": "✉️ <b>群发内容</b>\n\n请发送需要群发的内容。\n\n支持：\n• 文本（可带格式）\n• 带说明文字的照片\n• Telegram 原生投票\n\n{p0}\n\n💡 您可以直接在此创建投票，也可以从“收藏夹”、群组或频道转发。",
   "broadcast.broadcast_save_message.1": "📊 <b>此投票已有投票记录</b>\n\n<b>问题：</b>{p0}\n<b>票数：</b>{p1}\n\n请选择保留结果和可见来源，或以机器人名义创建全新的投票。",

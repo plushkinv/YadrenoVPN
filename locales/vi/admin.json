@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Người nhận: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Kiểu: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Nhập <code>/yaa yêu cầu của bạn</code> để mở trình soạn tin hàng loạt.",
+  "broadcast.buttons.menu": "🔘 Nút nội tuyến ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Nút nội tuyến</b>\n\nChọn nút bên dưới văn bản hoặc ảnh. Lựa chọn được giữ lại sau khi gửi. Bình chọn không có nút.\n\nYêu cầu /yaa đổi bố cục hoặc thêm nút mới.",
   "broadcast.show_broadcast_menu.1": "⛔ Truy cập bị từ chối",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Nội dung gửi hàng loạt</b>\n\nGửi nội dung bạn muốn gửi hàng loạt.\n\nNội dung được hỗ trợ:\n• Văn bản (có định dạng)\n• Ảnh có chú thích\n• Cuộc thăm dò ý kiến của Telegram\n\n{p0}\n\n💡 Bạn có thể tạo cuộc thăm dò ngay tại đây hoặc chuyển tiếp từ «Tin nhắn đã lưu», nhóm hoặc kênh.",
   "broadcast.broadcast_save_message.1": "📊 <b>Cuộc thăm dò đã có lượt bình chọn</b>\n\n<b>Câu hỏi:</b> {p0}\n<b>Lượt bình chọn:</b> {p1}\n\nChọn giữ lại kết quả cùng nguồn hiển thị hoặc tạo cuộc thăm dò mới chưa có lượt bình chọn dưới tên bot.",

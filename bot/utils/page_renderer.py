@@ -272,6 +272,15 @@ def get_page_stored_data(page_key: str) -> Optional[Dict[str, Any]]:
     }
 
 
+async def render_button_templates(
+    buttons: list[dict[str, Any]], context: dict[str, Any],
+) -> InlineKeyboardMarkup | None:
+    """Render standalone page buttons without invoking a page's render lifecycle."""
+    enriched = await enrich_page_placeholder_context("", {"buttons": buttons}, context)
+    keyboard = _build_keyboard(buttons, None, enriched, None, None, None)
+    return keyboard if keyboard.inline_keyboard else None
+
+
 def _build_keyboard(
     buttons: List[Dict],
     visibility: Optional[Dict[str, bool]],

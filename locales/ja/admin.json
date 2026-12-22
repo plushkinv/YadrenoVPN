@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• 受信者: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• スタイル: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 <code>/yaa 依頼内容</code>と入力すると、一斉配信エディターが開きます。",
+  "broadcast.buttons.menu": "🔘 インラインボタン ({p0})",
+  "broadcast.buttons.title": "🔘 <b>インラインボタン</b>\n\nテキストや写真の下に表示するボタンを選択します。選択は送信後も保持されます。アンケートには表示されません。\n\n配置の変更やボタンの追加は /yaa に依頼できます。",
   "broadcast.show_broadcast_menu.1": "⛔ アクセスが拒否されました",
   "broadcast.broadcast_edit_message.1": "✉️ <b>配信内容</b>\n\n一斉配信する内容を送信してください。\n\n対応する形式：\n• テキスト（書式設定可）\n• キャプション付きの写真\n• Telegramのアンケート\n\n{p0}\n\n💡 アンケートはここで作成するか、「保存したメッセージ」、グループ、チャンネルから転送できます。",
   "broadcast.broadcast_save_message.1": "📊 <b>このアンケートには回答があります</b>\n\n<b>質問：</b> {p0}\n<b>回答数：</b> {p1}\n\n結果と表示される転送元を引き継ぐか、ボット名義で未回答のアンケートを作成するかを選択してください。",

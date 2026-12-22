@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• 收件者： {p0}\n",
   "broadcast.render_broadcast_menu.8": "• 樣式： {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 輸入 <code>/yaa 您的任務</code> 即可開啟廣播訊息編輯器。",
+  "broadcast.buttons.menu": "🔘 行內按鈕 ({p0})",
+  "broadcast.buttons.title": "🔘 <b>行內按鈕</b>\n\n選擇文字或相片下方的按鈕。傳送後會保留選擇。投票不顯示按鈕。\n\n可以請 /yaa 調整配置或新增按鈕。",
   "broadcast.show_broadcast_menu.1": "⛔ 拒絕存取",
   "broadcast.broadcast_edit_message.1": "✉️ <b>廣播內容</b>\n\n請傳送要廣播的內容。\n\n支援以下內容：\n• 文字（可含格式）\n• 附說明的照片\n• Telegram 原生投票\n\n{p0}\n\n💡 您可以直接在此建立投票，或從「已儲存的訊息」、群組或頻道轉傳。",
   "broadcast.broadcast_save_message.1": "📊 <b>此投票已有票數</b>\n\n<b>問題：</b> {p0}\n<b>票數：</b> {p1}\n\n請選擇保留結果並顯示原始來源，或以機器人名義建立全新的投票。",

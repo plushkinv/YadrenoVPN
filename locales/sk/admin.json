@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Príjemcovia: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Štýl: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Napíšte <code>/yaa vaša úloha</code> a otvorte editor hromadných správ.",
+  "broadcast.buttons.menu": "🔘 Inline tlačidlá ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Inline tlačidlá</b>\n\nVyberte tlačidlá pod textom alebo fotkou. Výber zostane uložený aj po odoslaní. V anketách sa tlačidlá nezobrazujú.\n\nO iné rozloženie alebo nové tlačidlo požiadajte /yaa.",
   "broadcast.show_broadcast_menu.1": "⛔ Prístup odmietnutý",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Obsah hromadnej správy</b>\n\nPošlite obsah, ktorý chcete rozoslať.\n\nMôžete poslať:\n• Text (s formátovaním)\n• Fotografiu s popisom\n• Natívnu anketu Telegramu\n\n{p0}\n\n💡 Anketu môžete vytvoriť priamo tu alebo ju preposlať z uložených správ, skupiny alebo kanála.",
   "broadcast.broadcast_save_message.1": "📊 <b>Anketa už obsahuje hlasy</b>\n\n<b>Otázka:</b> {p0}\n<b>Počet hlasov:</b> {p1}\n\nVyberte, či chcete zachovať výsledky a viditeľný zdroj, alebo vytvoriť novú anketu bez hlasov v mene bota.",

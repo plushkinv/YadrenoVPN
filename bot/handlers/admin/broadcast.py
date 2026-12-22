@@ -36,6 +36,10 @@ logger = logging.getLogger(__name__)
 from bot.utils.text import escape_html, safe_edit_or_send
 from bot.utils.delivery import is_bot_blocked_error
 from bot.utils.event_placeholders import render_event_message_text
+from bot.services.broadcast_buttons import (
+    broadcast_markup, broadcast_templates, manual_buttons, selected_button_count,
+)
+from bot.keyboards.admin_broadcast import broadcast_buttons_kb
 from bot.services.broadcast_content import (
     BROADCAST_KIND_POLL,
     POLL_MODE_CLEAN,
@@ -254,6 +258,7 @@ async def render_broadcast_menu(
             in_progress,
             user_count,
             content_kind=msg_data.get('kind') if msg_data else None,
+            button_count=selected_button_count(get_setting("broadcast_buttons")),
         ),
         force_new=force_new,
     )
@@ -273,6 +278,20 @@ async def show_broadcast_menu(callback: CallbackQuery, state: FSMContext):
     await state.update_data(broadcast_pending_poll=None)
     await state.set_state(AdminStates.broadcast_menu)
     await render_broadcast_menu(callback.message)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "broadcast_buttons")
+@router.callback_query(F.data.startswith("broadcast_button:"))
+async def broadcast_buttons(callback: CallbackQuery):
+    """Show or toggle the current working selection without touching the message."""
+    if not is_admin(callback.from_user.id):
+        await callback.answer(_tr('broadcast.show_broadcast_menu.1'), show_alert=True)
+        return
+    items = manual_buttons(callback.from_user.id, callback.data.partition(":")[2])
+    await safe_edit_or_send(
+        callback.message, _tr("broadcast.buttons.title"), reply_markup=broadcast_buttons_kb(items),
+    )
     await callback.answer()
 
 
@@ -498,16 +517,20 @@ async def broadcast_preview(callback: CallbackQuery, bot: Bot):
         bot=bot,
     )
 
+    templates = broadcast_templates(msg_data, get_setting("broadcast_buttons"))
+    markup = await broadcast_markup(templates, callback.from_user.id, bot)
     # Send the preview as a separate message
     if msg_data.get('photo_file_id'):
         await safe_edit_or_send(callback.message,
             photo=msg_data['photo_file_id'],
             text=preview_text,
+            reply_markup=markup,
             force_new=True
         )
     else:
         await safe_edit_or_send(callback.message,
             text=preview_text,
+            reply_markup=markup,
             force_new=True
         )
 
@@ -740,6 +763,7 @@ async def broadcast_confirm(callback: CallbackQuery, bot: Bot):
         return
     user_ids = get_users_for_broadcast(current_filters)
 
+    templates = broadcast_templates(msg_data, get_setting("broadcast_buttons"))
     try:
         current_revision = int(get_setting('broadcast_config_revision', '0') or 0)
     except (TypeError, ValueError):
@@ -748,7 +772,7 @@ async def broadcast_confirm(callback: CallbackQuery, bot: Bot):
         list(confirmation.get("filters") or []) == list(current_filters)
         and int(confirmation.get("recipient_count") or 0) == len(user_ids)
         and int(confirmation.get("config_revision") or 0) == current_revision
-        and str(confirmation.get("material_hash") or "") == broadcast_material_hash(msg_data)
+        and str(confirmation.get("material_hash") or "") == broadcast_material_hash(msg_data, templates)
     )
     if not confirmation_is_current:
         try:
@@ -820,21 +844,15 @@ async def broadcast_confirm(callback: CallbackQuery, bot: Bot):
                         poll_reference,
                         chat_id=int(user_id),
                     )
-                elif photo_file_id:
-                    rendered_text = await render_broadcast_message_text(text, int(user_id), bot=bot)
-                    await bot.send_photo(
-                        chat_id=user_id,
-                        photo=photo_file_id,
-                        caption=rendered_text,
-                        parse_mode="HTML"
-                    )
                 else:
                     rendered_text = await render_broadcast_message_text(text, int(user_id), bot=bot)
-                    await bot.send_message(
-                        chat_id=user_id,
-                        text=rendered_text,
-                        parse_mode="HTML"
-                    )
+                    markup = await broadcast_markup(templates, int(user_id), bot)
+                    options = {"reply_markup": markup} if markup else {}
+                    if photo_file_id:
+                        await bot.send_photo(chat_id=user_id, photo=photo_file_id, caption=rendered_text,
+                                             parse_mode="HTML", **options)
+                    else:
+                        await bot.send_message(chat_id=user_id, text=rendered_text, parse_mode="HTML", **options)
                 sent += 1
             except Exception as e:
                 if is_bot_blocked_error(e):

@@ -14,6 +14,9 @@ from typing import Any, Callable, Optional
 
 from bot.utils.placeholders import get_placeholder_contract
 
+from bot.services.broadcast_buttons import (
+    broadcast_templates, button_settings, button_state, change_buttons,
+)
 from bot.services.broadcast_content import (
     BROADCAST_KIND_MESSAGE,
     BROADCAST_KIND_POLL,
@@ -182,6 +185,7 @@ def _new_stage(snapshot: dict[str, Optional[str]]) -> dict[str, Any]:
         "created_at": now,
         "updated_at": now,
         "content": _parse_content(snapshot.get("content")),
+        "buttons": button_settings(snapshot.get("buttons")),
         "filters": list(filter_keys),
         "default_style_patch": {},
         "one_off_style_override": {},
@@ -253,6 +257,7 @@ def ensure_broadcast_editor_stage(telegram_id: int) -> tuple[dict[str, Any], dic
         insert_broadcast_stage_if_absent(telegram_id, _json_dumps(candidate))
         snapshot = get_broadcast_editor_snapshot(telegram_id)
         stage = _parse_stage(snapshot.get("stage")) or candidate
+    stage["buttons"] = button_settings(stage.get("buttons", snapshot.get("buttons")))
     return stage, snapshot
 
 
@@ -350,6 +355,7 @@ def _state_payload(
         "changed_fields": changed_fields or [],
         "dirty_fields": dirty_fields,
         "material": _material_state(stage.get("content")),
+        **({"selected_button_count": len(stage["buttons"]["selected"])} if stage.get("buttons", {}).get("selected") else {}),
         "placeholder_contract": get_placeholder_contract(include_events=True),
         "audience": audience,
         "filter": {
@@ -377,10 +383,13 @@ def _state_payload(
     }
 
 
-def get_broadcast_editor_state(telegram_id: int) -> dict[str, Any]:
-    """Return compact aggregate state safe to send to the hub."""
+def get_broadcast_editor_state(telegram_id: int, *, include_buttons: bool = False) -> dict[str, Any]:
+    """Keep button discovery out of the automatically refreshed runtime context."""
     stage, snapshot = ensure_broadcast_editor_stage(telegram_id)
-    return _state_payload(stage, snapshot)
+    payload = _state_payload(stage, snapshot)
+    if include_buttons:
+        payload["buttons"] = button_state(stage["buttons"])
+    return payload
 
 
 def _conflict_payload(telegram_id: int, status: str = "conflict") -> dict[str, Any]:
@@ -408,7 +417,7 @@ def _mutate_stage(
         telegram_id,
         stage["stage_revision"],
         _json_dumps(updated),
-        expected_snapshot=snapshot if prepared is not None else None,
+        expected_snapshot=snapshot if prepared is not None or "buttons" in changed_fields else None,
     )
     if not success:
         return _conflict_payload(telegram_id)
@@ -421,13 +430,15 @@ def execute_broadcast_editor_action(telegram_id: int, args: dict[str, Any]) -> s
     action = str(args.get("action") or "")
     try:
         if action == "get_state":
-            payload = get_broadcast_editor_state(telegram_id)
+            payload = get_broadcast_editor_state(telegram_id, include_buttons=args.get("include_buttons") is True)
         else:
             if "expected_stage_revision" not in args:
                 raise BroadcastEditorError(_tr('broadcast_editor.execute_broadcast_editor_action.1'))
             expected = int(args["expected_stage_revision"])
             if action == "stage_message":
                 payload = _stage_message(telegram_id, expected, args)
+            elif action == "stage_buttons":
+                payload = _stage_buttons(telegram_id, expected, args)
             elif action == "stage_poll":
                 payload = _stage_poll(telegram_id, expected, args)
             elif action == "stage_filter":
@@ -530,6 +541,18 @@ def _stage_poll(telegram_id: int, expected: int, args: dict[str, Any]) -> dict[s
         stage["dirty_fields"] = sorted(dirty)
         stage["style_rewrite_required"] = False
         return ["material"]
+
+    return _mutate_stage(telegram_id, expected, mutate)
+
+
+def _stage_buttons(telegram_id: int, expected: int, args: dict[str, Any]) -> dict[str, Any]:
+    if type(args["expected_stage_revision"]) is not int or expected < 0:
+        raise ValueError("expected_stage_revision must be a non-negative integer")
+
+    def mutate(stage: dict[str, Any]) -> list[str]:
+        stage["buttons"] = change_buttons(stage["buttons"], args.get("button_changes"))
+        stage["dirty_fields"] = sorted(set(stage["dirty_fields"]) | {"buttons"})
+        return ["buttons"]
 
     return _mutate_stage(telegram_id, expected, mutate)
 
@@ -640,6 +663,7 @@ def save_broadcast_editor_stage(telegram_id: int) -> dict[str, Any]:
         raw_content=_json_dumps(stage["content"]),
         filter_keys=stage["filters"],
         raw_style=raw_style,
+        raw_buttons=_json_dumps(stage["buttons"]) if "buttons" in dirty_fields else None,
         raw_saved_stage=_json_dumps(saved_stage),
     )
     if result.get("status") != "ok":
@@ -648,12 +672,15 @@ def save_broadcast_editor_stage(telegram_id: int) -> dict[str, Any]:
     return _state_payload(saved_stage, refreshed, status="saved")
 
 
-def broadcast_material_hash(content: dict[str, Any]) -> str:
+def broadcast_material_hash(content: dict[str, Any], templates: list[dict] | None = None) -> str:
     """Return a stable digest without exposing broadcast material in callbacks."""
-    return hashlib.sha256(_json_dumps(content).encode("utf-8")).hexdigest()
+    material = [content, templates] if templates else content
+    return hashlib.sha256(_json_dumps(material).encode("utf-8")).hexdigest()
 
 
-def create_broadcast_confirmation(telegram_id: int) -> dict[str, Any]:
+def create_broadcast_confirmation(
+    telegram_id: int, *, preview_hash: str | None = None, preview_revision: int | None = None,
+) -> dict[str, Any]:
     """Create a ten-minute one-time confirmation bound to current working state."""
     snapshot = get_broadcast_editor_snapshot(telegram_id)
     content = _parse_content(snapshot.get("content"))
@@ -680,13 +707,18 @@ def create_broadcast_confirmation(telegram_id: int) -> dict[str, Any]:
         "schema_version": 2,
         "token": secrets.token_urlsafe(18),
         "config_revision": _safe_int(snapshot.get("config_revision")),
-        "material_hash": broadcast_material_hash(content or {}),
+        "material_hash": broadcast_material_hash(
+            content or {}, broadcast_templates(content or {}, snapshot.get("buttons")),
+        ),
         "filters": list(filter_keys),
         "filter": legacy_filter,
         "recipient_count": recipient_count,
         "created_at": now,
         "expires_at": now + BROADCAST_CONFIRM_TTL_SECONDS,
     }
+    if preview_hash is not None and (confirmation["material_hash"] != preview_hash
+                                     or confirmation["config_revision"] != preview_revision):
+        raise BroadcastEditorError(_tr('broadcast.broadcast_confirm.3'))
     set_broadcast_confirmation_raw(telegram_id, _json_dumps(confirmation))
     return confirmation
 
@@ -722,7 +754,9 @@ def consume_valid_broadcast_confirmation(telegram_id: int, token: str) -> Option
         return None
     current = {
         "config_revision": _safe_int(snapshot.get("config_revision")),
-        "material_hash": broadcast_material_hash(content or {}),
+        "material_hash": broadcast_material_hash(
+            content or {}, broadcast_templates(content or {}, snapshot.get("buttons")),
+        ),
         "filters": list(filter_keys),
         "recipient_count": count_users_for_broadcast(filter_keys),
     }

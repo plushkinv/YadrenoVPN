@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from .connection import get_db
 from .db_stats import encode_broadcast_filters
+from .page_registry import classify_page
 
 __all__ = [
     "apply_broadcast_editor_stage",
@@ -15,16 +16,19 @@ __all__ = [
     "delete_broadcast_editor_stage",
     "get_broadcast_confirmation_raw",
     "get_broadcast_editor_snapshot",
+    "get_broadcast_page_targets",
     "insert_broadcast_stage_if_absent",
     "pop_broadcast_confirmation_raw",
     "set_broadcast_confirmation_raw",
     "set_broadcast_content_with_revision",
+    "set_broadcast_buttons_with_revision",
     "set_broadcast_filter_with_revision",
     "set_broadcast_filters_with_revision",
 ]
 
 BROADCAST_CONTENT_SETTING = "broadcast_message"
 BROADCAST_FILTER_SETTING = "broadcast_filter"
+BROADCAST_BUTTONS_SETTING = "broadcast_buttons"
 BROADCAST_STYLE_SETTING = "broadcast_style_profile"
 BROADCAST_CONFIG_REVISION_SETTING = "broadcast_config_revision"
 BROADCAST_STAGE_PREFIX = "broadcast_editor_stage"
@@ -79,12 +83,32 @@ def _invalidate_confirmations(conn: Any) -> None:
     )
 
 
+def get_broadcast_page_targets() -> tuple[set[str], set[str]]:
+    """Read only navigable page and route keys, excluding service screens."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.page_key, p.page_kind, r.route_key FROM pages p
+            LEFT JOIN page_routes r ON r.page_key = p.page_key AND r.is_enabled = 1
+            WHERE p.page_kind IN ('custom', 'legacy_custom') OR p.page_key = 'custom_profile'
+            """
+        ).fetchall()
+    pages, routes = set(), set()
+    for key, kind, route in rows:
+        if classify_page(key, kind).render_allowed:
+            pages.add(key)
+            if route:
+                routes.add(route)
+    return pages, routes
+
+
 def get_broadcast_editor_snapshot(telegram_id: int) -> dict[str, Optional[str]]:
     """Read all settings required to reconstruct one administrator's stage."""
     keys = (
         BROADCAST_CONTENT_SETTING,
         BROADCAST_FILTER_SETTING,
         BROADCAST_STYLE_SETTING,
+        BROADCAST_BUTTONS_SETTING,
         BROADCAST_CONFIG_REVISION_SETTING,
         _stage_key(telegram_id),
     )
@@ -98,6 +122,7 @@ def get_broadcast_editor_snapshot(telegram_id: int) -> dict[str, Optional[str]]:
         "content": values.get(BROADCAST_CONTENT_SETTING),
         "filter": values.get(BROADCAST_FILTER_SETTING),
         "filters": values.get(BROADCAST_FILTER_SETTING),
+        "buttons": values.get(BROADCAST_BUTTONS_SETTING),
         "style": values.get(BROADCAST_STYLE_SETTING),
         "config_revision": values.get(BROADCAST_CONFIG_REVISION_SETTING),
         "stage": values.get(_stage_key(telegram_id)),
@@ -144,14 +169,22 @@ def delete_broadcast_editor_stage(telegram_id: int) -> bool:
         return cursor.rowcount > 0
 
 
-def _set_working_value_with_revision(key: str, value: str) -> int:
+def _set_working_value_with_revision(key: str, value: str, expected_revision: int | None = None) -> int:
     with get_db() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        revision = _safe_revision(_read_setting(conn, BROADCAST_CONFIG_REVISION_SETTING)) + 1
+        revision = _safe_revision(_read_setting(conn, BROADCAST_CONFIG_REVISION_SETTING))
+        if expected_revision is not None and revision != expected_revision:
+            return 0
+        revision += 1
         _write_setting(conn, key, value)
         _write_setting(conn, BROADCAST_CONFIG_REVISION_SETTING, str(revision))
         _invalidate_confirmations(conn)
         return revision
+
+
+def set_broadcast_buttons_with_revision(raw_buttons: str, expected_revision: int) -> bool:
+    """Reject a toggle if the working configuration changed since rendering."""
+    return bool(_set_working_value_with_revision(BROADCAST_BUTTONS_SETTING, raw_buttons, expected_revision))
 
 
 def set_broadcast_content_with_revision(raw_content: str) -> int:
@@ -181,6 +214,7 @@ def apply_broadcast_editor_stage(
     filter_keys: object,
     raw_style: Optional[str],
     raw_saved_stage: str,
+    raw_buttons: str | None = None,
 ) -> dict[str, Any]:
     """Atomically apply a stage to working settings with two revision checks."""
     with get_db() as conn:
@@ -209,6 +243,8 @@ def apply_broadcast_editor_stage(
             BROADCAST_FILTER_SETTING,
             encode_broadcast_filters(filter_keys),
         )
+        if raw_buttons is not None:
+            _write_setting(conn, BROADCAST_BUTTONS_SETTING, raw_buttons)
         if raw_style is not None:
             _write_setting(conn, BROADCAST_STYLE_SETTING, raw_style)
         _write_setting(conn, BROADCAST_CONFIG_REVISION_SETTING, str(next_revision))

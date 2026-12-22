@@ -432,6 +432,12 @@ Each recipient sees their own name and referral link. The referral program must 
 
 Values depend on the message context: an ordinary broadcast is not associated with a particular key or payment, so placeholders requiring that data are empty. The bot validates placeholder names and parameters when saving. Poll text is shared by all participants.
 
+Open **🔘 Инлайн-кнопки (N) (Inline buttons)** and select the buttons you want. A green circle marks a selected button. Text and photo broadcasts show one button per row in home page order, followed by buttons saved through `/yaa` just for broadcasts. The picker needs no typed address.
+
+The selection survives sending, replacing text or photos, and restarting the bot. Polls go out without buttons. The next text or photo uses the same selection. Check **👁 Превью (Preview)** before sending. Recipients may see different buttons depending on eligibility, for example for a free trial.
+
+Changes to a home button’s label, color, icon or action carry over automatically. Fields you explicitly changed through `/yaa` for broadcasts keep those changes. You can ask the editor to restore the home appearance, put two buttons side by side or add a link.
+
 Recipient conditions are independent. Enable several to combine them with **AND**. With none selected, the broadcast targets all available users. Conditions cover users with active keys, without active keys, who never purchased, with expired keys, and who took a trial. **«Никогда не покупали» (Never purchased)** means no successful paid purchase or renewal, so combine it with **«Брали пробный период» (Took a trial)** to target trial users who have not subsequently paid.
 
 Recipient count updates after each toggle. If nobody matches, the screen states that the broadcast cannot start and provides no send-confirmation buttons.

@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Destinatarios: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Estilo: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Escriba <code>/yaa su tarea</code> para abrir el editor de envíos masivos.",
+  "broadcast.buttons.menu": "🔘 Botones en línea ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Botones en línea</b>\n\nElige los botones para textos o fotos. La selección se mantiene después del envío. Las encuestas no llevan botones.\n\nPide a /yaa otra distribución o un botón nuevo.",
   "broadcast.show_broadcast_menu.1": "⛔ Acceso denegado",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Contenido del envío masivo</b>\n\nEnvíe el contenido que desea distribuir.\n\nPuede enviar:\n• Texto (con formato)\n• Foto con texto\n• Encuesta nativa de Telegram\n\n{p0}\n\n💡 Puede crear una encuesta aquí mismo o reenviarla desde «Mensajes guardados», un grupo o un canal.",
   "broadcast.broadcast_save_message.1": "📊 <b>La encuesta ya tiene votos</b>\n\n<b>Pregunta:</b> {p0}\n<b>Votos:</b> {p1}\n\nElija si desea conservar los resultados y el origen visible o crear una encuesta sin votos en nombre del bot.",

@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Alıcılar: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Stil: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Toplu mesaj düzenleyicisini açmak için <code>/yaa göreviniz</code> yazın.",
+  "broadcast.buttons.menu": "🔘 Satır içi düğmeler ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Satır içi düğmeler</b>\n\nMetin veya fotoğrafın altındaki düğmeleri seçin. Seçim gönderimden sonra da korunur. Anketlerde düğme gösterilmez.\n\nFarklı bir düzen veya yeni bir düğme için /yaa ile konuşun.",
   "broadcast.show_broadcast_menu.1": "⛔ Erişim reddedildi",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Toplu mesaj içeriği</b>\n\nGöndermek istediğiniz içeriği gönderin.\n\nŞunları gönderebilirsiniz:\n• Biçimlendirilmiş metin\n• Açıklamalı fotoğraf\n• Telegram anketi\n\n{p0}\n\n💡 Anketi doğrudan burada oluşturabilir veya “Kayıtlı Mesajlar”dan, bir gruptan ya da kanaldan iletebilirsiniz.",
   "broadcast.broadcast_save_message.1": "📊 <b>Ankette zaten oy var</b>\n\n<b>Soru:</b> {p0}\n<b>Oy sayısı:</b> {p1}\n\nSonuçları ve görünür kaynağı korumayı ya da bot adına oysuz yeni bir anket oluşturmayı seçin.",

@@ -19,10 +19,12 @@ from bot.keyboards.admin import (
     broadcast_editor_kb,
 )
 from bot.services.broadcast_audience import broadcast_filter_status
+from bot.services.broadcast_buttons import broadcast_markup, broadcast_templates
 from bot.services.broadcast_content import BROADCAST_KIND_POLL, preview_poll
 from bot.services.broadcast_editor import (
     BroadcastEditorError,
     broadcast_stage_is_dirty,
+    broadcast_material_hash,
     create_broadcast_confirmation,
     discard_broadcast_editor_stage,
     ensure_broadcast_editor_stage,
@@ -59,7 +61,7 @@ def _state_error_text(state: dict[str, Any]) -> str:
 
 
 async def _send_content_preview(
-    bot: Bot, message: Message, content: dict[str, Any], *, telegram_id: int,
+    bot: Bot, message: Message, content: dict[str, Any], *, telegram_id: int, templates=None,
 ) -> None:
     """Send a real Telegram preview of staged or saved material."""
     if content.get("kind") == BROADCAST_KIND_POLL:
@@ -71,16 +73,18 @@ async def _send_content_preview(
         bot=bot,
         telegram_id=telegram_id,
     )
+    markup = await broadcast_markup(templates or [], telegram_id, bot)
+    options = {"reply_markup": markup} if markup else {}
     photo_file_id = content.get("photo_file_id")
     if photo_file_id:
         await bot.send_photo(
             chat_id=message.chat.id,
             photo=photo_file_id,
             caption=rendered,
-            parse_mode="HTML",
+            parse_mode="HTML", **options,
         )
         return
-    await bot.send_message(chat_id=message.chat.id, text=rendered, parse_mode="HTML")
+    await bot.send_message(chat_id=message.chat.id, text=rendered, parse_mode="HTML", **options)
 
 
 async def _close_hub_editor_lane(telegram_id: int) -> None:
@@ -130,7 +134,10 @@ async def broadcast_editor_preview(callback: CallbackQuery, bot: Bot) -> None:
         )
         return
     try:
-        await _send_content_preview(bot, callback.message, content, telegram_id=callback.from_user.id)
+        await _send_content_preview(
+            bot, callback.message, content, telegram_id=callback.from_user.id,
+            templates=broadcast_templates(content, stage.get("buttons")),
+        )
     except (TelegramAPIError, ValueError, TypeError) as error:
         logger.warning("Broadcast editor preview failed: %s", error)
         await callback.answer(_tr('broadcast_editor.broadcast_editor_preview.2'), show_alert=True)
@@ -184,12 +191,15 @@ async def broadcast_editor_launch(callback: CallbackQuery, bot: Bot) -> None:
         callback.from_user.id,
     )
     try:
+        templates = broadcast_templates(stage["content"], stage.get("buttons"))
         await _send_content_preview(
-            bot, callback.message, stage["content"], telegram_id=callback.from_user.id,
+            bot, callback.message, stage["content"], telegram_id=callback.from_user.id, templates=templates,
         )
         confirmation = await asyncio.to_thread(
             create_broadcast_confirmation,
             callback.from_user.id,
+            preview_hash=broadcast_material_hash(stage["content"], templates),
+            preview_revision=stage["base_config_revision"],
         )
     except (BroadcastEditorError, TelegramAPIError, ValueError, TypeError) as error:
         logger.warning("Broadcast editor launch preparation failed: %s", error)

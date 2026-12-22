@@ -185,12 +185,16 @@ class WebEditorDialog:
         # Recheck the requesting administrator before returning private content.
         if authorize(session) != api_key:
             raise CoreError('conflict', details={'reason': 'customizer_key_changed'})
-        if latest is not None and latest.request_id != request_id:
+        if latest is None:
+            # The read may have retired the binding we started with.
+            _, binding = self._binding(api_key)
+        elif latest.request_id != request_id:
             # A concurrent administrator may have started the next shared turn.
             # Never combine its content with an older view or expose an unbound ID.
             binding = self._request_binding(latest.request_id, api_key)
-        return {'task': {'task_id': binding.task_id, 'viewed': binding.runtime_context(api_key)['web_editor']['viewed']},
-                'latest': _public_latest(latest),
+        task = None if binding is None else {
+            'task_id': binding.task_id, 'viewed': binding.runtime_context(api_key)['web_editor']['viewed']}
+        return {'task': task, 'latest': _public_latest(latest),
                 'local_polling': satellite.is_local_request_active(WEB_LANE_ACTOR, WEB_TOPIC_ID)}
 
     @asynccontextmanager

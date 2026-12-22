@@ -105,6 +105,7 @@ YADRENO_ADMIN_BROADCAST_SKILL_ID = "yadreno_vpn_broadcast"
 YADRENO_ADMIN_SATELLITE_TYPE = "yadreno_vpn"
 PROGRESS_EVENTS_CAPABILITY = "progress_events"
 BROADCAST_EDITOR_CAPABILITY = "broadcast_editor_v1"
+BROADCAST_BUTTONS_CAPABILITY = "broadcast_buttons_v1"
 RICH_MESSAGES_CAPABILITY = "rich_messages_v1"
 RUNTIME_CONTEXT_CAPABILITY = "runtime_context_v1"
 KNOWLEDGE_VERSION_CAPABILITY = "knowledge_version_v1"
@@ -264,6 +265,7 @@ def _capabilities_for_skill(
     file_edits_supported: bool = False,
     secret_inputs_supported: bool = False,
     image_files_supported: bool = False,
+    broadcast_buttons_supported: bool = False,
 ) -> list[str]:
     """Advertise confirmed optional capabilities; keep broadcast tools isolated."""
     capabilities = [*SATELLITE_CAPABILITIES, KNOWLEDGE_VERSION_CAPABILITY]
@@ -273,6 +275,8 @@ def _capabilities_for_skill(
         capabilities.append(SECRET_INPUTS_CAPABILITY)
     if skill_id == YADRENO_ADMIN_BROADCAST_SKILL_ID:
         capabilities.append(BROADCAST_EDITOR_CAPABILITY)
+        if broadcast_buttons_supported:
+            capabilities.append(BROADCAST_BUTTONS_CAPABILITY)
     elif file_edits_supported:
         capabilities.append(FILE_EDITS_CAPABILITY)
     if runtime_context_supported:
@@ -2525,6 +2529,7 @@ async def run_dialog(
                 ),
                 file_edits_supported=FILE_EDITS_CAPABILITY in negotiated_capabilities,
                 secret_inputs_supported=SECRET_INPUTS_CAPABILITY in negotiated_capabilities,
+                broadcast_buttons_supported=BROADCAST_BUTTONS_CAPABILITY in negotiated_capabilities,
                 image_files_supported=images.CAPABILITY in negotiated_capabilities,
             ),
         }
@@ -2693,6 +2698,7 @@ async def run_dialog_with_uploads(
             ),
             file_edits_supported=FILE_EDITS_CAPABILITY in negotiated_capabilities,
             secret_inputs_supported=SECRET_INPUTS_CAPABILITY in negotiated_capabilities,
+            broadcast_buttons_supported=BROADCAST_BUTTONS_CAPABILITY in negotiated_capabilities,
             image_files_supported=images.CAPABILITY in negotiated_capabilities,
         )
         fields: dict[str, str | int] = {
@@ -2995,33 +3001,32 @@ async def fetch_latest_dialog_event(
         request_id=request_id,
     )
 
+    idle = (
+        hub_status is not None
+        and hub_status.status in {"idle", "orphan_cleared"}
+        and not hub_status.local_tool_running
+    )
     timeout = aiohttp.ClientTimeout(total=20)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        status_code, event = await _request_json(
-            session,
-            api_key,
-            "GET",
-            f"/api/v1/satellite/latest?request_id={request_id}",
-            allow_no_content=True,
-        )
-    if status_code == 204:
-        if (
-            hub_status is not None
-            and hub_status.status in {"idle", "orphan_cleared"}
-            and not hub_status.local_tool_running
-        ):
-            _signal_poll_stop(telegram_id, topic_id, request_id)
-            _clear_active_request(
-                telegram_id,
-                topic_id,
-                expected_request_id=request_id,
+        try:
+            _, event = await _request_json(
+                session,
+                api_key,
+                "GET",
+                f"/api/v1/satellite/latest?request_id={request_id}",
+                allow_no_content=True,
             )
-            _clear_last_request(
-                telegram_id,
-                topic_id,
-                expected_request_id=request_id,
-            )
-            return None
+        except YadrenoAdminError as error:
+            # The Hub can expire a completed editor snapshot while its local ID persists.
+            if not (
+                error.status_code == 404
+                and topic_id == YADRENO_ADMIN_WEB_TOPIC_ID
+                and idle
+                and hub_status.request_id == request_id
+            ):
+                raise
+            event = None
+    if event is None and not idle:
         if hub_status is not None and not hub_status.resume_allowed:
             return _latest_from_hub_status(request_id, hub_status)
         return YadrenoAdminLatest(
@@ -3029,12 +3034,7 @@ async def fetch_latest_dialog_event(
             resume_allowed=hub_status.resume_allowed if hub_status else True,
         )
     latest = _latest_from_event(request_id, event, actor=telegram_id, topic=topic_id, api_key=api_key)
-    if (
-        hub_status is not None
-        and hub_status.status in {"idle", "orphan_cleared"}
-        and not hub_status.local_tool_running
-        and latest.final is None
-    ):
+    if idle and latest.final is None:
         _signal_poll_stop(telegram_id, topic_id, request_id)
         _clear_active_request(
             telegram_id,
@@ -3073,10 +3073,12 @@ async def start_new_chat(
     async with aiohttp.ClientSession(timeout=timeout) as session:
         # Discovery chooses a reachable trusted endpoint before the only
         # side-effectful request is sent.
+        negotiated_capabilities: set[str] = set()
         await _negotiate_runtime_context_support(
             session,
             api_key,
             effective_skill_id,
+            negotiated_capabilities,
         )
         previous_active = get_active_request_id(telegram_id, topic_id)
         previous_last = get_last_request_id(telegram_id, topic_id)
@@ -3089,7 +3091,8 @@ async def start_new_chat(
         }
         if effective_skill_id == YADRENO_ADMIN_BROADCAST_SKILL_ID:
             payload["capabilities"] = _capabilities_for_skill(
-                effective_skill_id
+                effective_skill_id,
+                broadcast_buttons_supported=BROADCAST_BUTTONS_CAPABILITY in negotiated_capabilities,
             )
         _, data = await _request_json(
             session,

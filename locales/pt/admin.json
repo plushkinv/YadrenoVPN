@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Destinatários: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Estilo: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Escreva <code>/yaa sua tarefa</code> para abrir o editor de envios em massa.",
+  "broadcast.buttons.menu": "🔘 Botões inline ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Botões inline</b>\n\nEscolha os botões para textos ou fotos. A seleção permanece após o envio. As enquetes não têm botões.\n\nPeça ao /yaa outra disposição ou um novo botão.",
   "broadcast.show_broadcast_menu.1": "⛔ Acesso negado",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Conteúdo do envio em massa</b>\n\nEnvie o conteúdo que deseja distribuir.\n\nVocê pode enviar:\n• Texto (com formatação)\n• Foto com legenda\n• Enquete nativa do Telegram\n\n{p0}\n\n💡 Você pode criar uma enquete aqui mesmo ou encaminhá-la de «Mensagens Salvas», de um grupo ou canal.",
   "broadcast.broadcast_save_message.1": "📊 <b>A enquete já tem votos</b>\n\n<b>Pergunta:</b> {p0}\n<b>Votos:</b> {p1}\n\nEscolha se deseja manter os resultados e a origem visível ou criar uma enquete sem votos em nome do bot.",

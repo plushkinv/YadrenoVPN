@@ -35,6 +35,8 @@
   "broadcast.render_broadcast_menu.7": "• Penerima: {p0}\n",
   "broadcast.render_broadcast_menu.8": "• Gaya: {p0}\n\n",
   "broadcast.render_broadcast_menu.9": "💡 Tulis <code>/yaa tugas Anda</code> untuk membuka editor siaran.",
+  "broadcast.buttons.menu": "🔘 Tombol inline ({p0})",
+  "broadcast.buttons.title": "🔘 <b>Tombol inline</b>\n\nPilih tombol di bawah teks atau foto. Pilihan tersimpan setelah pengiriman. Polling tidak menampilkan tombol.\n\nMinta /yaa mengubah tata letak atau menambahkan tombol.",
   "broadcast.show_broadcast_menu.1": "⛔ Akses ditolak",
   "broadcast.broadcast_edit_message.1": "✉️ <b>Materi siaran</b>\n\nKirimkan materi yang ingin Anda siarkan.\n\nAnda dapat mengirim:\n• Teks (dengan pemformatan)\n• Foto dengan keterangan\n• Jajak pendapat bawaan Telegram\n\n{p0}\n\n💡 Jajak pendapat dapat dibuat di sini atau diteruskan dari Pesan Tersimpan, grup, atau kanal.",
   "broadcast.broadcast_save_message.1": "📊 <b>Jajak pendapat sudah memiliki suara</b>\n\n<b>Pertanyaan:</b> {p0}\n<b>Jumlah suara:</b> {p1}\n\nPilih apakah akan mempertahankan hasil beserta sumber yang terlihat, atau membuat jajak pendapat baru tanpa suara atas nama bot.",

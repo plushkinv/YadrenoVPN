@@ -70,6 +70,7 @@ def _customization_default_settings(language: str = 'ru') -> dict[str, str | Non
         "referral_attribution_window_hours": "0",
         "expired_key_panel_cleanup_delay_days": "0",
         "broadcast_message": None,
+        "broadcast_buttons": None,
         "telegram_reply_keyboard": None,
         "broadcast_style_profile": json.dumps(
             migrations.DEFAULT_BROADCAST_STYLE_PROFILE,
@@ -246,7 +247,7 @@ def _reset_settings(conn: sqlite3.Connection, dry_run: bool) -> list[str]:
             actions.append(f"settings.{key}: {'delete' if exists else 'already absent'}")
             if exists and not dry_run:
                 conn.execute("DELETE FROM settings WHERE key = ?", (key,))
-                broadcast_config_changed = broadcast_config_changed or key == "broadcast_message"
+                broadcast_config_changed = broadcast_config_changed or key in {"broadcast_message", "broadcast_buttons"}
             continue
 
         changed = row is None or row["value"] != value

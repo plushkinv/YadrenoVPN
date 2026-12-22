@@ -17,6 +17,7 @@ def broadcast_main_kb(
     broadcast_in_progress: bool,
     user_count: int,
     content_kind: Optional[str] = None,
+    button_count: int = 0,
 ) -> InlineKeyboardMarkup:
     """
     Main mailing menu.
@@ -31,6 +32,9 @@ def broadcast_main_kb(
     msg_status = '✅' if has_message else '❌'
     content_label = _tr('admin_broadcast.broadcast_main_kb.1') if content_kind == 'poll' else _tr('admin_broadcast.broadcast_main_kb.2')
     builder.row(InlineKeyboardButton(text=f'{content_label}: {msg_status}', callback_data='broadcast_edit_message'), InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_main_kb.3'), callback_data='broadcast_preview'))
+    builder.row(InlineKeyboardButton(
+        text=_tr("broadcast.buttons.menu", p0=str(button_count)), callback_data="broadcast_buttons",
+    ))
     selected_filters = set(normalize_broadcast_filters(current_filters))
     for (filter_key, filter_name) in BROADCAST_FILTERS.items():
         indicator = '🟢' if filter_key in selected_filters else '⚪'
@@ -50,6 +54,15 @@ def broadcast_main_kb(
     builder.row(InlineKeyboardButton(text=_tr('admin_broadcast.broadcast_main_kb.7'), callback_data='broadcast_notifications'))
     builder.row(back_button('admin_marketing'), home_button())
     return builder.as_markup()
+
+def broadcast_buttons_kb(items: list[tuple[str, str, bool]]) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for token, label, selected in items:
+        indicator = "🟢" if selected else "⚪"
+        builder.row(InlineKeyboardButton(text=f"{indicator} {label}", callback_data=f"broadcast_button:{token}"))
+    builder.row(back_button("admin_broadcast"))
+    return builder.as_markup()
+
 
 def _legacy_broadcast_confirm_kb(user_count: int) -> InlineKeyboardMarkup:
     """Mailing confirmation keyboard."""
