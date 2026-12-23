@@ -75,6 +75,10 @@ async def main():
     from bot.utils.custom_extensions import _set_extension_runtime_bot
     storage = MemoryStorage()
     dp = Dispatcher(storage=storage)
+    from bot.handlers.admin.yadreno_admin import YadrenoTextMiddleware
+    agent_text = YadrenoTextMiddleware()
+    dp.message.middleware(agent_text)
+    dp.callback_query.middleware(agent_text)
     from bot.middlewares.runtime import RuntimeIngressMiddleware
     dp.update.outer_middleware(RuntimeIngressMiddleware())
 

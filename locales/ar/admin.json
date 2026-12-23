@@ -1182,6 +1182,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 استبدال api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 فتح الرد",
   "yadreno_admin.resume": "▶ متابعة",
+  "yadreno_admin.batch_cancelled": "لم تُرسل المهمة. للمتابعة، أعد إرسالها في المحادثة المطلوبة.",
+  "yadreno_admin.batch_too_large": "المهمة طويلة جدًا ولم تُرسل. اختصرها أو قسّمها إلى مهام منفصلة.",
   "yadreno_admin.resume_unavailable": "لم تعد المتابعة متاحة لهذا التقرير.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 حسنًا، ماذا هناك؟",
   "support.user_support_reply_kb.1": "💬 رد",

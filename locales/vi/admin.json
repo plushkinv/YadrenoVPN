@@ -1172,6 +1172,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 Thay thế api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 Mở câu trả lời",
   "yadreno_admin.resume": "▶ Tiếp tục",
+  "yadreno_admin.batch_cancelled": "Tác vụ chưa được gửi. Để tiếp tục, hãy gửi lại trong cuộc trò chuyện mong muốn.",
+  "yadreno_admin.batch_too_large": "Tác vụ quá dài nên chưa được gửi. Hãy rút ngắn nội dung hoặc chia thành các tác vụ riêng.",
   "yadreno_admin.resume_unavailable": "Không còn có thể tiếp tục từ báo cáo này.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 Tiến độ thế nào rồi?",
   "support.user_support_reply_kb.1": "💬 Trả lời",

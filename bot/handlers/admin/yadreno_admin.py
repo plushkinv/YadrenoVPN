@@ -7,13 +7,14 @@ from localization import text as _tr
 
 import asyncio
 import json
+from collections.abc import Awaitable, Callable
 import uuid
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-from aiogram import F, Router
+from aiogram import BaseMiddleware, F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
@@ -71,6 +72,7 @@ from bot.services.yadreno_admin import (
     start_new_chat,
     yadreno_admin_message_storage_format,
 )
+from bot.handlers.admin.yadreno_text_batches import TextBatches, chat_key, prompt_too_large
 from bot.states.admin_states import AdminStates
 from bot.utils.admin import is_admin
 from bot.utils.admin_videos import AGENT_MODES, CUSTOMIZATION_GUIDES, video_guides
@@ -888,14 +890,114 @@ async def cancel_yadreno_dialog(message: Message, state: FSMContext):
     )
 
 
-@router.message(AdminStates.yadreno_chat, F.text, ~F.text.startswith('/'))
-async def handle_yadreno_chat_message(message: Message, state: FSMContext):
+class _TextContext(NamedTuple):
+    topic: int
+    installation: int
+    binding: YaaPageBinding | PendingYaaInput | None
+    editor: tuple[object, ...] | None
+    last_request: int | None
+
+
+class YadrenoTextMiddleware(BaseMiddleware):
+    """Collect only text routed to the assistant. Keep the original Telegram event intact."""
+
+    def __init__(self) -> None:
+        import config
+
+        self.batches = TextBatches(
+            float(getattr(config, "YADRENO_TEXT_BATCH_DELAY", 2)),
+            int(getattr(config, "YADRENO_TEXT_BATCH_LIMIT", 5)),
+        )
+
+    async def _context(self, message: Message, state: FSMContext) -> _TextContext | None:
+        actor = message.from_user.id
+        if not is_admin(actor):
+            return None
+        current = await state.get_state()
+        if current == AdminStates.yadreno_waiting_task.state:
+            pending = await get_pending_yaa_input(state)
+            if pending is None:
+                return None
+            topic = pending.topic_id
+            binding = pending
+        elif current == AdminStates.yadreno_chat.state:
+            topic = await _current_yadreno_chat_topic_id(state)
+            binding = get_yaa_page_binding(actor, topic)
+        else:
+            return None
+        api_key = get_yadreno_admin_api_key()
+        if not api_key or is_local_request_active(actor, topic) or get_active_request_id(actor, topic) is not None:
+            return None
+        editor = None
+        if topic == YADRENO_ADMIN_BROADCAST_TOPIC_ID:
+            from database.db_broadcast_editor import get_broadcast_editor_snapshot
+
+            snapshot = await asyncio.to_thread(get_broadcast_editor_snapshot, actor)
+            editor = (snapshot["config_revision"], hash(snapshot["stage"]))
+        # A process-local marker detects a replaced key without retaining the key itself.
+        return _TextContext(topic, hash(api_key), binding, editor, get_last_request_id(actor, topic))
+
+    async def __call__(
+        self, handler: Callable[..., Awaitable[Any]], event: Message | CallbackQuery, data: dict[str, Any],
+    ) -> Any:
+        message = event.message if isinstance(event, CallbackQuery) else event
+        if not isinstance(message, Message) or not event.from_user:
+            return await handler(event, data)
+        key = chat_key(message, event.from_user.id)
+        if isinstance(event, CallbackQuery):
+            action = event.data or ""
+            if action.startswith("admin_yadreno_cancel") and self.batches.pending(key):
+                topic = _callback_topic_id(action, "admin_yadreno_cancel")
+                if self.batches.cancel(key, topic=topic):
+                    await event.answer()
+                    return None
+            if action in {
+                "admin_panel", "start", "yaa_report_exit", "yaa_broadcast_exit", "broadcast_editor_exit",
+                "admin_yadreno", "admin_yadreno_set_key", "admin_yadreno_customization", "admin_yadreno_input_exit",
+            } or action.startswith(("admin_yadreno_new_chat", "yaa_resume:")):
+                self.batches.cancel(key)
+            return await handler(event, data)
+
+        if not data["handler"].flags.get("yadreno_text"):
+            command = (event.text or "").partition(" ")[0].partition("@")[0]
+            if command in {"/cancel", "/start", "/yaa", "/yaan"}:
+                cancelled = self.batches.cancel(key)
+                if cancelled and data["handler"].callback is cancel_yadreno_dialog:
+                    return None
+            return await handler(event, data)
+
+        state = data["state"]
+        context = await self._context(message, state)
+        if context is None:
+            self.batches.cancel(key)
+            return await handler(event, data)
+        formatted = isinstance(context.binding, PendingYaaInput) or yadreno_admin_message_storage_format(context.topic) == "html"
+        part = message.html_text if formatted else message.text
+        if not part or not part.strip():
+            return await handler(event, data)
+        result = self.batches.add(key, context, message.message_id, part)
+        if result is None:
+            return None
+        text = await result
+        if text is None or await self._context(message, state) != context:
+            notice = "yadreno_admin.batch_cancelled"
+        elif prompt_too_large(text):
+            notice = "yadreno_admin.batch_too_large"
+        else:
+            data["batch_text"] = text
+            return await handler(event, data)
+        await safe_edit_or_send(message, _tr(notice), force_new=True)
+        return None
+
+
+@router.message(AdminStates.yadreno_chat, F.text, ~F.text.startswith('/'), flags={"yadreno_text": True})
+async def handle_yadreno_chat_message(message: Message, state: FSMContext, batch_text: str | None = None) -> None:
     """Sends an admin message to the agent and displays the response."""
     if not is_admin(message.from_user.id):
         return
 
     topic_id = await _current_yadreno_chat_topic_id(state)
-    await _run_chat_turn(message, message.from_user.id, state, topic_id, _message_prompt_text(message, topic_id))
+    await _run_chat_turn(message, message.from_user.id, state, topic_id, batch_text or _message_prompt_text(message, topic_id))
 
 
 @router.callback_query(YadrenoResume.filter())
@@ -2044,9 +2146,9 @@ async def cancel_yaa_input(message: Message, state: FSMContext) -> None:
         await safe_edit_or_send(pending.prompt_message, _tr('yadreno_admin.exit_yaa_input.3'))
 
 
-@router.message(AdminStates.yadreno_waiting_task, F.text, ~F.text.startswith('/'))
+@router.message(AdminStates.yadreno_waiting_task, F.text, ~F.text.startswith('/'), flags={"yadreno_text": True})
 @router.message(AdminStates.yadreno_waiting_task, F.photo | F.document | F.video | F.animation | F.voice | F.audio)
-async def handle_yaa_input(message: Message, state: FSMContext) -> None:
+async def handle_yaa_input(message: Message, state: FSMContext, batch_text: str | None = None) -> None:
     """Accept text or media against the surface selected by the empty /yaa."""
     if not is_admin(message.from_user.id):
         return
@@ -2064,7 +2166,7 @@ async def handle_yaa_input(message: Message, state: FSMContext) -> None:
             message, pending.topic_id, api_key, pending_input=pending, state=state,
         )
         return
-    task = get_message_text_for_storage(message, "html").strip()
+    task = batch_text or get_message_text_for_storage(message, "html").strip()
     if not task and getattr(message, "text", None):
         await handle_yaa_unsupported_input(message, state)
         return

@@ -2,7 +2,7 @@
 
 This document covers only the actions available through the Yadreno VPN Telegram bot's admin panel.
 
-Advanced changes through the built-in YaAdmin / Yadreno Admin agent, the `/yaa` and `/yaan` commands, additional settings, custom pages and detailed button configuration are covered separately in [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md).
+Advanced changes through the built-in YaAdmin / Yadreno Admin agent, the `/yaa` and `/yaan` commands, additional settings, custom pages and detailed button configuration are covered separately in [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md). In the agent chat, you can [send a long task in parts](YAADMIN_GUIDE.en.md#sending-a-long-task).
 
 ## Installation language
 

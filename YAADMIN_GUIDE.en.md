@@ -2,6 +2,16 @@
 
 The built-in Yadreno Admin agent helps you maintain your server, edit bot pages and prepare broadcasts. To manage the bot through its menus, see the [administrator guide](ADMIN_GUIDE.en.md).
 
+## Sending a long task
+
+In an open chat, send up to five text messages less than two seconds apart. The bot combines them into one task with a blank line between parts. An exact repeat counts once and does not restart the timer.
+
+The bot submits the task two seconds after the last new part or immediately after the fifth. Once processing starts, wait for the reply before sending a follow-up.
+
+If you cancel, leave or switch modes, the bot tells you that the text was not sent. Commands, key entry, files and voice messages are handled separately. If the bot restarts before processing begins, send the task again.
+
+For a long page or broadcast task, send `/yaa` without text. Wait for the prompt, then send the parts. A `/yaa` command with text submits immediately.
+
 ## Language and text customization
 
 To reveal a hidden payment card, ask: “Show Stripe in administrator payment

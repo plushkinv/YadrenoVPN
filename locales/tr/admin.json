@@ -1172,6 +1172,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 api_key'yi değiştirin",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 Cevabı aç",
   "yadreno_admin.resume": "▶ Devam et",
+  "yadreno_admin.batch_cancelled": "Görev gönderilmedi. Devam etmek için ilgili sohbette tekrar gönderin.",
+  "yadreno_admin.batch_too_large": "Görev çok uzun olduğu için gönderilemedi. Metni kısaltın veya ayrı görevlere bölün.",
   "yadreno_admin.resume_unavailable": "Bu rapordan devam etme seçeneği artık kullanılamıyor.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 Ne durumda?",
   "support.user_support_reply_kb.1": "💬 Yanıtla",

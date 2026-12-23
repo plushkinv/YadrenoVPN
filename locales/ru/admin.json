@@ -1175,6 +1175,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 Заменить api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 Открыть ответ",
   "yadreno_admin.resume": "▶ Продолжить",
+  "yadreno_admin.batch_cancelled": "Задача не отправлена. Если она ещё нужна, отправьте её заново в нужном диалоге.",
+  "yadreno_admin.batch_too_large": "Задача слишком длинная и не отправлена. Сократите текст или разделите его на отдельные задачи.",
   "yadreno_admin.resume_unavailable": "Продолжение по этому отчёту уже недоступно.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 Ну чё там?",
   "support.user_support_reply_kb.1": "💬 Ответить",

@@ -1172,6 +1172,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 api_keyرا جایگزین کنید",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 پاسخ باز",
   "yadreno_admin.resume": "▶ ادامه",
+  "yadreno_admin.batch_cancelled": "درخواست ارسال نشد. برای ادامه، آن را دوباره در گفت‌وگوی مورد نظر بفرستید.",
+  "yadreno_admin.batch_too_large": "درخواست بیش از حد طولانی بود و ارسال نشد. آن را کوتاه کنید یا به چند درخواست جداگانه تقسیم کنید.",
   "yadreno_admin.resume_unavailable": "ادامه از این گزارش دیگر در دسترس نیست.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 چه خبر؟",
   "support.user_support_reply_kb.1": "💬 پاسخ دهید",

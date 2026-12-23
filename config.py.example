@@ -7,6 +7,10 @@ INSTALLATION_LANGUAGE = "ru"
 # Получите у @BotFather
 BOT_TOKEN = "ВАШ_ТОКЕН_БОТА"
 
+# Delay after the last distinct assistant message and immediate-send threshold.
+YADRENO_TEXT_BATCH_DELAY = 2.0
+YADRENO_TEXT_BATCH_LIMIT = 5
+
 # Список Telegram ID администраторов бота
 ADMIN_IDS = [
     12345678,  # Замените на ваш реальный ID

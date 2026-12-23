@@ -1174,6 +1174,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 Substitua api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 Abrir resposta",
   "yadreno_admin.resume": "▶ Continuar",
+  "yadreno_admin.batch_cancelled": "A tarefa não foi enviada. Para continuar, envie-a novamente na conversa desejada.",
+  "yadreno_admin.batch_too_large": "A tarefa é longa demais e não foi enviada. Encurte o texto ou divida-o em tarefas separadas.",
   "yadreno_admin.resume_unavailable": "Já não é possível continuar a partir deste relatório.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 Alguma novidade?",
   "support.user_support_reply_kb.1": "💬 Responder",

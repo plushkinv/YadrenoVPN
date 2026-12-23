@@ -1172,6 +1172,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 api_keyを置き換える",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 回答を開く",
   "yadreno_admin.resume": "▶ 続行",
+  "yadreno_admin.batch_cancelled": "タスクは送信されませんでした。続けるには、目的のチャットでもう一度送信してください。",
+  "yadreno_admin.batch_too_large": "タスクが長すぎるため送信できませんでした。短くするか、複数のタスクに分けてください。",
   "yadreno_admin.resume_unavailable": "このレポートからは続行できません。",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 進捗を確認",
   "support.user_support_reply_kb.1": "💬返信",

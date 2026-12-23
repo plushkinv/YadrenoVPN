@@ -1172,6 +1172,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 替换 api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 查看回复",
   "yadreno_admin.resume": "▶ 继续",
+  "yadreno_admin.batch_cancelled": "任务未发送。如需继续，请在目标对话中重新发送。",
+  "yadreno_admin.batch_too_large": "任务过长，未能发送。请缩短内容或拆分为多个独立任务。",
   "yadreno_admin.resume_unavailable": "无法再从此报告继续。",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 进展如何？",
   "support.user_support_reply_kb.1": "💬 回复",

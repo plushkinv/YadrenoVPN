@@ -1178,6 +1178,8 @@
   "admin_yadreno.yadreno_admin_chat_kb.2": "🔑 Nahradiť api_key",
   "admin_yadreno.yadreno_admin_agent_kb.1": "📄 Otvoriť odpoveď",
   "yadreno_admin.resume": "▶ Pokračovať",
+  "yadreno_admin.batch_cancelled": "Úloha nebola odoslaná. Ak chcete pokračovať, pošlite ju znova v príslušnom chate.",
+  "yadreno_admin.batch_too_large": "Úloha je príliš dlhá a nebola odoslaná. Skráťte ju alebo ju rozdeľte na samostatné úlohy.",
   "yadreno_admin.resume_unavailable": "Z tejto správy už nie je možné pokračovať.",
   "admin_yadreno.yadreno_admin_agent_kb.2": "🔄 Ako to vyzerá?",
   "support.user_support_reply_kb.1": "💬 Odpovedať",
