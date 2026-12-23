@@ -14,10 +14,14 @@ from typing import TypeVar
 
 import aiohttp
 
+from database.requests import (
+    PAYMENT_API_CONNECT_TIMEOUT_SECONDS,
+    PAYMENT_API_TOTAL_TIMEOUT_SECONDS,
+    get_payment_api_timeouts,
+)
+
 logger = logging.getLogger(__name__)
 
-PAYMENT_API_CONNECT_TIMEOUT_SECONDS = 5
-PAYMENT_API_TOTAL_TIMEOUT_SECONDS = 15
 PAYMENT_API_MAX_ATTEMPTS = 3
 PAYMENT_API_RETRY_DELAYS_SECONDS = (1, 2)
 
@@ -85,11 +89,8 @@ class PaymentApiRetryExhausted(PaymentApiTransientError):
 
 def payment_client_timeout() -> aiohttp.ClientTimeout:
     """Returns the explicit aiohttp timeout shared by built-in providers."""
-    return aiohttp.ClientTimeout(
-        total=PAYMENT_API_TOTAL_TIMEOUT_SECONDS,
-        connect=PAYMENT_API_CONNECT_TIMEOUT_SECONDS,
-        sock_connect=PAYMENT_API_CONNECT_TIMEOUT_SECONDS,
-    )
+    connect, total = get_payment_api_timeouts()
+    return aiohttp.ClientTimeout(total=total, connect=connect, sock_connect=connect)
 
 
 def is_retryable_payment_error(error: BaseException) -> bool:
@@ -119,11 +120,13 @@ async def run_payment_api_operation(
     call: Callable[[], Awaitable[T]],
     retry: bool,
     max_attempts: int = PAYMENT_API_MAX_ATTEMPTS,
+    timeout: aiohttp.ClientTimeout | None = None,
 ) -> T:
     """Runs one provider operation with bounded timing and optional retries."""
     from runtime.readiness import require_active
 
     require_active()
+    attempt_timeout = (timeout or payment_client_timeout()).total
     attempts_allowed = max(1, int(max_attempts)) if retry else 1
     started = time.monotonic()
     last_error: BaseException | None = None
@@ -138,7 +141,7 @@ async def run_payment_api_operation(
         try:
             result = await asyncio.wait_for(
                 call(),
-                timeout=PAYMENT_API_TOTAL_TIMEOUT_SECONDS,
+                timeout=attempt_timeout,
             )
             total_duration = time.monotonic() - started
             logger.info(

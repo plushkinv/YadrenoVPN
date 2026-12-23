@@ -226,6 +226,8 @@ Examples:
 - `Check the VPN-panel connection and restore it`;
 - `Check why this user's payment did not complete`.
 
+In the same chat, ask “Restore the Platega API base URL to `https://api.payplatform.cc`” or “Allow 10 seconds to connect and 30 seconds per attempt for all payment APIs.” The total includes connection time. Changes take effect without restarting the bot.
+
 ### The single-server boundary
 
 The built-in Admin serves **only the server hosting this bot**.

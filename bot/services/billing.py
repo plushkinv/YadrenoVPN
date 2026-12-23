@@ -25,7 +25,7 @@ from typing import Optional, Dict, Any, Tuple
 from database.requests import (
     find_order_by_order_id,
     get_setting,
-    get_yookassa_credentials, get_wata_token, get_platega_credentials,
+    get_yookassa_credentials, get_wata_token, get_platega_credentials, get_platega_api_url,
     get_cardlink_credentials,
     is_referral_enabled, get_referral_reward_type, get_active_referral_levels,
     get_user_referrer, get_user_referral_coefficient,
@@ -44,7 +44,6 @@ logger = logging.getLogger(__name__)
 
 YOOKASSA_API_URL = "https://api.yookassa.ru/v3/payments"
 WATA_API_URL = "https://api.wata.pro/api/h2h"
-PLATEGA_API_URL = "https://app.platega.io"
 CARDLINK_API_URL = "https://cardlink.link"
 _payment_order_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
@@ -92,9 +91,10 @@ async def _payment_api_json_request(
     params: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """Executes one JSON payment API request under the shared reliability policy."""
+    timeout = payment_client_timeout()
 
     async def _request_once() -> Any:
-        async with aiohttp.ClientSession(timeout=payment_client_timeout()) as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.request(
                 method,
                 url,
@@ -145,6 +145,7 @@ async def _payment_api_json_request(
         order_id=order_id,
         call=_request_once,
         retry=retry,
+        timeout=timeout,
     )
 
 
@@ -805,7 +806,7 @@ async def fetch_wata_transactions(order_id: str, *, cursor: dict | None = None) 
 
 
 # ============================================================================
-# PLATEGA - payment form without a specified method (https://app.platega.io)
+# PLATEGA - payment form without a specified method
 # ============================================================================
 
 async def create_platega_payment(
@@ -818,7 +819,7 @@ async def create_platega_payment(
     """
     Creates a transaction in the Platega API.
 
-    POST https://app.platega.io/v2/transaction/process
+    POST /v2/transaction/process
 
     Args:
         amount_rub: Amount in rubles
@@ -871,7 +872,7 @@ async def create_platega_payment(
         "Accept": "application/json",
     }
 
-    url = f"{PLATEGA_API_URL}/v2/transaction/process"
+    url = f"{get_platega_api_url()}/v2/transaction/process"
 
     data = await _payment_api_json_request(
         provider='platega',
@@ -934,7 +935,7 @@ async def check_platega_payment_status(
     """
     Checks the status of a Platega transaction.
 
-    GET https://app.platega.io/transaction/{transaction_id}
+    GET /transaction/{transaction_id}
 
     Platega statuses:
         - PENDING: in the process of payment
@@ -965,7 +966,7 @@ async def check_platega_payment_status(
         "Accept": "application/json",
     }
 
-    url = f"{PLATEGA_API_URL}/transaction/{transaction_id}"
+    url = f"{get_platega_api_url()}/transaction/{transaction_id}"
 
     data = await _payment_api_json_request(
         provider='platega',

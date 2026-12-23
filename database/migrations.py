@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 138
+LATEST_VERSION = 139
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2259,7 +2259,19 @@ def migration_138(conn: sqlite3.Connection) -> None:
                          (limit - package * 1024**3, key_id))
 
 
-MIGRATIONS = {135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138}
+def migration_139(conn: sqlite3.Connection) -> None:
+    """Seed payment API settings without replacing installation overrides."""
+    conn.executemany("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (
+        ('platega_api_url', 'https://api.payplatform.cc'),
+        ('payment_api_connect_timeout_seconds', '5'),
+        ('payment_api_total_timeout_seconds', '15'),
+    ))
+
+
+MIGRATIONS = {
+    135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
+    139: migration_139,
+}
 
 
 def _assert_migration_database_integrity(

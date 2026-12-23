@@ -1,13 +1,51 @@
 """Configuration and administrative visibility of built-in payment providers."""
+import math
+
 from core.payment_provider_specs import (
     INTERNATIONAL_PROVIDERS, MYFATOORAH_CURRENCIES, PROVIDER_FIELD_CHOICES,
     admin_visibility_key, default_admin_visibility,
 )
+from .connection import get_db
 from .db_settings import get_setting
 from .db_language import get_installation_language
 
 __all__ = ['is_payment_admin_visible', 'get_gateway_settings', 'is_gateway_enabled',
-           'is_gateway_configured', 'get_cards_currency', 'get_myfatoorah_currency']
+           'is_gateway_configured', 'get_cards_currency', 'get_myfatoorah_currency',
+           'get_platega_api_url', 'get_payment_api_timeouts',
+           'PAYMENT_API_CONNECT_TIMEOUT_SECONDS', 'PAYMENT_API_TOTAL_TIMEOUT_SECONDS']
+
+PAYMENT_API_CONNECT_TIMEOUT_SECONDS = 5
+PAYMENT_API_TOTAL_TIMEOUT_SECONDS = 15
+
+
+def get_platega_api_url() -> str:
+    """Return the installation's base URL without a trailing slash."""
+    url = get_setting('platega_api_url')
+    return (url.strip().rstrip('/') if isinstance(url, str) else '') or 'https://api.payplatform.cc'
+
+
+def _positive_seconds(value: str | None, default: int) -> int:
+    try:
+        seconds = int(value or 0)
+        return seconds if seconds > 0 and math.isfinite(seconds) else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def get_payment_api_timeouts() -> tuple[int, int]:
+    """Read both limits together for one payment operation."""
+    with get_db() as conn:
+        values = dict(conn.execute(
+            "SELECT key, value FROM settings WHERE key IN "
+            "('payment_api_connect_timeout_seconds', 'payment_api_total_timeout_seconds')"
+        ))
+    connect = _positive_seconds(
+        values.get('payment_api_connect_timeout_seconds'), PAYMENT_API_CONNECT_TIMEOUT_SECONDS,
+    )
+    total = _positive_seconds(
+        values.get('payment_api_total_timeout_seconds'), PAYMENT_API_TOTAL_TIMEOUT_SECONDS,
+    )
+    return min(connect, total), total
 
 
 def is_payment_admin_visible(provider_id: str) -> bool:

@@ -39,13 +39,15 @@ def decimal_json(value):
 
 async def request(provider, operation, order_id, method, url, *, retry=False,
                   headers=None, payload=None, data=None, params=None):
+    timeout = payment_client_timeout()
+
     async def once():
         request_headers = dict(headers or {})
         body = data
         if payload is not None:
             request_headers['Content-Type'] = 'application/json'
             body = decimal_json(payload)
-        async with aiohttp.ClientSession(timeout=payment_client_timeout()) as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.request(method, url, headers=request_headers, data=body,
                                        params=params, allow_redirects=False) as response:
                 retry_after = payment_retry_after(response.headers.get('Retry-After'))
@@ -63,7 +65,7 @@ async def request(provider, operation, order_id, method, url, *, retry=False,
                     raise PaymentApiResponseError('Invalid provider response')
                 return result
     return await run_payment_api_operation(provider=provider, operation=operation,
-                                           order_id=order_id, call=once, retry=retry)
+                                           order_id=order_id, call=once, retry=retry, timeout=timeout)
 
 
 def identifier(value):

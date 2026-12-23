@@ -87,6 +87,7 @@ async def _request(
     operation = str(method).strip()
     if not operation:
         raise ValueError("Crypto Pay method is required")
+    timeout = payment_client_timeout()
 
     async def call() -> Any:
         headers = {
@@ -94,7 +95,7 @@ async def _request(
             "Accept": "application/json",
             "Content-Type": "application/json",
         }
-        async with aiohttp.ClientSession(timeout=payment_client_timeout()) as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 f"{CRYPTOBOT_API_URL}/{operation}",
                 headers=headers,
@@ -141,6 +142,7 @@ async def _request(
         order_id=order_id,
         call=call,
         retry=retry,
+        timeout=timeout,
     )
 
 

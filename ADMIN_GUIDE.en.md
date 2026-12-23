@@ -371,6 +371,10 @@ To connect Platega, contact **@platega_connect_manager** and **make sure to ment
 
 After connecting, enter the **Merchant ID** and **API key** from your account. Leave **Callback URL** in the Platega panel empty: the bot checks payment status itself.
 
+The bot creates and checks Platega payments through `https://api.payplatform.cc`. If Platega support suggests another address, ask **🤖 Yadreno Admin** to change the base URL. Leave out `/v2/transaction/process`. Verify the address with the provider because the bot sends your API key there.
+
+Payment API requests allow 5 seconds to connect and 15 seconds for the entire attempt, including the connection. Ask **🤖 Yadreno Admin** to change either limit. The new limits apply to all built-in payment APIs starting with the next request. Higher limits can mean longer waits during an outage.
+
 **💱 Валюта и курсы (Currency and rates)** shows the current base currency and fixed conversion coefficients. Each coefficient means `1 base currency = X payment currency`. For example, with a USD base, set the RUB, USDT or Stars amount corresponding to `1 USD`. These coefficients serve the relevant payment methods and price previews. Crypto Pay receives the base RUB/USD amount directly and needs no per-coin rate.
 
 RUB is the default base currency. To switch to USD:
