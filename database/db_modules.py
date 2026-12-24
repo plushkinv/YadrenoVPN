@@ -83,6 +83,13 @@ def begin_module_operation(user_id, kind, idempotency_key, fingerprint, request,
             if not conn.execute('SELECT 1 FROM vpn_keys WHERE user_id=? AND id=? AND server_id IS NULL',
                                 (user_id, key_id)).fetchone():
                 raise CoreError('action_unavailable')
+            if not request.get('headless'):
+                # If the process disappears between accepting and executing a
+                # selection, the issuance worker must still settle this receipt.
+                conn.execute("UPDATE key_issuance SET next_at=?, "
+                             "state=CASE WHEN state='stopped' THEN 'manual_required' ELSE state END "
+                             "WHERE key_id=? AND state IN ('manual_required','awaiting_server','stopped')",
+                             (int(time.time()) + 60, key_id))
         operation_id = secrets.token_urlsafe(24)
         conn.execute('INSERT INTO account_operations(id,user_id,kind,idempotency_key,fingerprint,request_json,created_at) '
                      'VALUES(?,?,?,?,?,?,?)', (operation_id, user_id, kind, idempotency_key, fingerprint,

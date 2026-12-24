@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Predplatné je uložené. Nastavenie budeme opakovať najviac hodinu. Nemusíte platiť znova.",
+  "setup.manual_required": "Automatické nastavenie zlyhalo. Skúste predplatné nastaviť ručne alebo kontaktujte podporu.",
+  "setup.awaiting_server": "Vyberte server pre predplatné.",
+  "setup.failed": "Kľúč sa nepodarilo nastaviť",
   "App.1": "K dispozícii je nová verzia rozhrania. ",
   "App.2": "Aktualizovať rozhranie",
   "App.3": "Tento modul stránky nie je dostupný. Skúste to znova neskôr.",

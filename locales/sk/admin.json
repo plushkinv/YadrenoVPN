@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>Kľúč sa nepodarilo nastaviť</b> · {kind}\n\nPoužívateľ — {owner}\nKľúč — #{key_id}\nProgram — {tariff}\nServer — {server}\nPočet pokusov — {count}\nPosledná chyba — <code>{error}</code>",
+  "issuance.profile": "👤 Profil používateľa",
+  "issuance.trial": "Skúšobné obdobie",
+  "issuance.purchase": "Nákup",
   "yadreno_admin.download_original": "⬇️ Stiahnuť originál",
   "backups.authorized.1": "Dostupné iba pre správcu",
   "backups.authorized.2": "Správa nie je dostupná. Otvorte chat s botom.",

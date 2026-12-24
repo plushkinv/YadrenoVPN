@@ -582,7 +582,7 @@ async def key_replace_start_handler(callback: CallbackQuery, state: FSMContext):
 async def _execute_key_replace_or_configure(request: CoreActionRequest) -> None:
     """Run the original configure/replace entry flow after policy resolution."""
     from database.requests import (
-        find_latest_paid_order_for_key,
+        find_key_setup_order_id,
         get_active_servers,
         get_key_details_for_user,
         is_traffic_exhausted,
@@ -616,13 +616,14 @@ async def _execute_key_replace_or_configure(request: CoreActionRequest) -> None:
         await _render_key_action_page(callback, 'key_operation_unavailable', key=key)
         return
     if request.action == 'key.configure.start':
-        paid_order = find_latest_paid_order_for_key(key_id)
-        if paid_order:
+        setup_order = find_key_setup_order_id(key['user_id'], key_id)
+        if setup_order:
             from bot.handlers.user.payments.keys_config import run_new_key_setup_flow
 
             await run_new_key_setup_flow(
                 callback,
-                str(paid_order['order_id']),
+                setup_order,
+                manual=True,
                 state=state,
                 owner_telegram_id=telegram_id,
             )

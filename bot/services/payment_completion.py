@@ -264,11 +264,14 @@ async def _run_key_setup_without_delivery(
         order_id,
         expected_telegram_id=telegram_id,
     )
-    if result.status is NewKeySetupStatus.PROVISIONING:
+    if result.managed or result.status is NewKeySetupStatus.PROVISIONING:
         result = await provision_new_key(
             result,
             expected_telegram_id=telegram_id,
         )
+        if result.notice:
+            from bot.services.key_issuance_delivery import dispatch_pending_notice
+            dispatch_pending_notice(result.key_id, result.notice)
     if result.status is NewKeySetupStatus.READY:
         from bot.services.extension_completion import (
             run_extension_completion_after_key_configured,
@@ -290,6 +293,13 @@ async def _run_key_setup_without_delivery(
                 type(error).__name__,
             )
     return result
+
+
+def _issuance_owns_setup(setup):
+    from database.requests import get_key_issuance, has_silent_key_attachment
+    row = get_key_issuance(setup.key_id, setup.order_id)
+    return bool(row and row['state'] != 'ready' and not has_silent_key_attachment(
+        setup.internal_user_id, setup.key_id, setup.order_id))
 
 
 def _finish_payment_auto_check(order_id: str) -> None:
@@ -530,7 +540,9 @@ async def complete_confirmed_payment(
             key_setup_status=key_setup_status,
             retryable=retryable,
         )
-        if result.ok:
+        if result.ok or (key_setup and key_setup.managed
+                         and key_setup.error_code not in ('key_delivery_failed', 'selection_delivery_failed')
+                         and _issuance_owns_setup(key_setup)):
             _finish_payment_auto_check(normalized_order_id)
         logger.info(
             "Payment completion order=%s source=%s purpose=%s processed_now=%s key_setup=%s retryable=%s",

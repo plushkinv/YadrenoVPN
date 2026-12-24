@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Configurando sua chave</b>\n\n🔑 <b>%key(field=name)%</b>\n\nSua chave foi salva. Não é preciso comprar outra. Tentaremos por até uma hora e enviaremos a chave assim que estiver pronta.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 Minhas chaves",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Início",
+  "page.key_setup_failed.text": "⚠️ <b>Não foi possível configurar a chave</b>\n\n🔑 <b>%key(field=name)%</b>\n\nApós uma hora de tentativas, não conseguimos configurar a chave. Em Minhas chaves, escolha esta chave e toque em Configurar ou fale com o suporte.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 Minhas chaves",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Início",
   "page.access_blocked.text": "⛔ <b>Acesso bloqueado</b>\n\nSua conta está bloqueada. Entre em contato com o suporte.",
   "page.access_blocked.button.btn_back_main": "🈴 Início",
   "page.action_unavailable.text": "⚠️ <b>Ação não disponível</b>\n\nAbra a seção desejada novamente e tente novamente.",

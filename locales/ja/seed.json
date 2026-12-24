@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>キーを設定中です</b>\n\n🔑 <b>%key(field=name)%</b>\n\nキーを保存しました。再購入は不要です。最長1時間再試行し、準備ができ次第キーをお送りします。",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 マイキー",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 ホーム",
+  "page.key_setup_failed.text": "⚠️ <b>キーを設定できませんでした</b>\n\n🔑 <b>%key(field=name)%</b>\n\n1時間再試行しましたが、設定できませんでした。「マイキー」でこのキーを選んで「設定」を押すか、サポートにお問い合わせください。",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 マイキー",
+  "page.key_setup_failed.button.btn_back_main": "🈴 ホーム",
   "page.access_blocked.text": "⛔ <b>アクセスがブロックされました</b>\n\nあなたのアカウントはブロックされました。サポートにお問い合わせください。",
   "page.access_blocked.button.btn_back_main": "🈴 ホーム",
   "page.action_unavailable.text": "⚠️ <b>アクションは利用できません</b>\n\n目的のセクションを再度開き、再試行してください。",

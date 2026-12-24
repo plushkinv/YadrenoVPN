@@ -11,6 +11,20 @@ from bot.services.admin_user_filters import (
 
 USERS_FILTERS = USER_FILTER_LABELS
 
+
+def _profile_callback(user):
+    """Keep the internal account and Telegram selector namespaces distinct."""
+    telegram_id = user.get('telegram_id')
+    return (f'admin_user_view:{telegram_id}' if telegram_id is not None
+            else f"admin_account_view:{user['id']}")
+
+
+def issuance_profile_kb(user):
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=_tr('issuance.profile'), callback_data=_profile_callback(user))
+    ]])
+
+
 def users_menu_kb(stats: Dict[str, int]) -> InlineKeyboardMarkup:
     """
     Main menu of the users section.
@@ -89,11 +103,8 @@ def users_list_kb(users: List[Dict[str, Any]], page: int, total_pages: int, curr
             text=_tr('admin_users.users_list_kb.1'), callback_data='admin_users_reset_filters',
         ))
     for user in users:
-        telegram_id = user.get('telegram_id')
         text = _user_list_button_text(user)
-        destination = (f'admin_user_view:{telegram_id}' if telegram_id is not None
-                       else f"admin_account_view:{user['id']}")
-        builder.row(InlineKeyboardButton(text=text, callback_data=destination))
+        builder.row(InlineKeyboardButton(text=text, callback_data=_profile_callback(user)))
     if total_pages > 1:
         nav_buttons = []
         if page > 0:

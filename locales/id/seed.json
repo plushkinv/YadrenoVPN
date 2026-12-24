@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Menyiapkan kunci Anda</b>\n\n🔑 <b>%key(field=name)%</b>\n\nKunci sudah disimpan. Anda tidak perlu membeli lagi. Kami akan mencoba lagi hingga satu jam dan mengirim kunci saat siap.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 Kunci saya",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Beranda",
+  "page.key_setup_failed.text": "⚠️ <b>Kunci gagal disiapkan</b>\n\n🔑 <b>%key(field=name)%</b>\n\nSetelah satu jam, kunci belum berhasil disiapkan. Buka Kunci saya, pilih kunci ini lalu ketuk Atur atau hubungi dukungan.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 Kunci saya",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Beranda",
   "page.access_blocked.text": "⛔ <b>Akses diblokir</b>\n\nAkun Anda diblokir. Hubungi dukungan.",
   "page.access_blocked.button.btn_back_main": "🈴 Beranda",
   "page.action_unavailable.text": "⚠️ <b>Tindakan tidak tersedia</b>\n\nBuka kembali bagian yang diinginkan dan coba lagi.",

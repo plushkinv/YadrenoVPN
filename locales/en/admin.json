@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>Couldn’t set up your key</b> · {kind}\n\nUser — {owner}\nKey — #{key_id}\nPlan — {tariff}\nServer — {server}\nAttempts — {count}\nLast error — <code>{error}</code>",
+  "issuance.profile": "👤 User profile",
+  "issuance.trial": "Trial",
+  "issuance.purchase": "Purchase",
   "yadreno_admin.download_original": "⬇️ Download original",
   "backups.authorized.1": "Only available to administrators",
   "backups.authorized.2": "Message unavailable. Open a chat with the bot.",

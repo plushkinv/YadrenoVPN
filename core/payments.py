@@ -48,7 +48,10 @@ def order_status(account, order_id):
     if intent.purpose in {'key_purchase', 'key_renewal'}:
         access = ('ready' if key and key.get('server_id') and key.get('panel_email') and key.get('sub_id') and (not entitlement or entitlement['panel_applied'])
                   else 'pending' if intent.status == 'paid' or intent.provider_confirmed_at else 'not_purchased')
+    setup_status = (db.issuance_status(key['id'], intent.order_id)
+                    if key and access == 'pending' and intent.status == 'paid' and db.is_key_active(key) else None)
     return {'order_id': intent.order_id, 'operation_id': operation['id'] if operation else None,
+            **({'setup_status': setup_status} if setup_status else {}),
             'purpose': intent.purpose, 'status': intent.status, 'fulfillment_status': intent.fulfillment_status,
             'provider_confirmed': bool(intent.provider_confirmed_at),
             'can_check': (intent.status == 'pending'

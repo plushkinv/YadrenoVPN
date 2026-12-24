@@ -42,6 +42,8 @@ CORE_EDITOR_PAGE_KEYS = (
     'key_rename_prompt',
     'new_key_server_select',
     'new_key_no_servers',
+    'key_setup_retrying',
+    'key_setup_failed',
     'referral',
     'key_delivery',
     'qr_payment',

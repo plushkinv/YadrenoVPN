@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Setting up your key</b>\n\n🔑 <b>%key(field=name)%</b>\n\nYour key is saved. You do not need to buy another one. We’ll retry for up to an hour and send the key as soon as it’s ready.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 My keys",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Home",
+  "page.key_setup_failed.text": "⚠️ <b>Couldn’t set up your key</b>\n\n🔑 <b>%key(field=name)%</b>\n\nAfter an hour of retries, we couldn’t set up your key. Open My keys, select this key and tap Configure, or contact support.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 My keys",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Home",
   "page.access_blocked.text": "⛔ <b>Access blocked</b>\n\nYour account is blocked. Contact support.",
   "page.access_blocked.button.btn_back_main": "🈴 Home",
   "page.action_unavailable.text": "⚠️ <b>Action not available</b>\n\nOpen the desired section again and try again.",

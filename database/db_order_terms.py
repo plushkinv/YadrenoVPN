@@ -152,6 +152,7 @@ def get_pending_trial_access(*, after_key_id=0, limit=25):
             'SELECT ke.key_id,ke.order_id,k.user_id FROM key_entitlements ke '
             'JOIN vpn_keys k ON k.id=ke.key_id JOIN payments p ON p.order_id=ke.order_id '
             "WHERE p.purpose='trial' AND p.status='paid' AND ke.key_id>? "
+            "AND (k.server_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM key_issuance i WHERE i.key_id=k.id)) "
             "AND NOT EXISTS(SELECT 1 FROM payment_effects e WHERE e.order_id=ke.order_id "
             "AND e.effect_name='panel_access' AND e.status='completed') ORDER BY ke.key_id LIMIT ?",
             (after_key_id, min(100, max(1, int(limit))))) ]

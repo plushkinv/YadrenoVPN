@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Abonelik kaydedildi. Kurulumu bir saat boyunca yeniden deneyeceğiz. Tekrar ödeme yapmanız gerekmez.",
+  "setup.manual_required": "Otomatik kurulum başarısız oldu. Aboneliğinizi elle ayarlayın veya destekle iletişime geçin.",
+  "setup.awaiting_server": "Aboneliğiniz için bir sunucu seçin.",
+  "setup.failed": "Anahtar ayarlanamadı",
   "App.1": "Arayüzün yeni bir sürümü mevcut. ",
   "App.2": "Arayüzü güncelle",
   "App.3": "Bu sayfa modülü mevcut değil. Lütfen daha sonra tekrar deneyin.",

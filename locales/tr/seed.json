@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Anahtarınız ayarlanıyor</b>\n\n🔑 <b>%key(field=name)%</b>\n\nAnahtarınız kaydedildi. Yeni bir anahtar satın almanız gerekmez. Bir saat boyunca tekrar deneyeceğiz ve hazır olunca anahtarınızı göndereceğiz.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 Anahtarlarım",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Ana Sayfa",
+  "page.key_setup_failed.text": "⚠️ <b>Anahtar ayarlanamadı</b>\n\n🔑 <b>%key(field=name)%</b>\n\nBir saat denedik ancak anahtar ayarlanamadı. Anahtarlarım bölümünde bu anahtarı seçip Yapılandır düğmesine dokunun veya destekle iletişime geçin.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 Anahtarlarım",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Ana Sayfa",
   "page.access_blocked.text": "⛔ <b>Erişim engellendi</b>\n\nHesabınız engellendi. Desteğe başvurun.",
   "page.access_blocked.button.btn_back_main": "🈴 Ana Sayfa",
   "page.action_unavailable.text": "⚠️ <b>Eylem kullanılamıyor</b>\n\nİstediğiniz bölümü tekrar açın ve tekrar deneyin.",

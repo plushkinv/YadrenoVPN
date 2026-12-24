@@ -56,6 +56,7 @@ from database.db_modules import *
 from database.db_module_uploads import *
 from database.db_module_webhooks import *
 from database.db_key_operations import *
+from database.db_key_issuance import *
 from database.db_account_actions import *
 from database.db_account_reads import *
 from database.db_account_support import *

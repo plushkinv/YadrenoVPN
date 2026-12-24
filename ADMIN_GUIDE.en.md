@@ -228,6 +228,20 @@ Administrators can:
 
 If a paid plan has one available server, the bot can issue or configure its key automatically. If there are several servers, the user selects one in the bot.
 
+If initial setup fails for a trial or purchased subscription, the bot saves the
+key and tries again about every five minutes for up to one hour. Time spent
+waiting for the customer to choose a server is excluded. The subscription keeps
+its original expiry. The customer does not need to pay again.
+
+On success the bot sends the key in Telegram. If setup still fails after an
+hour, the customer receives instructions and every administrator receives an
+alert with a **👤 Профиль пользователя (User profile)** button, even when payment
+alerts are off. Open the profile, match the key number and check whether the
+server is available for that plan. Once the issue is resolved, ask the customer
+to open **🔑 Мои ключи (My Keys)**, select that key and press **⚙️ Настроить
+(Configure)**. The website and Mini App show the status and setup action in
+subscription details. After the hour ends, each click starts one attempt.
+
 To delete a group, open **Оплаты → Группы тарифов (Payments → Plan groups)**, select the group and confirm **🗑️ Удалить группу (Delete group)**. Its plans and servers move to **Основная (Main)**. Existing keys keep their server, expiry, traffic allowance and device limit. Renewals and plan changes use the main group's plans. Orders placed before deletion keep their purchased terms.
 
 Automatic reset is no longer a bot-wide setting. In a group with first-of-month resets enabled, active keys receive their current plan's allowance again, while usage and notification thresholds are reset. A custom key receives its saved individual allowance. Unlimited keys remain unlimited, but their usage counters also restart. Groups without automatic resets continue accumulating purchased allowances as before.

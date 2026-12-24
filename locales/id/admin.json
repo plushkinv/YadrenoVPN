@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>Kunci gagal disiapkan</b> · {kind}\n\nPengguna — {owner}\nKunci — #{key_id}\nPaket — {tariff}\nServer — {server}\nPercobaan — {count}\nKesalahan terakhir — <code>{error}</code>",
+  "issuance.profile": "👤 Profil pengguna",
+  "issuance.trial": "Uji coba",
+  "issuance.purchase": "Pembelian",
   "yadreno_admin.download_original": "⬇️ Unduh asli",
   "backups.authorized.1": "Hanya tersedia untuk administrator",
   "backups.authorized.2": "Pesan tidak tersedia. Buka obrolan dengan bot.",

@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Đã lưu gói đăng ký. Chúng tôi sẽ thử lại trong tối đa một giờ. Bạn không cần thanh toán lại.",
+  "setup.manual_required": "Thiết lập tự động thất bại. Hãy thử thiết lập thủ công hoặc liên hệ hỗ trợ.",
+  "setup.awaiting_server": "Chọn máy chủ để thiết lập gói đăng ký.",
+  "setup.failed": "Không thể thiết lập khóa",
   "App.1": "Đã có phiên bản mới của giao diện. ",
   "App.2": "Cập nhật giao diện",
   "App.3": "Mô-đun trang này không có sẵn. Vui lòng thử lại sau.",

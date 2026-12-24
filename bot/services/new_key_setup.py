@@ -50,6 +50,10 @@ class NewKeySetupResult:
     error_code: str | None = None
     error: str | None = None
     already_configured: bool = False
+    managed: bool = False
+    explicit_selection: bool = False
+    deferred: bool = False
+    notice: str | None = None
 
     @property
     def retryable(self) -> bool:
@@ -62,6 +66,7 @@ class _SetupContext:
     key: Mapping[str, Any]
     user: Mapping[str, Any]
     servers: tuple[Mapping[str, Any], ...]
+    issuance: dict | None = None
 
 
 def _owned_key(key_id: int, user: Mapping[str, Any]):
@@ -79,6 +84,7 @@ def _failure(
     page_key: str,
     error_code: str,
     error: str | None = None,
+    server_id: int | None = None,
     context: _SetupContext | None = None,
 ) -> NewKeySetupResult:
     return NewKeySetupResult(
@@ -94,6 +100,8 @@ def _failure(
             else None
         ),
         servers=context.servers if context else (),
+        server_id=server_id,
+        managed=bool(context and context.issuance),
         page_key=page_key,
         error_code=error_code,
         error=error,
@@ -158,11 +166,17 @@ def _load_setup_context(
         from bot.services.order_terms import key_servers
         raw_servers = key_servers(key)
     servers = tuple(dict(server) for server in raw_servers)
+    from database.requests import get_key_issuance
+    issuance = get_key_issuance(key_id, normalized_order_id)
+    if issuance and issuance['state'] == 'ready' and not _has_complete_binding(key):
+        # A detached, previously issued key uses the normal reconfiguration flow.
+        issuance = None
     return _SetupContext(
         order=dict(order),
         key=dict(key),
         user=dict(user),
         servers=servers,
+        issuance=issuance,
     )
 
 
@@ -179,6 +193,7 @@ def _result_from_context(
         telegram_id=(int(context.user['telegram_id']) if context.user.get('telegram_id') is not None else None),
         username=str(context.user.get("username") or "") or None,
         servers=context.servers,
+        managed=bool(context.issuance),
         **kwargs,
     )
 
@@ -190,6 +205,7 @@ async def resolve_new_key_setup(
     server_id: int | None = None,
 ) -> NewKeySetupResult:
     """Resolve the next deterministic step without mutating the key or panel."""
+    explicit_selection = server_id is not None
     context = _load_setup_context(
         order_id,
         expected_telegram_id=expected_telegram_id,
@@ -206,20 +222,27 @@ async def resolve_new_key_setup(
             already_configured=True,
         )
 
+    if context.issuance:
+        from database.requests import is_key_active
+        if context.user.get('is_banned') or not is_key_active(context.key):
+            return _failure(order_id, status=NewKeySetupStatus.UNAVAILABLE,
+                            page_key='key_operation_unavailable', error_code='inactive', context=context)
+
+    if server_id is None:
+        from database.requests import get_payment_order_terms
+        terms = get_payment_order_terms(order_id)
+        server_id = terms['tariff'].get('provision_server_id') if terms else None
     if not context.servers:
         return _failure(
             str(context.order["order_id"]),
             status=NewKeySetupStatus.UNAVAILABLE,
             page_key="new_key_no_servers",
             error_code="no_servers",
+            server_id=server_id,
             context=context,
         )
 
     selected_server: Mapping[str, Any] | None = None
-    if server_id is None:
-        from database.requests import get_payment_order_terms
-        terms = get_payment_order_terms(order_id)
-        server_id = terms['tariff'].get('provision_server_id') if terms else None
     if server_id is None:
         if len(context.servers) > 1:
             return _result_from_context(
@@ -243,6 +266,7 @@ async def resolve_new_key_setup(
                 status=NewKeySetupStatus.UNAVAILABLE,
                 page_key="key_operation_unavailable",
                 error_code="server_unavailable",
+                server_id=server_id,
                 context=context,
             )
 
@@ -251,6 +275,7 @@ async def resolve_new_key_setup(
         context,
         NewKeySetupStatus.PROVISIONING,
         server_id=normalized_server_id,
+        explicit_selection=explicit_selection,
         server_name=str(selected_server.get("name") or "") or None,
     )
 
@@ -259,8 +284,14 @@ async def provision_new_key(
     setup: NewKeySetupResult,
     *,
     expected_telegram_id: int | None = None,
+    manual: bool = False,
+    worker: bool = False,
 ) -> NewKeySetupResult:
     """Provision one resolved draft exactly once within the process."""
+    if setup.managed:
+        from bot.services.key_issuance import advance_issuance
+        return await advance_issuance(setup, manual=manual or setup.explicit_selection, worker=worker,
+                                      expected_telegram_id=expected_telegram_id)
     if setup.status is not NewKeySetupStatus.PROVISIONING:
         return setup
     if setup.internal_user_id is None:
@@ -316,6 +347,7 @@ async def _provision_resolved_new_key(
     setup: NewKeySetupResult,
     *,
     existing_key: bool = False,
+    candidate_email: str | None = None,
 ) -> NewKeySetupResult:
     from bot.services.vpn_api import (
         calculate_panel_total_for_key,
@@ -351,14 +383,19 @@ async def _provision_resolved_new_key(
             already_configured=True,
         )
 
-    user = get_user_by_id(int(order["user_id"]))
     from bot.services.order_terms import order_tariff
-    tariff = order_tariff(setup.order_id, int(order.get('tariff_id') or key.get('tariff_id') or 0))
+    from database.requests import get_key_entitlement
+    entitlement = get_key_entitlement(setup.key_id) if candidate_email else None
+    access_order = entitlement['order_id'] if entitlement else setup.order_id
+    if access_order != setup.order_id:
+        existing_key = True
+    tariff_id = key.get('tariff_id') if existing_key else order.get('tariff_id')
+    tariff = order_tariff(access_order, int(tariff_id or key.get('tariff_id') or 0))
     if not user or not tariff:
         raise RuntimeError("New-key owner or tariff is unavailable")
 
     stable_identity = f"payment-key:{setup.order_id}:{setup.key_id}"
-    panel_email = generate_unique_panel_email(
+    panel_email = candidate_email or generate_unique_panel_email(
         user,
         stable_identity=stable_identity,
     )
@@ -394,11 +431,15 @@ async def _provision_resolved_new_key(
         enable=not bool(user.get('is_banned')),
         tg_id=str(setup.telegram_id) if setup.telegram_id is not None else '',
         sub_id=requested_sub_id,
-        **({'expected_sub_id': requested_sub_id} if get_payment_order_terms(setup.order_id) else {}),
+        **({'expected_sub_id': requested_sub_id} if candidate_email or get_payment_order_terms(setup.order_id) else {}),
     )
     ready_count = len(provisioned.attached_inbound_ids)
     effective_sub_id = str(provisioned.sub_id or "").strip()
     if ready_count == 0 or not effective_sub_id:
+        if candidate_email:
+            # Keep the same identity for reconciliation. An inconclusive read
+            # does not prove that the remote client belongs to this order.
+            raise RuntimeError("Panel did not confirm the subscription")
         try:
             await (await get_client(setup.server_id)).delete_client(panel_email)
         except Exception:
@@ -414,6 +455,8 @@ async def _provision_resolved_new_key(
         panel_email=panel_email,
         sub_id=effective_sub_id,
     ):
+        if candidate_email:
+            raise RuntimeError("Failed to persist subscription key configuration")
         try:
             await (await get_client(setup.server_id)).delete_client(panel_email)
         except Exception:
@@ -487,7 +530,7 @@ async def _provision_resolved_new_key(
 
     if sync_stats.get('ok') and not sync_stats.get('errors'):
         from database.requests import complete_key_entitlement_sync
-        complete_key_entitlement_sync(setup.key_id, setup.order_id)
+        complete_key_entitlement_sync(setup.key_id, access_order)
 
     update_payment_key_id(setup.order_id, setup.key_id)
     from bot.services.key_lifecycle import emit_key_lifecycle_event_safe

@@ -574,6 +574,7 @@ def prepare_failed_payment_fulfillment_retry(order_id: str) -> bool:
 
 def get_retryable_confirmed_payment_intents(
     limit: int = 10,
+    *, exclude_issuance: bool = False,
 ) -> list[dict[str, Any]]:
     """Return settled v1 intents whose durable core fulfillment is incomplete."""
     try:
@@ -599,6 +600,8 @@ def get_retryable_confirmed_payment_intents(
                            SELECT 1 FROM payment_effects e WHERE e.order_id=p.order_id
                            AND e.effect_name='panel_access' AND e.status='completed'))))
               AND (ppo.id IS NOT NULL OR p.payment_type IN ('promo_free', 'balance'))
+              AND (?=0 OR p.status<>'paid' OR NOT EXISTS (
+                  SELECT 1 FROM key_issuance i WHERE i.order_id=p.order_id AND i.state<>'ready'))
               AND NOT EXISTS (
                     SELECT 1
                     FROM payment_auto_checks pac
@@ -608,7 +611,7 @@ def get_retryable_confirmed_payment_intents(
             ORDER BY p.provider_confirmed_at ASC, p.id ASC
             LIMIT ?
             """,
-            (normalized_limit,),
+            (int(exclude_issuance), normalized_limit),
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -852,6 +855,8 @@ def fulfill_key_purchase_once(
         )
         set_custom_key_overrides_with_conn(conn, key_id, custom_tariff or {})
         _save_entitlement_with_conn(conn, key_id, terms)
+        from .db_key_issuance import enqueue_issuance
+        enqueue_issuance(conn, key_id, order_id)
         payload = {'tariff_id': int(tariff_id), 'key_id': key_id}
         conn.execute(
             """

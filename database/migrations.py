@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 139
+LATEST_VERSION = 140
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2268,9 +2268,53 @@ def migration_139(conn: sqlite3.Connection) -> None:
     ))
 
 
+def migration_140(conn: sqlite3.Connection) -> None:
+    """Track only the initial issuance of a purchased or trial subscription."""
+    from .db_language import get_installation_language
+
+    conn.execute("""CREATE TABLE IF NOT EXISTS key_issuance (
+        key_id INTEGER PRIMARY KEY REFERENCES vpn_keys(id) ON DELETE CASCADE,
+        order_id TEXT NOT NULL UNIQUE REFERENCES payments(order_id) ON DELETE CASCADE,
+        state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN
+            ('pending','awaiting_server','retrying','manual_required','ready','stopped')),
+        server_id INTEGER, candidate_email TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+        started_at INTEGER, deadline INTEGER, remaining INTEGER, next_at INTEGER,
+        last_error TEXT, notice TEXT, recipient INTEGER, notice_at INTEGER,
+        notified TEXT NOT NULL DEFAULT '{}'
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS key_issuance_due ON key_issuance(next_at) WHERE next_at IS NOT NULL")
+    conn.execute("CREATE INDEX IF NOT EXISTS key_issuance_notice ON key_issuance(notice_at) WHERE notice_at IS NOT NULL")
+    # Adopt unfinished entitlements only. Never infer issuance from an old audit
+    # entry or from a previously delivered subscription detached by server removal.
+    conn.execute("""INSERT OR IGNORE INTO key_issuance(key_id,order_id,next_at,server_id)
+        SELECT k.id,p.order_id,0,(
+            SELECT json_extract(a.request_json,'$.inputs.server_id') FROM account_operations a
+            WHERE a.kind='key.configure' AND a.result_json IS NULL AND a.user_id=k.user_id
+              AND json_valid(a.request_json)
+              AND json_extract(a.request_json,'$.inputs.key_id')=k.id LIMIT 1)
+        FROM key_entitlements e JOIN vpn_keys k ON k.id=e.key_id
+        JOIN payments p ON p.vpn_key_id=k.id AND p.user_id=k.user_id
+        JOIN payment_order_terms t ON t.order_id=p.order_id
+        WHERE p.intent_version=1 AND p.purpose IN ('key_purchase','trial') AND p.status='paid'
+          AND k.server_id IS NULL AND NOT EXISTS (
+              SELECT 1 FROM payment_effects x WHERE x.order_id IN (p.order_id,e.order_id)
+              AND x.effect_name='panel_access' AND x.status='completed')
+          AND NOT EXISTS (SELECT 1 FROM core_events c WHERE c.event_name='key.delivered'
+              AND c.source_id=p.order_id)""")
+    language = get_installation_language(conn=conn)
+    template = dict(_BASELINE_PAGE_BUTTONS_V134)['key_operation_failed']
+    for key in ('key_setup_retrying', 'key_setup_failed'):
+        buttons = json.loads(template)
+        for button in buttons:
+            button['label'] = seed_text(f"page.{key}.button.{button['id']}", language)
+        conn.execute("INSERT OR IGNORE INTO pages(page_key,text_default,buttons_default,page_kind) "
+                     "VALUES (?,?,?,'core')", (key, seed_text(f'page.{key}.text', language),
+                                               json.dumps(buttons, ensure_ascii=False)))
+
+
 MIGRATIONS = {
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
-    139: migration_139,
+    139: migration_139, 140: migration_140,
 }
 
 

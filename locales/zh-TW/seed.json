@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>正在設定金鑰</b>\n\n🔑 <b>%key(field=name)%</b>\n\n金鑰已儲存，無需再次購買。我們會在一小時內重試，設定完成後立即傳送金鑰。",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 我的金鑰",
+  "page.key_setup_retrying.button.btn_back_main": "🈴首頁",
+  "page.key_setup_failed.text": "⚠️ <b>金鑰設定失敗</b>\n\n🔑 <b>%key(field=name)%</b>\n\n重試一小時後仍未成功。請在「我的金鑰」中選取此金鑰，按「設定」，或聯絡客服。",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 我的金鑰",
+  "page.key_setup_failed.button.btn_back_main": "🈴首頁",
   "page.access_blocked.text": "⛔ <b>存取已封鎖</b>\n\n您的帳號已被封鎖，請聯絡客服。",
   "page.access_blocked.button.btn_back_main": "🈴首頁",
   "page.action_unavailable.text": "⚠️ <b>操作不可用</b>\n\n再次開啟所需部分並重試。",

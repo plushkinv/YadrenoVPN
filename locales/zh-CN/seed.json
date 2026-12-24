@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>正在配置密钥</b>\n\n🔑 <b>%key(field=name)%</b>\n\n密钥已保存，无需再次购买。我们会在一小时内重试，配置完成后立即发送密钥。",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 我的密钥",
+  "page.key_setup_retrying.button.btn_back_main": "🈴首页",
+  "page.key_setup_failed.text": "⚠️ <b>密钥配置失败</b>\n\n🔑 <b>%key(field=name)%</b>\n\n重试一小时后仍未成功。请在“我的密钥”中选择此密钥，点击“配置”，或联系客服。",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 我的密钥",
+  "page.key_setup_failed.button.btn_back_main": "🈴首页",
   "page.access_blocked.text": "⛔ <b>访问已被封禁</b>\n\n您的账户已被封禁。请联系支持人员。",
   "page.access_blocked.button.btn_back_main": "🈴首页",
   "page.action_unavailable.text": "⚠️ <b>操作不可用</b>\n\n再次打开所需部分并重试。",

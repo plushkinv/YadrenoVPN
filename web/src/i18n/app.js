@@ -553,6 +553,12 @@ const errors = {
   get action_unavailable() {
     return _tr('app.action_unavailable');
   },
+  get key_configuration_failed() {
+    return _tr('setup.failed');
+  },
+  get server_unavailable() {
+    return _tr('app.panel_unavailable');
+  },
   get network_unavailable() {
     return appText.unavailable;
   },
@@ -569,6 +575,12 @@ const errors = {
 export function errorText(error) {
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
   return errors[code] ?? appText.requestFailed;
+}
+export function setupCaption(status) {
+  if (status === 'retrying') return _tr('setup.retrying');
+  if (status === 'manual_required') return _tr('setup.manual_required');
+  if (status === 'awaiting_server') return _tr('setup.awaiting_server');
+  return '';
 }
 export function paymentMethodName(id, label) {
   if (label?.trim()) return label.trim();

@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>金鑰設定失敗</b> · {kind}\n\n使用者 — {owner}\n金鑰 — #{key_id}\n方案 — {tariff}\n伺服器 — {server}\n嘗試次數 — {count}\n上次錯誤 — <code>{error}</code>",
+  "issuance.profile": "👤 使用者資料",
+  "issuance.trial": "試用",
+  "issuance.purchase": "購買",
   "yadreno_admin.download_original": "⬇️ 下載原圖",
   "backups.authorized.1": "僅管理員可用",
   "backups.authorized.2": "訊息不可用。開啟與機器人的聊天。",

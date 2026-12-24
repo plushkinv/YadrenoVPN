@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>Не удалось настроить ключ</b> · {kind}\n\nПользователь — {owner}\nКлюч — #{key_id}\nТариф — {tariff}\nСервер — {server}\nПопыток — {count}\nПоследняя ошибка — <code>{error}</code>",
+  "issuance.profile": "👤 Профиль пользователя",
+  "issuance.trial": "Пробный период",
+  "issuance.purchase": "Покупка",
   "yadreno_admin.download_original": "⬇️ Скачать оригинал",
   "backups.authorized.1": "Доступно только администратору",
   "backups.authorized.2": "Сообщение недоступно. Откройте чат с ботом.",

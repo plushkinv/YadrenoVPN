@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Subscription saved. We’ll retry setup for up to one hour. No further payment is needed.",
+  "setup.manual_required": "Automatic setup failed. Try configuring your subscription manually or contact support.",
+  "setup.awaiting_server": "Select a server to set up your subscription.",
+  "setup.failed": "Couldn’t set up your key",
   "App.1": "A new version of the interface is available. ",
   "App.2": "Update interface",
   "App.3": "This page module is not available. Please try again later.",

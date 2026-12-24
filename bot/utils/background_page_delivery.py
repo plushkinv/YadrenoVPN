@@ -33,7 +33,7 @@ async def send_background_page(
                 render_context.get("order_id"),
             )
             return None
-        return await send_media_or_text(
+        message = await send_media_or_text(
             bot,
             chat_id=int(telegram_id),
             text=prepared.text,
@@ -41,6 +41,10 @@ async def send_background_page(
             media_type=prepared.media_type,
             reply_markup=prepared.reply_markup,
         )
+        if message is not None and page_key in ('key_setup_retrying', 'key_setup_failed'):
+            from bot.utils.page_renderer import _remember_prepared_page_context
+            _remember_prepared_page_context(message, prepared, message)
+        return message
     except Exception as error:
         if is_bot_blocked_error(error):
             mark_user_bot_blocked(int(telegram_id))

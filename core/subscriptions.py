@@ -38,7 +38,9 @@ async def summary(account, key_id):
                 if decision['decision'] != 'continue':
                     allowed, reason = False, 'action_unavailable'
             actions[name] = {'allowed': allowed, 'reason': reason}
+    setup_status = db.issuance_status(key_id) if not configured and active else None
     return {'id': key_id, 'name': key.get('custom_name'), 'tariff_id': key.get('tariff_id'),
+            **({'setup_status': setup_status} if setup_status else {}),
             'tariff_name': key.get('tariff_name'),
             'server_id': key.get('server_id'), 'server_name': key.get('server_name'),
             'expires_at': key.get('expires_at'), 'created_at': key.get('created_at'),

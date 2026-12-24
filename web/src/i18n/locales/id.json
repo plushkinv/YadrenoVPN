@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Langganan tersimpan. Kami akan mencoba lagi hingga satu jam. Tidak perlu membayar lagi.",
+  "setup.manual_required": "Penyiapan otomatis gagal. Coba atur langganan secara manual atau hubungi dukungan.",
+  "setup.awaiting_server": "Pilih server untuk menyiapkan langganan.",
+  "setup.failed": "Kunci gagal disiapkan",
   "App.1": "Versi antarmuka baru telah tersedia. ",
   "App.2": "Perbarui antarmuka",
   "App.3": "Modul halaman ini tidak tersedia. Silakan coba lagi nanti.",

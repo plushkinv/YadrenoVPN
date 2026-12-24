@@ -50,7 +50,7 @@ export function subscriptionView(item) {
     ? Math.ceil((new Date(item.expires_at).getTime() - Date.now()) / 86400000)
     : null;
   const state =
-    item.access_status === 'pending'
+    item.access_status === 'pending' && !['awaiting_server', 'manual_required'].includes(item.setup_status)
       ? 'pending'
       : item.state === 'unconfigured'
         ? 'unconfigured'

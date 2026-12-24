@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>تعذر إعداد المفتاح</b> · {kind}\n\nالمستخدم — {owner}\nالمفتاح — #{key_id}\nالباقة — {tariff}\nالخادم — {server}\nالمحاولات — {count}\nآخر خطأ — <code>{error}</code>",
+  "issuance.profile": "👤 ملف المستخدم",
+  "issuance.trial": "تجربة",
+  "issuance.purchase": "شراء",
   "yadreno_admin.download_original": "⬇️ تنزيل الصورة الأصلية",
   "backups.authorized.1": "متاح فقط للمسؤول",
   "backups.authorized.2": "الرسالة غير متاحة. افتح محادثة مع الروبوت.",

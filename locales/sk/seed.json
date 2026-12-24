@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Nastavujeme váš kľúč</b>\n\n🔑 <b>%key(field=name)%</b>\n\nKľúč je uložený. Nemusíte kupovať ďalší. Budeme to skúšať najviac hodinu a kľúč vám pošleme, keď bude pripravený.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 Moje kľúče",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Domov",
+  "page.key_setup_failed.text": "⚠️ <b>Kľúč sa nepodarilo nastaviť</b>\n\n🔑 <b>%key(field=name)%</b>\n\nAni po hodine sa kľúč nepodarilo nastaviť. V časti Moje kľúče vyberte tento kľúč a stlačte Nastaviť alebo kontaktujte podporu.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 Moje kľúče",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Domov",
   "page.access_blocked.text": "⛔ <b>Prístup zablokovaný</b>\n\nVáš účet je zablokovaný. Kontaktujte podporu.",
   "page.access_blocked.button.btn_back_main": "🈴 Domov",
   "page.action_unavailable.text": "⚠️ <b>Akcia nie je k dispozícii</b>\n\nZnova otvorte požadovanú sekciu a skúste to znova.",

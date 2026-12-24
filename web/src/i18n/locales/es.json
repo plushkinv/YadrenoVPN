@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Suscripción guardada. Reintentaremos la configuración durante una hora. No necesitas volver a pagar.",
+  "setup.manual_required": "Falló la configuración automática. Configura la suscripción manualmente o contacta con soporte.",
+  "setup.awaiting_server": "Elige un servidor para configurar la suscripción.",
+  "setup.failed": "No se pudo configurar la clave",
   "App.1": "Una nueva versión de la interfaz está disponible. ",
   "App.2": "Actualizar interfaz",
   "App.3": "Este módulo de página no está disponible. Inténtelo de nuevo más tarde.",

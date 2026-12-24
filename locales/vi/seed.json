@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>Đang thiết lập khóa</b>\n\n🔑 <b>%key(field=name)%</b>\n\nĐã lưu khóa. Bạn không cần mua khóa khác. Chúng tôi sẽ thử lại trong tối đa một giờ và gửi khóa ngay khi sẵn sàng.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 Khóa của tôi",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 Trang chủ",
+  "page.key_setup_failed.text": "⚠️ <b>Không thể thiết lập khóa</b>\n\n🔑 <b>%key(field=name)%</b>\n\nSau một giờ, chúng tôi vẫn chưa thể thiết lập khóa. Mở Khóa của tôi, chọn khóa này và nhấn Thiết lập hoặc liên hệ hỗ trợ.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 Khóa của tôi",
+  "page.key_setup_failed.button.btn_back_main": "🈴 Trang chủ",
   "page.access_blocked.text": "⛔ <b>Truy cập bị chặn</b>\n\nTài khoản của bạn bị chặn. Liên hệ hỗ trợ.",
   "page.access_blocked.button.btn_back_main": "🈴 Trang chủ",
   "page.action_unavailable.text": "⚠️ <b>Thao tác không khả dụng</b>\n\nHãy mở lại mục cần dùng và thử lại.",

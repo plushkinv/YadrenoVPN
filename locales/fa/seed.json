@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>در حال تنظیم کلید شما</b>\n\n🔑 <b>%key(field=name)%</b>\n\nکلید ذخیره شد. نیازی به خرید دوباره نیست. تا یک ساعت دوباره تلاش می‌کنیم و به محض آماده شدن کلید را می‌فرستیم.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 کلیدهای من",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 خانه",
+  "page.key_setup_failed.text": "⚠️ <b>تنظیم کلید انجام نشد</b>\n\n🔑 <b>%key(field=name)%</b>\n\nپس از یک ساعت تلاش، تنظیم کلید انجام نشد. در بخش کلیدهای من این کلید را انتخاب کنید و روی تنظیم بزنید یا با پشتیبانی تماس بگیرید.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 کلیدهای من",
+  "page.key_setup_failed.button.btn_back_main": "🈴 خانه",
   "page.access_blocked.text": "⛔ <b>دسترسی مسدود شده است</b>\n\nحساب شما مسدود شده است. با پشتیبانی تماس بگیرید.",
   "page.access_blocked.button.btn_back_main": "🈴 خانه",
   "page.action_unavailable.text": "⚠️ <b>این عملیات در دسترس نیست</b>\n\nبخش مورد نظر را دوباره باز کنید و مجدداً تلاش کنید.",

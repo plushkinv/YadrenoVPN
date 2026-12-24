@@ -83,6 +83,8 @@ def _create_trial_history_with_conn(
     from .db_order_terms import _order_terms_binding, _save_order_terms_with_conn, _save_entitlement_with_conn
     _save_order_terms_with_conn(conn, order_id, tariff_id, base_currency)
     _save_entitlement_with_conn(conn, vpn_key_id, _order_terms_binding(conn, order_id))
+    from .db_key_issuance import enqueue_issuance
+    enqueue_issuance(conn, vpn_key_id, order_id)
     return payment_id, order_id
 
 

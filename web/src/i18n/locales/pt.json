@@ -1,4 +1,8 @@
 {
+  "setup.retrying": "Assinatura salva. Tentaremos configurar por até uma hora. Não é preciso pagar novamente.",
+  "setup.manual_required": "A configuração automática falhou. Configure a assinatura manualmente ou fale com o suporte.",
+  "setup.awaiting_server": "Escolha um servidor para configurar a assinatura.",
+  "setup.failed": "Não foi possível configurar a chave",
   "App.1": "Uma nova versão da interface está disponível. ",
   "App.2": "Atualizar interface",
   "App.3": "Este módulo de página não está disponível. Por favor, tente novamente mais tarde.",

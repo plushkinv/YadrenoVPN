@@ -7,7 +7,7 @@ import { PageHeading, Button, Dialog } from '../components/Ui.js';
 import { Field, Failure, Resource } from '../components/Forms.js';
 import { useApp, useAction, useBack, useResource } from '../runtime/context.js';
 import { money, paymentMoney } from '../runtime/format.js';
-import { appText as t, paymentMethodName } from '../i18n/app.js';
+import { appText as t, paymentMethodName, setupCaption } from '../i18n/app.js';
 import { ru } from '../i18n/ru.js';
 import { Purchase } from './Purchase.js';
 import { SubscriptionHosts } from '../components/SubscriptionHosts.js';
@@ -365,10 +365,12 @@ export function OrderStatus() {
       const canCheck = order.can_check ?? !(ready || (paid && order.purpose === 'balance_topup'));
       const canceled = order.status === 'canceled';
       const closed = canceled && !canCheck;
+      const setup = paid && !ready && setupCaption(order.setup_status);
+      const manual = !!setup && order.setup_status === 'manual_required';
       const title = ready
         ? t.ready
         : paid
-          ? order.purpose === 'balance_topup'
+          ? (setup || order.purpose === 'balance_topup')
             ? t.paid
             : t.issuing
           : confirmed
@@ -416,7 +418,7 @@ export function OrderStatus() {
                       : 'refused'),
               'aria-hidden': 'true',
             },
-            ready || (paid && order.purpose === 'balance_topup')
+            setup || ready || (paid && order.purpose === 'balance_topup')
               ? el(CircleCheck, { size: 32 })
               : confirmed
                 ? el(LoaderCircle, { size: 32 })
@@ -431,7 +433,7 @@ export function OrderStatus() {
             el(
               'p',
               null,
-              ready
+              setup || (ready
                 ? ru.paymentReadyCaption
                 : confirmed && order.purpose !== 'balance_topup'
                   ? ru.paymentIssuingCaption
@@ -441,7 +443,7 @@ export function OrderStatus() {
                       ? t.paymentReturn
                       : confirmed
                         ? t.paid
-                        : ru.paymentRefusedCaption
+                        : ru.paymentRefusedCaption)
             )
           ),
           el(
@@ -512,7 +514,10 @@ export function OrderStatus() {
                 },
                 t.pay
               ),
-            canCheck &&
+            setup && order.subscription_id &&
+              el(Button, { onClick: () => navigate('subscription/' + order.subscription_id) },
+                manual || order.setup_status === 'awaiting_server' ? t.configure : t.details),
+            canCheck && !setup &&
               el(
                 Button,
                 {

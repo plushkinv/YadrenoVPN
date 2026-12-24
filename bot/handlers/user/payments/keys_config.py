@@ -169,6 +169,16 @@ def _silent_background_result(target, result):
     return replace(result, status=NewKeySetupStatus.RETRYABLE_FAILURE, error_code='key_operation_pending')
 
 
+def _delivery_failure(result, stage, error=None):
+    if result.managed and result.telegram_id:
+        from database.requests import record_issuance_notice
+        record_issuance_notice(result.key_id, None, result.telegram_id, 'not_sent', role=stage)
+    return replace(result, status=NewKeySetupStatus.RETRYABLE_FAILURE,
+                   page_key='key_delivery_failed' if error else 'key_operation_failed',
+                   error_code='key_delivery_failed' if stage == 'ready' else 'selection_delivery_failed',
+                   error=str(error) if error else None)
+
+
 async def run_new_key_setup_flow(
     target: Any,
     order_id: str,
@@ -178,6 +188,8 @@ async def run_new_key_setup_flow(
     owner_username: str | None = None,
     server_id: int | None = None,
     force_new: bool = False,
+    manual: bool = False,
+    _notice_delivery: str | None = None,
 ) -> NewKeySetupResult:
     """Render and execute one step using the same domain service for every source."""
     expected_telegram_id = owner_telegram_id
@@ -194,6 +206,43 @@ async def run_new_key_setup_flow(
     silent = _silent_background_result(target, result)
     if silent is not None:
         return silent
+    if _notice_delivery and result.status is not (
+            NewKeySetupStatus.READY if _notice_delivery == 'ready' else NewKeySetupStatus.AWAITING_SERVER):
+        return result
+    if result.managed and not _notice_delivery:
+        from database.requests import get_key_issuance
+        from bot.services.key_issuance_delivery import deliver_issuance_notice
+
+        row = get_key_issuance(result.key_id, result.order_id)
+        progress = None
+        if (result.status is NewKeySetupStatus.PROVISIONING and row
+                and (manual or row['state'] == 'pending')):
+            progress = await _render_key_flow_page(
+                target, 'key_progress', context=_base_context(result), force_new=force_new)
+        result = await provision_new_key(result, expected_telegram_id=expected_telegram_id, manual=manual)
+        if result.notice:
+            await _clear_state(state)
+            await deliver_issuance_notice(getattr(target, 'bot', None), result.key_id, result.notice,
+                                           anchor=progress, target=target, force_new=force_new)
+            return result
+        if result.deferred and (isinstance(target, BackgroundKeyFlowTarget)
+                                or result.status is NewKeySetupStatus.READY):
+            from database.requests import take_setup_delivery_retry
+            stages = {NewKeySetupStatus.READY: 'ready', NewKeySetupStatus.AWAITING_SERVER: 'select'}
+            if (not result.telegram_id or result.status not in stages or not take_setup_delivery_retry(
+                    result.key_id, result.telegram_id, stages[result.status])):
+                return result
+        if result.status is NewKeySetupStatus.READY:
+            target = _target_with_message(target, progress, from_user=_owner_user_stub(result.telegram_id, result.username))
+        elif result.status is not NewKeySetupStatus.AWAITING_SERVER:
+            from bot.utils.key_pages import build_key_page_context
+            from database.requests import get_key_details_for_account
+            key = get_key_details_for_account(result.key_id, result.internal_user_id) if result.key_id else None
+            await _clear_state(state)
+            await _render_key_flow_page(target, result.page_key or 'key_operation_failed',
+                                        context={**_base_context(result), **(build_key_page_context(key) if key else {})},
+                                        force_new=force_new and not progress)
+            return result
     await _update_state(
         state,
         new_key_order_id=result.order_id,
@@ -220,12 +269,7 @@ async def run_new_key_setup_flow(
             force_new=force_new,
         )
         if isinstance(target, BackgroundKeyFlowTarget) and rendered is None:
-            return replace(
-                result,
-                status=NewKeySetupStatus.RETRYABLE_FAILURE,
-                page_key="key_operation_failed",
-                error_code="selection_delivery_failed",
-            )
+            return _delivery_failure(result, 'select')
         return result
 
     if result.status is NewKeySetupStatus.PROVISIONING:
@@ -277,12 +321,7 @@ async def run_new_key_setup_flow(
                 context=_base_context(result),
             )
             if anchor is None:
-                return replace(
-                    result,
-                    status=NewKeySetupStatus.RETRYABLE_FAILURE,
-                    page_key="key_operation_failed",
-                    error_code="key_delivery_failed",
-                )
+                return _delivery_failure(result, 'ready')
             delivery_target = _target_with_message(target, anchor)
         if _target_message(delivery_target) is not None:
             from bot.utils.key_sender import KeyDeliveryError, send_key_with_qr
@@ -302,13 +341,7 @@ async def run_new_key_setup_flow(
                     result.key_id,
                     error,
                 )
-                return replace(
-                    result,
-                    status=NewKeySetupStatus.RETRYABLE_FAILURE,
-                    page_key="key_delivery_failed",
-                    error_code="key_delivery_failed",
-                    error=str(error),
-                )
+                return _delivery_failure(result, 'ready', error)
             try:
                 from bot.handlers.user.subscription_hosts import (
                     offer_default_subscription_host,
@@ -392,6 +425,7 @@ async def process_new_key_server_selection(
     await run_new_key_setup_flow(
         callback,
         order_id,
+        manual=True,
         state=state,
         owner_telegram_id=callback.from_user.id,
         server_id=server_id,

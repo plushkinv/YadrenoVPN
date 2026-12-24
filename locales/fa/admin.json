@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>تنظیم کلید انجام نشد</b> · {kind}\n\nکاربر — {owner}\nکلید — #{key_id}\nطرح — {tariff}\nسرور — {server}\nتعداد تلاش‌ها — {count}\nآخرین خطا — <code>{error}</code>",
+  "issuance.profile": "👤 نمایه کاربر",
+  "issuance.trial": "آزمایشی",
+  "issuance.purchase": "خرید",
   "yadreno_admin.download_original": "⬇️ دانلود نسخهٔ اصلی",
   "backups.authorized.1": "فقط برای مدیر در دسترس است",
   "backups.authorized.2": "پیام در دسترس نیست. گفتگوی خود با ربات را باز کنید.",

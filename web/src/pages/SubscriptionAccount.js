@@ -8,7 +8,7 @@ import { Empty, Failure, Field, Form, Resource } from '../components/Forms.js';
 import { Home } from './Home.js';
 import { Subscriptions } from './Subscriptions.js';
 import { Connect } from './Connect.js';
-import { appText as t } from '../i18n/app.js';
+import { appText as t, errorText, setupCaption } from '../i18n/app.js';
 import { ru } from '../i18n/ru.js';
 import { useAction, useApp, useBack, useResource } from '../runtime/context.js';
 import { clients } from '../runtime/environment.js';
@@ -203,6 +203,9 @@ export function SubscriptionDetails() {
   const [name, setName] = localState('');
   const [server, setServer] = localState();
   const [key, setKey] = localState(mutationKey);
+  const setupAction = ['manual_required', 'awaiting_server'].includes(state.data?.setup_status)
+    && state.data.actions['key.configure.start']?.allowed;
+  const management = setupAction ? ['rename', 'replace'] : ['rename', 'configure', 'replace'];
   function start(next) {
     setEdit(next);
     setKey(mutationKey());
@@ -218,12 +221,26 @@ export function SubscriptionDetails() {
           : edit === 'configure' || edit === 'replace'
             ? { server_id: server }
             : {};
-      const result = await api.request(
-        `/subscriptions/${encodeURIComponent(param)}/${edit}`,
-        'POST',
-        payload,
-        key
-      );
+      let result;
+      try {
+        result = await api.request(
+          `/subscriptions/${encodeURIComponent(param)}/${edit}`,
+          'POST',
+          payload,
+          key
+        );
+      } catch (error) {
+        if (edit === 'configure' && error.code === 'key_operation_pending') {
+          setEdit(null);
+          state.retry();
+          return;
+        }
+        if (edit === 'configure' && ['key_configuration_failed', 'server_unavailable'].includes(error.code)) {
+          setKey(mutationKey());
+          state.retry();
+        }
+        throw error;
+      }
       setEdit(null);
       refresh();
       navigate(edit === 'delete' ? 'subscriptions' : 'operation/' + encodeURIComponent(result.operation_id));
@@ -263,6 +280,12 @@ export function SubscriptionDetails() {
                 t.connect,
                 el(ArrowUpRight, { size: 20, 'aria-hidden': 'true' })
               ),
+            setupCaption(item.setup_status) &&
+              el('p', { role: 'status', 'data-ui': 'subscription.setup' }, setupCaption(item.setup_status)),
+            setupAction &&
+              el(Button, { className: 'wide', onClick: () => start('configure') }, t.configure),
+            item.setup_status &&
+              el(Button, { tone: 'secondary', onClick: state.retry }, t.refresh),
             item.actions['key.renew.start']?.allowed &&
               el(
                 Button,
@@ -289,13 +312,13 @@ export function SubscriptionDetails() {
         el(
           'div',
           { className: 'stack' },
-          ['rename', 'configure', 'replace'].some(
+          management.some(
             (verb) => item.actions['key.' + verb + '.start']?.allowed
           ) &&
             el(
               'section',
               { className: 'panel row-group' },
-              ['rename', 'configure', 'replace']
+              management
                 .filter((verb) => item.actions['key.' + verb + '.start']?.allowed)
                 .map((verb) => {
                   const Icon = { rename: Pencil, configure: Settings2, replace: RefreshCw }[verb];
@@ -348,7 +371,8 @@ export function SubscriptionDetails() {
         },
         el(
           Form,
-          { onSubmit: mutate, busy: action.busy, submit: t[edit] },
+          { onSubmit: mutate, busy: action.busy, submit: t[edit],
+            submitDisabled: edit === 'configure' && !server },
           edit === 'rename' &&
             el(
               Field,
@@ -360,7 +384,9 @@ export function SubscriptionDetails() {
                 onInput: (e) => setName(e.target.value),
               })
             ),
-          (edit === 'configure' || edit === 'replace') &&
+          edit === 'configure' && !state.data?.servers.length &&
+            el('p', { role: 'status' }, errorText({ code: 'panel_unavailable' })),
+          (edit === 'replace' || (edit === 'configure' && state.data?.servers.length > 0)) &&
             el(
               Field,
               { label: t.server },

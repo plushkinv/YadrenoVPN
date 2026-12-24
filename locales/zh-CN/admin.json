@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>密钥配置失败</b> · {kind}\n\n用户 — {owner}\n密钥 — #{key_id}\n套餐 — {tariff}\n服务器 — {server}\n尝试次数 — {count}\n上次错误 — <code>{error}</code>",
+  "issuance.profile": "👤 用户资料",
+  "issuance.trial": "试用",
+  "issuance.purchase": "购买",
   "yadreno_admin.download_original": "⬇️ 下载原图",
   "backups.authorized.1": "仅管理员可用",
   "backups.authorized.2": "消息不可用。打开与机器人的聊天。",

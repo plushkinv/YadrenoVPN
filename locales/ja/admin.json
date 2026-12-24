@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>キーを設定できませんでした</b> · {kind}\n\nユーザー — {owner}\nキー — #{key_id}\nプラン — {tariff}\nサーバー — {server}\n試行回数 — {count}\n最後のエラー — <code>{error}</code>",
+  "issuance.profile": "👤 ユーザープロフィール",
+  "issuance.trial": "お試し",
+  "issuance.purchase": "購入",
   "yadreno_admin.download_original": "⬇️ オリジナルをダウンロード",
   "backups.authorized.1": "管理者のみが利用可能",
   "backups.authorized.2": "メッセージを利用できません。ボットとのチャットを開いてください。",

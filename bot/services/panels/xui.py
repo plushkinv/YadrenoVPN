@@ -1106,7 +1106,7 @@ class XUIClient(BaseVPNClient):
                 return cls._int(payload.get(key))
         return None
 
-    async def _get_client_record(self, email: str) -> Optional[Dict[str, Any]]:
+    async def _get_client_record(self, email: str, *, confirm_absence=False) -> Optional[Dict[str, Any]]:
         endpoint = f"/panel/api/clients/get/{urllib.parse.quote(email, safe='')}"
         try:
             payload = await self._request("GET", endpoint, retry=False)
@@ -1114,6 +1114,10 @@ class XUIClient(BaseVPNClient):
             if self._is_expected_missing_client_lookup(exc):
                 return None
             raise
+        if confirm_absence and not isinstance(payload.get('obj'), dict):
+            if payload.get('success') is not True or 'obj' not in payload or payload['obj'] is not None:
+                raise PanelRequestError(PanelErrorKind.INVALID_RESPONSE, endpoint=endpoint,
+                                        detail='client absence not confirmed')
         return payload.get("obj") if isinstance(payload.get("obj"), dict) else None
 
     async def _list_client_rows(self) -> List[Dict[str, Any]]:

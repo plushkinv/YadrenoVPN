@@ -78,7 +78,7 @@ async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checke
                         from bot.services.key_replacement import replace_key
                         result = await replace_key(actor, operation, key)
                     elif action == 'configure':
-                        result = await _configure_key(actor, operation, key)
+                        result = await _configure_key(actor, operation, key, direct=not _locked and not _recovery)
                     elif action == 'delete':
                         from bot.services.key_deletion import delete_key
                         result = await delete_key(actor, operation, key)
@@ -117,15 +117,19 @@ async def mutate_key(account, action, inputs, idempotency_key, *, _policy_checke
                     raise CoreError('key_operation_pending', retryable=True, operation_id=operation['id']) from None
 
 
-async def _configure_key(actor, operation, key):
+async def _configure_key(actor, operation, key, *, direct=False):
     """Keep the original setup order separate from the current access terms."""
     request = operation['request']
     inputs = request['inputs']
     attaching = 'attach_order_id' in request
+    issuance = db.get_key_issuance(key['id'])
+    initial = not attaching and issuance and issuance['state'] not in ('ready', 'stopped')
     if attaching:
         order_id = request['attach_order_id']
         if not key.get('server_id') and not db.is_key_active(key):
             raise CoreError('action_unavailable')
+    elif initial:
+        order_id = issuance['order_id']
     else:
         order = db.find_latest_paid_order_for_key(key['id'])
         order_id = order['order_id'] if order else None
@@ -133,8 +137,20 @@ async def _configure_key(actor, operation, key):
         from bot.services.new_key_setup import resolve_new_key_setup, _provision_resolved_new_key, NewKeySetupStatus
         setup = await resolve_new_key_setup(order_id, expected_telegram_id=actor.telegram_id,
                                             server_id=inputs['server_id'])
-        if attaching and (setup.key_id != key['id'] or setup.internal_user_id != actor.account_id):
+        if (attaching or initial) and (setup.key_id != key['id'] or setup.internal_user_id != actor.account_id):
             raise CoreError('order_unavailable')
+        if initial and not key.get('server_id'):
+            from bot.services.key_issuance import configure_issuance
+            try:
+                return await configure_issuance(actor, key, setup, issuance)
+            finally:
+                # Direct website and Mini App selections have no Telegram flow
+                # to present the transition. The worker shares the same claim.
+                if direct and actor.source in ('site', 'mini_app'):
+                    pending = db.get_key_issuance(key['id'])
+                    if pending and pending['notice_at'] is not None:
+                        from bot.services.key_issuance_delivery import dispatch_pending_notice
+                        dispatch_pending_notice(key['id'], pending['notice'])
         if setup.status is NewKeySetupStatus.PROVISIONING:
             setup = await _provision_resolved_new_key(setup, existing_key=attaching)
         if setup.status is not NewKeySetupStatus.READY:
@@ -157,6 +173,8 @@ async def _configure_key(actor, operation, key):
             raise CoreError('panel_provisioning_pending', retryable=True)
     if attaching and order_id:
         from bot.services.payment_completion import _finish_payment_auto_check
+        if issuance:
+            db.save_key_issuance(key['id'], state='ready', next_at=None, notice_at=None, candidate_email=None)
         _finish_payment_auto_check(order_id)
     return result
 

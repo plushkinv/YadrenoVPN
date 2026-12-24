@@ -1,4 +1,8 @@
 {
+  "issuance.failed": "⚠️ <b>Không thể thiết lập khóa</b> · {kind}\n\nNgười dùng — {owner}\nKhóa — #{key_id}\nGói — {tariff}\nMáy chủ — {server}\nSố lần thử — {count}\nLỗi cuối — <code>{error}</code>",
+  "issuance.profile": "👤 Hồ sơ người dùng",
+  "issuance.trial": "Dùng thử",
+  "issuance.purchase": "Mua",
   "yadreno_admin.download_original": "⬇️ Tải bản gốc",
   "backups.authorized.1": "Chỉ dành cho quản trị viên",
   "backups.authorized.2": "Không truy cập được tin nhắn. Hãy mở cuộc trò chuyện với bot.",

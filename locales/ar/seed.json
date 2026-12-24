@@ -1,4 +1,10 @@
 {
+  "page.key_setup_retrying.text": "⏳ <b>جارٍ إعداد مفتاحك</b>\n\n🔑 <b>%key(field=name)%</b>\n\nتم حفظ مفتاحك. لا حاجة لشراء مفتاح آخر. سنعيد المحاولة لمدة تصل إلى ساعة ونرسله فور جهوزه.",
+  "page.key_setup_retrying.button.btn_my_keys": "🔑 مفاتيحي",
+  "page.key_setup_retrying.button.btn_back_main": "🈴 الرئيسية",
+  "page.key_setup_failed.text": "⚠️ <b>تعذر إعداد المفتاح</b>\n\n🔑 <b>%key(field=name)%</b>\n\nلم نتمكن من إعداد المفتاح بعد ساعة من المحاولات. افتح مفاتيحي واختر المفتاح واضغط على إعداد أو تواصل مع الدعم.",
+  "page.key_setup_failed.button.btn_my_keys": "🔑 مفاتيحي",
+  "page.key_setup_failed.button.btn_back_main": "🈴 الرئيسية",
   "page.access_blocked.text": "⛔ <b>الوصول محظور</b>\n\nحسابك محظور. اتصل بالدعم.",
   "page.access_blocked.button.btn_back_main": "🈴 الرئيسية",
   "page.action_unavailable.text": "⚠️ <b>الإجراء غير متاح</b>\n\nافتح القسم المطلوب مرة أخرى وحاول مرة أخرى.",

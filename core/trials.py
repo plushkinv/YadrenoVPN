@@ -58,8 +58,11 @@ async def activate(account, offer_id, idempotency_key):
                 await _notify_admins_once(result['order_id'], bot=get_bot())
             from bot.services.new_key_setup import resolve_new_key_setup, provision_new_key, NewKeySetupStatus
             setup = await resolve_new_key_setup(result['order_id'], expected_telegram_id=account.telegram_id)
-            if setup.status is NewKeySetupStatus.PROVISIONING:
+            if setup.managed or setup.status is NewKeySetupStatus.PROVISIONING:
                 setup = await provision_new_key(setup, expected_telegram_id=account.telegram_id)
+                if setup.notice:
+                    from bot.services.key_issuance_delivery import dispatch_pending_notice
+                    dispatch_pending_notice(setup.key_id, setup.notice)
             composition = None
             if setup.status is NewKeySetupStatus.READY:
                 from bot.services.subscription_host_flow import resolve_default_host

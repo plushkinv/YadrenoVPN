@@ -72,7 +72,7 @@ async def retry_confirmed_payment_intents(
     from database.requests import expire_unprepared_payment_offers
     expire_unprepared_payment_offers()
     rows = get_retryable_confirmed_payment_intents(
-        limit=min(max(1, int(limit)), AUTO_CHECK_BATCH_LIMIT)
+        limit=min(max(1, int(limit)), AUTO_CHECK_BATCH_LIMIT), exclude_issuance=True
     )
     summary = {'queued': 0, 'completed': 0, 'pending': 0, 'errors': 0}
     semaphore = asyncio.Semaphore(min(max(1, int(concurrency)), AUTO_CHECK_CONCURRENCY))
@@ -368,6 +368,8 @@ async def _complete_confirmed_queue_row(bot: Any, row: Mapping[str, Any]) -> str
             notify_user=True,
             show_primary_result=attempt_no == 1,
         )
+        if not result.ok and queue_is_completed():
+            return 'completed'
         if not result.ok:
             if not result.retryable:
                 error = RuntimeError(str(result.text or 'payment_not_completed'))
