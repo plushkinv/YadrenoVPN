@@ -901,3 +901,16 @@ Home shows one selected subscription. The arrow next to its name switches it in 
 To change an account page, describe the task in the Mini App editor. Ask to preview the result and select **Применить (Apply)** when you are ready for users to see it. All administrators can preview. Editing requires a connected Customizer. For images, voice messages, drafts and restoring an earlier design, see the [YaAdmin guide](YAADMIN_GUIDE.en.md#shared-rules-for-the-website-and-bot).
 
 If the editor cannot prepare the new design, users continue to see the published site. When contacting support, include the editor message and its diagnostic ID.
+
+## Network monitoring
+
+Open **Admin → Servers → Network monitoring** in a private bot chat with the HTTPS site enabled. This separate admin Mini App starts in dark mode. Use the sun icon to change it. Use the YadrenoAdmin VPN network monitoring scenario for an existing 3x-UI network. Collection continues independently after setup.
+
+When you open **Servers** or tap **Refresh**, the red badge shows the number of active outages. When there are no outages, orange counts quality warnings and missing reports. This works even with notifications off.
+
+Each host runs a small monitoring probe. The Master probe tests entries, entry probes test links and exit probes report local health. A healthy AWG status on an exit means that all monitored interfaces are up. Compare it with packet loss on each tunnel to check reachability.
+
+- **Overview** highlights an affected path. Online users count owners of known active keys. Key counts are separate. Traffic is summed across entries and can include service traffic when interface counters are used.
+- **Servers** shows services, resources and last readings. A real VPN connection from Master runs every five minutes with one retry after 30 seconds. This single vantage point cannot prove access from a particular customer network.
+- **Links** shows all exits under each entry. Strips cover 30 minutes. AWG measures packet loss inside a tunnel. VLESS measures failed HTTPS checks through a dedicated profile. Open a row for details and downtime. Missing reports leave path health unknown. A dash means no reading.
+- **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. All are initially off. Loss of the bot's own Telegram connection can prevent delivery.

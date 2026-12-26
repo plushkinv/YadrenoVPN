@@ -102,12 +102,13 @@ def start_background_tasks(bot: Any) -> list[asyncio.Task]:
     from bot.services.payment_auto_check import run_payment_auto_check_scheduler
     from bot.services.key_issuance import run_key_issuance_scheduler
     from core.bot_profile import run_profile_refresh
+    from monitoring.worker import run_monitoring
 
     readiness.require_active()
     return [asyncio.create_task(worker(bot), name=worker.__name__) for worker in (
         run_daily_tasks, run_update_check_scheduler,
         run_traffic_sync_scheduler, run_payment_auto_check_scheduler,
-        run_key_issuance_scheduler, run_profile_refresh,
+        run_key_issuance_scheduler, run_profile_refresh, run_monitoring,
     )]
 
 

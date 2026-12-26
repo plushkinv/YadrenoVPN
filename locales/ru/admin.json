@@ -1,4 +1,21 @@
 {
+  "monitor.title": "📡 Мониторинг сети",
+  "monitor.button_outages": {
+    "one": "🔴 Мониторинг сети · {count} авария",
+    "few": "🔴 Мониторинг сети · {count} аварии",
+    "many": "🔴 Мониторинг сети · {count} аварий",
+    "other": "🔴 Мониторинг сети · {count} аварии"
+  },
+  "monitor.button_warnings": {
+    "one": "🟠 Мониторинг сети · {count} предупреждение",
+    "few": "🟠 Мониторинг сети · {count} предупреждения",
+    "many": "🟠 Мониторинг сети · {count} предупреждений",
+    "other": "🟠 Мониторинг сети · {count} предупреждения"
+  },
+  "monitor.missing": "⚪ Нет данных",
+  "monitor.quality": "⚠️ Потери и задержка",
+  "monitor.recovery": "🟢 Восстановление",
+  "monitor.outage": "🔴 Аварии",
   "issuance.failed": "⚠️ <b>Не удалось настроить ключ</b> · {kind}\n\nПользователь — {owner}\nКлюч — #{key_id}\nТариф — {tariff}\nСервер — {server}\nПопыток — {count}\nПоследняя ошибка — <code>{error}</code>",
   "issuance.profile": "👤 Профиль пользователя",
   "issuance.trial": "Пробный период",

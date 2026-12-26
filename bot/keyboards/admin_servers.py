@@ -1,12 +1,24 @@
 
 from localization import text as _tr
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from typing import List, Dict, Any, Optional
 
 from .admin_misc import back_button, home_button, cancel_button
 
-def servers_list_kb(servers: List[Dict[str, Any]]) -> InlineKeyboardMarkup:
+
+def _monitoring_title() -> str:
+    from monitoring.observations import incident_counts
+
+    outages, warnings = incident_counts()
+    if outages:
+        return _tr('monitor.button_outages', count=outages)
+    if warnings:
+        return _tr('monitor.button_warnings', count=warnings)
+    return _tr('monitor.title')
+
+
+def servers_list_kb(servers: List[Dict[str, Any]], *, private: bool = False) -> InlineKeyboardMarkup:
     """
     Server list keyboard.
     If there is >1 group, the servers are visually separated by headers.
@@ -15,7 +27,12 @@ def servers_list_kb(servers: List[Dict[str, Any]]) -> InlineKeyboardMarkup:
         servers: List of servers from the database
     """
     from database.requests import get_groups_count, get_all_groups, get_server_group_ids
+    from web_api.settings import get_web_settings
     builder = InlineKeyboardBuilder()
+    settings = get_web_settings() if private else None
+    if settings and settings.enabled and settings.public_origin:
+        builder.row(InlineKeyboardButton(text=_monitoring_title(),
+                    web_app=WebAppInfo(url=settings.public_origin + '/monitoring/')))
     builder.row(InlineKeyboardButton(text=_tr('admin_servers.servers_list_kb.1'), callback_data='admin_servers_refresh'))
     builder.row(InlineKeyboardButton(text=_tr('admin_servers.servers_list_kb.2'), callback_data='admin_server_add'))
     groups_count = get_groups_count()

@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 مراقبة الشبكة",
+  "monitor.button_outages": "🔴 مراقبة الشبكة · أعطال {count}",
+  "monitor.button_warnings": "🟠 مراقبة الشبكة · تحذيرات {count}",
+  "monitor.missing": "⚪ لا بيانات",
+  "monitor.quality": "⚠️ الفقد والتأخير",
+  "monitor.recovery": "🟢 الاستعادة",
+  "monitor.outage": "🔴 الانقطاعات",
   "issuance.failed": "⚠️ <b>تعذر إعداد المفتاح</b> · {kind}\n\nالمستخدم — {owner}\nالمفتاح — #{key_id}\nالباقة — {tariff}\nالخادم — {server}\nالمحاولات — {count}\nآخر خطأ — <code>{error}</code>",
   "issuance.profile": "👤 ملف المستخدم",
   "issuance.trial": "تجربة",

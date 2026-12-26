@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 ネットワーク監視",
+  "monitor.button_outages": "🔴 ネットワーク監視 · 障害 {count} 件",
+  "monitor.button_warnings": "🟠 ネットワーク監視 · 警告 {count} 件",
+  "monitor.missing": "⚪ データなし",
+  "monitor.quality": "⚠️ 損失と遅延",
+  "monitor.recovery": "🟢 復旧",
+  "monitor.outage": "🔴 停止",
   "issuance.failed": "⚠️ <b>キーを設定できませんでした</b> · {kind}\n\nユーザー — {owner}\nキー — #{key_id}\nプラン — {tariff}\nサーバー — {server}\n試行回数 — {count}\n最後のエラー — <code>{error}</code>",
   "issuance.profile": "👤 ユーザープロフィール",
   "issuance.trial": "お試し",

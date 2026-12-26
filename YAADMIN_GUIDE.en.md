@@ -420,3 +420,13 @@ For example, ask “Add a form to send a PDF receipt to support.” Website and 
 To test sending a real file, sign in to an account in preview. If the form rejects a file of an allowed size after an update, rerun **Подключить сайт и Mini App — домен и HTTPS (Connect website and Mini App — domain and HTTPS)** in the installer. If an external proxy handles HTTPS, give the setup report to its administrator.
 
 If the editor reports a technical error, give support the message and diagnostic ID. The same ID identifies the details in the bot log.
+
+## Network monitoring
+
+In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network monitoring** on the plan that includes network expansion. Start with SSH access to the Master. The agent checks each entry and exit, asks about ambiguous links and requests access to the remaining servers. This works with existing YadrenoVPN and compatible 3x-UI deployments, including multiple exits per entry.
+
+YadrenoAdmin installs monitoring probes on the Master, entries and exits. These small programs check the network and report to your VPN bot.
+
+You can also opt in when creating a network. If the website is disabled, the agent shows the proposed changes on the Master domain and asks before publishing the customer portal. When you expand a monitored network, the agent adds the new pairs. Administrator alerts start disabled.
+
+In your VPN bot’s private chat, open **Admin → Servers → Network monitoring**. The [administrator guide](ADMIN_GUIDE.en.md#network-monitoring) explains what each check measures.

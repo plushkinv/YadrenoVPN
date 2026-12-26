@@ -1,4 +1,17 @@
 {
+  "monitor.title": "📡 Network monitoring",
+  "monitor.button_outages": {
+    "one": "🔴 Network monitoring · {count} outage",
+    "other": "🔴 Network monitoring · {count} outages"
+  },
+  "monitor.button_warnings": {
+    "one": "🟠 Network monitoring · {count} warning",
+    "other": "🟠 Network monitoring · {count} warnings"
+  },
+  "monitor.missing": "⚪ No data",
+  "monitor.quality": "⚠️ Loss and latency",
+  "monitor.recovery": "🟢 Recovery",
+  "monitor.outage": "🔴 Outages",
   "issuance.failed": "⚠️ <b>Couldn’t set up your key</b> · {kind}\n\nUser — {owner}\nKey — #{key_id}\nPlan — {tariff}\nServer — {server}\nAttempts — {count}\nLast error — <code>{error}</code>",
   "issuance.profile": "👤 User profile",
   "issuance.trial": "Trial",

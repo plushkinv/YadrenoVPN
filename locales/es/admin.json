@@ -1,4 +1,17 @@
 {
+  "monitor.title": "📡 Monitor de red",
+  "monitor.button_outages": {
+    "one": "🔴 Monitor de red · {count} caída",
+    "other": "🔴 Monitor de red · {count} caídas"
+  },
+  "monitor.button_warnings": {
+    "one": "🟠 Monitor de red · {count} aviso",
+    "other": "🟠 Monitor de red · {count} avisos"
+  },
+  "monitor.missing": "⚪ Sin datos",
+  "monitor.quality": "⚠️ Pérdida y latencia",
+  "monitor.recovery": "🟢 Recuperación",
+  "monitor.outage": "🔴 Caídas",
   "issuance.failed": "⚠️ <b>No se pudo configurar la clave</b> · {kind}\n\nUsuario — {owner}\nClave — #{key_id}\nPlan — {tariff}\nServidor — {server}\nIntentos — {count}\nÚltimo error — <code>{error}</code>",
   "issuance.profile": "👤 Perfil del usuario",
   "issuance.trial": "Prueba",

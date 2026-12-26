@@ -1,0 +1,204 @@
+"""Seven-day observation store. No credentials, account references or customer records."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from contextlib import contextmanager, closing
+from pathlib import Path
+from typing import Iterator
+
+from database import connection
+
+RETENTION = 7 * 86400
+INTERVAL = 15
+RANGES = {3600: 30, 21600: 180, 86400: 600, RETENTION: 3600}
+METRICS = ('rx', 'tx', 'down', 'up', 'delay', 'sent', 'lost', 'jitter', 'cpu', 'ram', 'disk',
+           'users', 'keys_online')
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS samples (
+ subject TEXT NOT NULL, stamp INTEGER NOT NULL, state TEXT NOT NULL,
+ rx REAL, tx REAL, down INTEGER, up INTEGER, delay REAL, sent INTEGER, lost INTEGER,
+ jitter REAL, cpu REAL, ram REAL, disk REAL, users INTEGER, keys_online INTEGER,
+ PRIMARY KEY(subject,stamp)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sample_expiry ON samples(stamp);
+CREATE TABLE IF NOT EXISTS latest (
+ subject TEXT PRIMARY KEY, stamp INTEGER, state TEXT, reason TEXT, since INTEGER, failures INTEGER,
+ successes INTEGER, last_ok INTEGER, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incidents (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, started INTEGER NOT NULL,
+ ended INTEGER, state TEXT NOT NULL, reason TEXT NOT NULL, notified INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open ON incidents(subject) WHERE ended IS NULL;
+CREATE INDEX IF NOT EXISTS incident_start ON incidents(started);
+"""
+
+
+def history_path() -> Path:
+    return Path(connection.DB_PATH).with_name('monitoring.db')
+
+
+def open_incidents() -> dict[str, str]:
+    """Read the partial index without creating a database or waiting for the writer."""
+    path = history_path()
+    if not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
+        return dict(db.execute('SELECT subject,state FROM incidents WHERE ended IS NULL'))
+
+
+@contextmanager
+def history(*, write: bool = False) -> Iterator[sqlite3.Connection]:
+    """Use short independent transactions, never the payments database or its connection."""
+    with closing(sqlite3.connect(history_path(), timeout=5)) as db:
+        db.row_factory = sqlite3.Row
+        if not db.execute('PRAGMA user_version').fetchone()[0]:
+            db.executescript('PRAGMA journal_mode=WAL;' + _SCHEMA + 'PRAGMA user_version=1;')
+        db.execute('PRAGMA synchronous=NORMAL')
+        with db:
+            if write:
+                db.execute('BEGIN IMMEDIATE')
+            yield db
+
+
+def _transition(db: sqlite3.Connection, subject: str, state: str, reason: str, since: int) -> None:
+    db.execute('UPDATE incidents SET ended=? WHERE subject=? AND ended IS NULL', (since, subject))
+    if state in ('down', 'missing', 'warn'):
+        db.execute('INSERT INTO incidents(subject,started,state,reason) VALUES(?,?,?,?)',
+                   (subject, since, state, reason))
+
+
+def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int) -> None:
+    """A delayed/duplicate sample can fill a chart but cannot revive a host or fire a live alert."""
+    old = db.execute('SELECT * FROM latest WHERE subject=?', (subject,)).fetchone()
+    timely = stamp > now - 3 * INTERVAL and (not old or stamp > old['stamp'])
+    state = data['state']
+    reason = data.get('reason', '')
+    probe = subject.startswith('probe:')
+    fails = successes = 0
+    last_ok = old['last_ok'] if old else None
+    if timely:
+        previous = old['state'] if old else 'unknown'
+        continuous = old and stamp - old['stamp'] <= (360 if probe else 45)
+        if probe and state == 'unknown' and previous == 'down' and reason == 'probe':
+            state, reason = previous, old['reason']
+        if state == 'down':
+            fails = (old['failures'] if continuous else 0) + 1
+            if not probe and fails < 3 and previous != 'down':
+                state = 'checking'
+        elif state == 'ok':
+            last_ok = stamp
+            successes = (old['successes'] if continuous else 0) + 1
+            if previous == 'down' and not probe and successes < 2:
+                state, reason = previous, old['reason']
+        since = old['since'] if old and previous == state else stamp
+        if state != previous:
+            if previous == 'checking' and state == 'down':
+                since = old['since']
+            _transition(db, subject, state, reason, since)
+        db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?)',
+                   (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data)))
+    db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               (subject, stamp, state, *(data.get(k) for k in METRICS)))
+
+
+def maintain(subjects: dict[str, int], now: int, clean: bool) -> None:
+    with history(write=True) as db:
+        rows = {r['subject']: r for r in db.execute('SELECT * FROM latest')}
+        for subject, created in subjects.items():
+            row = rows.get(subject)
+            age = now - (row['stamp'] if row else created)
+            deadline = 360 if subject.startswith('probe:') else 3 * INTERVAL
+            if age < deadline or (row and row['state'] == 'missing'):
+                continue
+            _transition(db, subject, 'missing', 'missing', now)
+            db.execute("INSERT INTO latest VALUES(?,?,'missing','missing',?,0,0,NULL,'{}') "
+                       "ON CONFLICT(subject) DO UPDATE SET state='missing',reason='missing',since=excluded.since,"
+                       "successes=0,failures=0", (subject, created, now))
+        for subject in rows.keys() - subjects.keys():
+            db.execute('DELETE FROM latest WHERE subject=?', (subject,))
+            db.execute('UPDATE incidents SET ended=?,notified=2 WHERE subject=? AND ended IS NULL', (now, subject))
+        if clean:
+            db.execute('DELETE FROM samples WHERE stamp<?', (now - RETENTION,))
+            db.execute('DELETE FROM incidents WHERE ended<?', (now - RETENTION,))
+
+
+def notifications(flags: dict) -> list[dict]:
+    """Consume transitions even while alerts are disabled. Suppress stale notices on restart."""
+    pending = []
+    with history(write=True) as db:
+        for row in db.execute("SELECT * FROM incidents WHERE notified=0 OR (notified=1 AND ended IS NOT NULL)").fetchall():
+            ended = row['ended'] is not None
+            event = 'recovery' if ended else {'down': 'outage', 'warn': 'quality', 'missing': 'missing'}[row['state']]
+            recovered = ended and row['notified'] == 1 and db.execute(
+                "SELECT 1 FROM latest WHERE subject=? AND state='ok'", (row['subject'],)).fetchone()
+            if flags[event] and (not ended or recovered):
+                pending.append(dict(row, event=event))
+            db.execute('UPDATE incidents SET notified=? WHERE id=?', (2 if ended else 1, row['id']))
+    return pending
+
+
+def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '') -> dict:
+    with history() as db:
+        current = []
+        for row in db.execute("SELECT * FROM latest"):
+            if row['subject'] not in subjects:
+                continue
+            item = {k: row[k] for k in ('subject', 'stamp', 'state', 'reason', 'since', 'last_ok')}
+            deadline = 330 if row['subject'].startswith('probe:') else INTERVAL * 2
+            if (now - row['stamp'] >= deadline
+                    and row['state'] != 'missing'):
+                item['state'] = 'stale'
+            item['metrics'] = json.loads(row['data']) if now-row['stamp'] < RETENTION else {}
+            if row['subject'].startswith('link:'):
+                strip = ['0'] * 30
+                for stamp, value in db.execute(
+                        "SELECT stamp, state FROM samples WHERE subject=? AND stamp BETWEEN ? AND ?",
+                        (row['subject'], now - 1799, now)):
+                    idx = 29 - (now - stamp) // 60
+                    strip[idx] = max(strip[idx], {'ok': '1', 'checking': '2', 'warn': '2', 'down': '3'}.get(value, '0'))
+                item['strip'] = ''.join(strip)
+            current.append(item)
+        events = [dict(r) for r in db.execute(
+            "SELECT id,subject,started,ended,state,reason FROM incidents WHERE (ended IS NULL OR ended>=?) "
+            "AND (?='' OR subject=?) ORDER BY ended IS NULL DESC,started DESC,id DESC LIMIT 101 OFFSET ?",
+            (now - RETENTION, focus, focus, offset))]
+        return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events) > 100}
+
+
+def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:
+    """Bucket after per-tick summation so fan-out never multiplies samples or averages speeds across entries."""
+    now = now or int(time.time())
+    step = RANGES[seconds]
+    start = now - seconds
+    combine = ','.join(('SUM' if k in ('rx','tx','up','down','sent','lost') else 'AVG') + f'({k}) AS {k}'
+                       for k in METRICS)
+    outer = ','.join(('SUM' if k in ('down','up','sent','lost') else 'AVG') + f'({k}) AS {k}' for k in METRICS)
+    slots = ','.join('?' for _ in subjects)
+    with history() as db:
+        data = db.execute(f"""WITH ticks AS (
+          SELECT stamp/15*15 t,{combine},MAX(state='down') AS bad,MAX(state='warn') AS weak,
+          MAX(state IN ('ok','down','warn')) AS observed
+          FROM samples WHERE subject IN ({slots}) AND stamp BETWEEN ? AND ? GROUP BY t)
+          SELECT t/?*? AS stamp,{outer},SUM(bad) AS bad,SUM(weak) AS weak,SUM(observed) AS count
+          FROM ticks GROUP BY t/? ORDER BY t""", (*subjects, start, now, step, step, step))
+        points = [dict(row) for row in data]
+        events = db.execute(f"""SELECT started,ended,state FROM incidents WHERE subject IN ({slots})
+                                AND (ended IS NULL OR ended>?) AND started<=? ORDER BY started""",
+                            (*subjects, start, now))
+        downtime = gap = 0
+        ends = {'down': start, 'missing': start}
+        for row in events:
+            kind = row['state']
+            if kind not in ends:
+                continue
+            end = min(now, row['ended'] or now)
+            duration = max(0, end - max(row['started'], ends[kind]))
+            if kind == 'down':
+                downtime += duration
+            else:
+                gap += duration
+            ends[kind] = max(ends[kind], end)
+    return {'now': now, 'start': start, 'step': step, 'points': points, 'downtime': downtime, 'gap': gap}

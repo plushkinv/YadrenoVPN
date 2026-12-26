@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 پایش شبکه",
+  "monitor.button_outages": "🔴 پایش شبکه · {count} قطعی",
+  "monitor.button_warnings": "🟠 پایش شبکه · {count} هشدار",
+  "monitor.missing": "⚪ بدون داده",
+  "monitor.quality": "⚠️ افت و تأخیر",
+  "monitor.recovery": "🟢 بازیابی",
+  "monitor.outage": "🔴 قطعی‌ها",
   "issuance.failed": "⚠️ <b>تنظیم کلید انجام نشد</b> · {kind}\n\nکاربر — {owner}\nکلید — #{key_id}\nطرح — {tariff}\nسرور — {server}\nتعداد تلاش‌ها — {count}\nآخرین خطا — <code>{error}</code>",
   "issuance.profile": "👤 نمایه کاربر",
   "issuance.trial": "آزمایشی",

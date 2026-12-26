@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 Ağ izleme",
+  "monitor.button_outages": "🔴 Ağ izleme · {count} kesinti",
+  "monitor.button_warnings": "🟠 Ağ izleme · {count} uyarı",
+  "monitor.missing": "⚪ Veri yok",
+  "monitor.quality": "⚠️ Kayıp ve gecikme",
+  "monitor.recovery": "🟢 Düzelme",
+  "monitor.outage": "🔴 Kesintiler",
   "issuance.failed": "⚠️ <b>Anahtar ayarlanamadı</b> · {kind}\n\nKullanıcı — {owner}\nAnahtar — #{key_id}\nTarife — {tariff}\nSunucu — {server}\nDeneme sayısı — {count}\nSon hata — <code>{error}</code>",
   "issuance.profile": "👤 Kullanıcı profili",
   "issuance.trial": "Deneme sürümü",

@@ -1897,6 +1897,17 @@ class XUIClient(BaseVPNClient):
         payload = await self._request("GET", "/panel/api/server/status")
         return payload.get("obj") if isinstance(payload.get("obj"), dict) else {}
 
+    async def get_monitor_online(self, *, by_node: bool = False) -> dict[str, set[str]]:
+        """One read per physical endpoint. Missing capabilities do not imply zero users."""
+        suffix = 'onlinesByGuid' if by_node else 'onlines'
+        payload = await self._request("POST", "/panel/api/clients/" + suffix, retry=False)
+        obj = payload.get('obj')
+        groups = obj if by_node else {'all': obj}
+        if not isinstance(groups, dict) or any(not isinstance(emails, list) for emails in groups.values()):
+            raise VPNAPIError('online data unavailable')
+        return {guid: {email.casefold() for email in emails if isinstance(email, str)
+                       and not email.casefold().startswith('monitor_')} for guid, emails in groups.items()}
+
     async def get_online_clients_count(self) -> int:
         payload = await self._request(
             "POST",

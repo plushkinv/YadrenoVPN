@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 140
+LATEST_VERSION = 141
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2312,9 +2312,26 @@ def migration_140(conn: sqlite3.Connection) -> None:
                                                json.dumps(buttons, ensure_ascii=False)))
 
 
+def migration_141(conn: sqlite3.Connection) -> None:
+    """Keep deployment identities in backups, high-frequency observations outside them."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS monitor_nodes (
+        id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('master','entry','exit')),
+        token_hash TEXT UNIQUE, server_id INTEGER REFERENCES servers(id) ON DELETE SET NULL,
+        guid TEXT, created_at INTEGER NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS monitor_links (
+        id TEXT PRIMARY KEY NOT NULL,
+        entry TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+        target TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('awg','vless')), selector TEXT NOT NULL,
+        UNIQUE(entry,kind,selector)
+    )""")
+
+
 MIGRATIONS = {
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
-    139: migration_139, 140: migration_140,
+    139: migration_139, 140: migration_140, 141: migration_141,
 }
 
 

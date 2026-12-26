@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 Pemantauan jaringan",
+  "monitor.button_outages": "🔴 Pemantauan jaringan · {count} gangguan",
+  "monitor.button_warnings": "🟠 Pemantauan jaringan · {count} peringatan",
+  "monitor.missing": "⚪ Tanpa data",
+  "monitor.quality": "⚠️ Kehilangan dan latensi",
+  "monitor.recovery": "🟢 Pemulihan",
+  "monitor.outage": "🔴 Gangguan",
   "issuance.failed": "⚠️ <b>Kunci gagal disiapkan</b> · {kind}\n\nPengguna — {owner}\nKunci — #{key_id}\nPaket — {tariff}\nServer — {server}\nPercobaan — {count}\nKesalahan terakhir — <code>{error}</code>",
   "issuance.profile": "👤 Profil pengguna",
   "issuance.trial": "Uji coba",

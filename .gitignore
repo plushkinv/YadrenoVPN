@@ -29,6 +29,7 @@ node_modules/
 database/vpn_bot.db
 database/vpn_bot.db-wal
 database/vpn_bot.db-shm
+database/monitoring.db*
 
 # Локальные бэкапы (создаются автоматически планировщиком)
 backup/

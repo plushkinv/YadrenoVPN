@@ -93,7 +93,9 @@ async def render_servers_list(message: Message, state: FSMContext, *, turn=None,
     turn = turn or await monitoring_turn(state)
     await show_monitoring_screen(
         message, turn, AdminMonitoringRead(),
-        _with_notice(lambda snapshot: (build_servers_monitoring_text(snapshot), servers_list_kb(snapshot['records'])), notice),
+        _with_notice(lambda snapshot: (build_servers_monitoring_text(snapshot), servers_list_kb(
+            snapshot['records'], private=getattr(getattr(message, 'chat', None), 'type', None) == 'private'
+            and not getattr(message, 'business_connection_id', None))), notice),
         deliver=safe_edit_or_send,
     )
 

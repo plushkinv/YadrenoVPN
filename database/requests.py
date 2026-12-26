@@ -17,6 +17,7 @@ from database.db_payment_offers import *
 from database.db_keys import *
 from database.db_payments import *
 from database.db_servers import *
+from database.db_monitoring import *
 from database.db_tariffs import *
 from database.db_stats import *
 from database.db_groups import *

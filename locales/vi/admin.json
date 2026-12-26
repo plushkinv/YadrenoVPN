@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 Giám sát mạng",
+  "monitor.button_outages": "🔴 Giám sát mạng · {count} sự cố",
+  "monitor.button_warnings": "🟠 Giám sát mạng · {count} cảnh báo",
+  "monitor.missing": "⚪ Thiếu dữ liệu",
+  "monitor.quality": "⚠️ Mất gói và độ trễ",
+  "monitor.recovery": "🟢 Khôi phục",
+  "monitor.outage": "🔴 Gián đoạn",
   "issuance.failed": "⚠️ <b>Không thể thiết lập khóa</b> · {kind}\n\nNgười dùng — {owner}\nKhóa — #{key_id}\nGói — {tariff}\nMáy chủ — {server}\nSố lần thử — {count}\nLỗi cuối — <code>{error}</code>",
   "issuance.profile": "👤 Hồ sơ người dùng",
   "issuance.trial": "Dùng thử",

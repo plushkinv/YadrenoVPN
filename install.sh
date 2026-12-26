@@ -2656,6 +2656,7 @@ do_hard_reset() {
         -e database/vpn_bot.db \
         -e database/vpn_bot.db-wal \
         -e database/vpn_bot.db-shm \
+        -e 'database/monitoring.db*' \
         -e logs/ \
         -e venv/; then
         print_err "$(installer_text do_hard_reset.11)"

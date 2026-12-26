@@ -1,4 +1,11 @@
 {
+  "monitor.title": "📡 网络监控",
+  "monitor.button_outages": "🔴 网络监控 · {count} 个故障",
+  "monitor.button_warnings": "🟠 网络监控 · {count} 条警告",
+  "monitor.missing": "⚪ 无数据",
+  "monitor.quality": "⚠️ 丢包和延迟",
+  "monitor.recovery": "🟢 恢复",
+  "monitor.outage": "🔴 故障",
   "issuance.failed": "⚠️ <b>密钥配置失败</b> · {kind}\n\n用户 — {owner}\n密钥 — #{key_id}\n套餐 — {tariff}\n服务器 — {server}\n尝试次数 — {count}\n上次错误 — <code>{error}</code>",
   "issuance.profile": "👤 用户资料",
   "issuance.trial": "试用",
