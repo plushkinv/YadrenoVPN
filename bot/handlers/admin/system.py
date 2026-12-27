@@ -84,6 +84,7 @@ from database.requests import (
 
 logger = logging.getLogger(__name__)
 
+from bot.utils.button_labels import clip_label
 from bot.utils.text import escape_html, get_message_text_for_storage, safe_edit_or_send
 from bot.keyboards.web_transition import transition_keyboard
 from bot.utils.update_block import (
@@ -1532,7 +1533,7 @@ async def edit_link_menu(callback: CallbackQuery, state: FSMContext):
     ))
     
     await safe_edit_or_send(callback.message, 
-        _tr('system.edit_link_menu.11', p0=f'{titles[link_type]}', p1=f'{current_url}', p2=f'{button_name}', p3=f'{hidden_status}'),
+        _tr('system.edit_link_menu.11', p0=f'{titles[link_type]}', p1=escape_html(current_url), p2=escape_html(button_name), p3=f'{hidden_status}'),
         reply_markup=builder.as_markup()
     )
     await callback.answer()
@@ -1684,7 +1685,7 @@ async def edit_link_name_start(callback: CallbackQuery, state: FSMContext):
     await state.update_data(editing_btn_id=btn_id, link_type=link_type)
     
     await safe_edit_or_send(callback.message, 
-        _tr('system.edit_link_name_start.1', p0=f'{titles[link_type]}', p1=f'{current_name}'),
+        _tr('system.edit_link_name_start.1', p0=f'{titles[link_type]}', p1=escape_html(current_name)),
         reply_markup=cancel_kb(f"edit_link:{link_type}")
     )
     await callback.answer()
@@ -1706,7 +1707,7 @@ async def edit_link_name_save(message: Message, state: FSMContext):
     
     from bot.utils.text import get_message_text_for_storage
     
-    new_name = get_message_text_for_storage(message, 'plain')[:30]
+    new_name = clip_label(get_message_text_for_storage(message, 'plain'), 30)
     
     if len(new_name) < 1:
         await safe_edit_or_send(message,
@@ -1721,7 +1722,7 @@ async def edit_link_name_save(message: Message, state: FSMContext):
     await state.clear()
     
     await safe_edit_or_send(message,
-        _tr('system.edit_link_name_save.2', p0=f'{new_name}'),
+        _tr('system.edit_link_name_save.2', p0=escape_html(new_name)),
         reply_markup=back_and_home_kb(f"edit_link:{link_type}" if link_type else "admin_edit_texts"),
         force_new=True
     )

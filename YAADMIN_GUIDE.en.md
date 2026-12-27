@@ -131,6 +131,10 @@ Examples:
 
 To change another page, name it in your request or open it and send `/yaa` there. You can also use the **Кастомизатор (Customizer)** chat. Changing a button's label or color preserves its action.
 
+To place a button next to Home, ask for that position. Home can appear in different rows on different pages. Buttons with different display conditions can share a position. An application's button appears only once the application is active and its action is available.
+
+The bot shortens button labels longer than 64 characters. With placeholders, the displayed length depends on each user's data. Payment buttons keep the full amount.
+
 If you customized the sign-in page, ask the Customizer, for example, “Add Telegram sign-in alongside phone and password and keep the current design.” First configure sign-in in @BotFather and enable it in the admin panel. Follow the steps in the [administrator guide](ADMIN_GUIDE.en.md#web-and-mini-app-everyday-settings).
 
 The same Customizer can change the hidden phone-account name list: “Replace names for new accounts without Telegram with Northern Wind, Quiet Harbor, Polar Star.” At least three distinct nonempty names are required; language and word count are unrestricted. The list applies immediately to future assignments. An assigned name survives phone, password and list changes; after linking Telegram, the Telegram name is displayed. Customization reset does not change the list. For a saved custom design, ask separately to display the assigned name on the account card while preserving the design.

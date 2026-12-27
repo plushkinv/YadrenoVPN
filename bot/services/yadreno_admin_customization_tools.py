@@ -8,7 +8,10 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable
 
-from bot.services.yadreno_admin_page_validation import _normalize_page_create_payload
+from bot.services.yadreno_admin_page_validation import PageChecks, _normalize_page_create_payload
+from bot.services.yadreno_admin_customization_results import (
+    MAX_RESULT_CHARS as _MAX_RESULT_CHARS, inspection_result, json_result as _json_result,
+)
 from bot.services.yadreno_admin_page_patch import PAGE_CHANGE_FIELDS, PagePatch
 from bot.services.yadreno_admin_customization_settings import (
     CUSTOM_SETTING_KEYS, setting_contract, validate_setting_value as _validate_setting_value,
@@ -28,6 +31,7 @@ from bot.utils.custom_extensions import (
 from bot.utils.page_renderer import get_page_stored_data
 from bot.utils.placeholders import get_placeholder_contract
 from bot.utils.user_ui_texts import (
+    prepare_ui_value,
     prepare_user_ui_text_cache,
     publish_user_ui_text_cache,
     user_ui_text_cache_write_lock,
@@ -122,48 +126,6 @@ _APPLY_ARGUMENTS = {
         'confirm_all_existing_extensions',
     }),
 }
-_MAX_RESULT_CHARS = 12_000
-_MAX_STATE_STRING_CHARS = 8_000
-
-
-def _json_result(payload: dict[str, Any]) -> str:
-    truncated = [False]
-
-    def bound(value: Any, string_limit: int) -> Any:
-        if isinstance(value, str) and len(value) > string_limit:
-            truncated[0] = True
-            return value[:string_limit] + '…'
-        if isinstance(value, dict):
-            return {str(key): bound(item, string_limit) for key, item in value.items()}
-        if isinstance(value, (list, tuple)):
-            return [bound(item, string_limit) for item in value]
-        return value
-
-    bounded = bound(payload, _MAX_STATE_STRING_CHARS)
-    if truncated[0]:
-        bounded['content_truncated'] = True
-    rendered = json.dumps(
-        bounded,
-        ensure_ascii=False,
-        separators=(',', ':'),
-        default=str,
-    )
-    if len(rendered) <= _MAX_RESULT_CHARS:
-        return rendered
-    bounded = bound(payload, 1_000)
-    bounded['content_truncated'] = True
-    rendered = json.dumps(
-        bounded,
-        ensure_ascii=False,
-        separators=(',', ':'),
-        default=str,
-    )
-    if len(rendered) <= _MAX_RESULT_CHARS:
-        return rendered
-    return json.dumps({
-        'status': 'error',
-        'error': 'bounded result still exceeds the response limit; use a smaller page',
-    }, separators=(',', ':'))
 
 
 def _error(message: str) -> str:
@@ -528,7 +490,7 @@ def inspect_customization(args: dict[str, Any]) -> str:
         kind_value = args.get('kind')
         kind = str(kind_value).strip() if kind_value is not None else None
         if kind is not None and scope != 'page':
-            raise ValueError('kind filter is supported only for page inspection')
+            raise ValueError(f'kind is not supported for scope={scope}')
         inspectors: dict[str, Callable[[], dict[str, Any]]] = {
             'page': lambda: _inspect_pages(key, cursor, limit, kind),
             'ui_texts': lambda: _inspect_ui_texts(key, cursor, limit),
@@ -572,7 +534,7 @@ def inspect_customization(args: dict[str, Any]) -> str:
             }
         else:
             payload = inspectors[scope]()
-        return _json_result(payload)
+        return inspection_result(payload, cursor, limit)
     except (KeyError, TypeError, ValueError, OSError, sqlite3.Error) as exc:
         return _error(str(exc))
 
@@ -582,8 +544,10 @@ def _unchanged(
     read_back: Any,
     *,
     restart_required: bool = False,
+    warnings: list[dict[str, Any]] | None = None,
 ) -> str:
     return _json_result({
+        'warnings': warnings,
         'status': 'ok',
         'operation': operation,
         'changed': False,
@@ -599,8 +563,10 @@ def _changed(
     read_back: Any,
     *,
     restart_required: bool = False,
+    warnings: list[dict[str, Any]] | None = None,
 ) -> str:
     return _json_result({
+        'warnings': warnings,
         'status': 'ok',
         'operation': operation,
         'changed': True,
@@ -634,11 +600,12 @@ def _apply_page_create(args: dict[str, Any]) -> str:
         raise ValueError('page.create cannot use a reserved core page_key')
     if build_page_callback(page_key) is None:
         raise ValueError('page_key exceeds the Telegram callback_data limit')
-    page = _normalize_page_create_payload(page_key, args.get('page'))
+    checks = PageChecks()
+    page = _normalize_page_create_payload(page_key, args.get('page'), checks)
     before = get_page(page_key)
     if before is not None:
         if _page_create_matches(before, page):
-            return _unchanged('page.create', _page_state(page_key))
+            return _unchanged('page.create', _page_state(page_key), warnings=checks.warnings)
         raise ValueError(
             'page_key already exists with different content; use page.patch'
         )
@@ -649,7 +616,7 @@ def _apply_page_create(args: dict[str, Any]) -> str:
     after = get_page(page_key)
     if after is None or not _page_create_matches(after, page):
         raise RuntimeError('page.create read-back mismatch')
-    return _changed('page.create', backup_path, _page_state(page_key))
+    return _changed('page.create', backup_path, _page_state(page_key), warnings=checks.warnings)
 
 
 def _mutate_content(
@@ -679,21 +646,16 @@ def _apply_page(args: dict[str, Any]) -> str:
         raise ValueError("page_key is required")
 
     def transform(snapshot: dict[str, Any]) -> CustomizationChanges:
-        page = PagePatch(snapshot["pages"][page_key])
+        page = PagePatch(snapshot["pages"][page_key], backed_up_edit=True)
         page.apply(args.get("changes"))
         patch = page.patch()
         return CustomizationChanges(
             pages={page_key: patch} if patch else {},
-            result={"operation": "page.patch", "page_key": page_key},
+            result={"operation": "page.patch", "page_key": page_key, "warnings": page.checks.warnings},
         )
 
     result = _mutate_content(transform, scope="pages", page_keys=[page_key])
-    state = _page_state(page_key)
-    if len(json.dumps(state, ensure_ascii=False, default=str)) <= 8_000:
-        result["read_back"] = state
-    else:
-        result["read_back"] = {"page_key": page_key, "inspect_required": True}
-        result["content_truncated"] = True
+    result["read_back"] = _page_state(page_key)
     return _json_result(result)
 
 
@@ -715,7 +677,8 @@ def _apply_ui_text(args: dict[str, Any]) -> str:
     text_key = str(args.get('text_key') or '').strip()
     if not text_key or 'value' not in args:
         raise ValueError('text_key and value are required')
-    value = args.get('value')
+    warnings = []
+    value = prepare_ui_value(text_key, args.get('value'), warnings)
     validate_user_ui_text_custom(text_key, value)
 
     def transform(snapshot: dict[str, Any]) -> CustomizationChanges:
@@ -724,7 +687,7 @@ def _apply_ui_text(args: dict[str, Any]) -> str:
             raise KeyError(f'unknown text_key: {text_key}')
         return CustomizationChanges(
             ui_texts={text_key: value} if before.get('text_custom') != value else {},
-            result={'operation': 'ui_text.set'},
+            result={'operation': 'ui_text.set', 'warnings': warnings},
         )
 
     result = _mutate_content(transform, scope='ui_texts')
@@ -736,10 +699,11 @@ def _apply_setting(args: dict[str, Any]) -> str:
     key = str(args.get('setting_key') or '').strip()
     if 'value' not in args:
         raise ValueError('setting_key and value are required')
-    value = _validate_setting_value(key, args.get('value'))
+    warnings = []
+    value = _validate_setting_value(key, args.get('value'), warnings=warnings)
     before = get_setting(key)
     if before == value:
-        return _unchanged('setting.set', {'setting_key': key, 'value': before})
+        return _unchanged('setting.set', {'setting_key': key, 'value': before}, warnings=warnings)
     backup_path = create_bot_database_backup()
     if key.startswith('web_ui_'):
         from core.web_ui import set_presentation_setting
@@ -753,6 +717,7 @@ def _apply_setting(args: dict[str, Any]) -> str:
         'setting.set',
         backup_path,
         {'setting_key': key, 'value': read_back},
+        warnings=warnings,
     )
 
 

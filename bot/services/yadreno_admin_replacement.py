@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from html import unescape
 from typing import Any
 
-from bot.services.yadreno_admin_page_patch import PagePatch, require_emoji_id, require_label
+from bot.services.yadreno_admin_page_patch import PagePatch, require_emoji_id
+from bot.utils.button_labels import label_boundary
 from bot.utils.placeholders import _iter_placeholder_matches
 from bot.utils.text import TELEGRAM_TEXT_LIMIT, escape_html, html_to_plain_text
+from bot.utils.user_ui_texts import prepare_ui_value
 from database.requests import CustomizationChanges
 
 
@@ -162,28 +163,13 @@ def matches_button(button: dict[str, Any], match: dict[str, Any], *, page: bool 
     return True
 
 
-def _whole_prefix(label: str, prefix: str) -> bool:
-    if not label.startswith(prefix):
-        return False
-    rest = label[len(prefix):]
-    if prefix.endswith("\u200d"):
-        return False
-    if rest and (unicodedata.category(rest[0]).startswith("M") or rest[0] in "\u200d\ufe0f\ufe0e" or 0x1F3FB <= ord(rest[0]) <= 0x1F3FF):
-        return False
-    if rest and 0x1F1E6 <= ord(prefix[-1]) <= 0x1F1FF and 0x1F1E6 <= ord(rest[0]) <= 0x1F1FF:
-        return False
-    if rest and 0xE0020 <= ord(rest[0]) <= 0xE007F:
-        return False
-    return True
-
-
 def replace_emoji(button: dict[str, Any], rule: dict[str, Any]) -> dict[str, Any] | None:
     source, target = rule["from"], rule["to"]
     label = button.get("label")
     if not isinstance(label, str):
         return None
     if "unicode" in source:
-        if not _whole_prefix(label, source["unicode"]):
+        if not label.startswith(source["unicode"]) or not label_boundary(label, len(source["unicode"])):
             return None
         suffix = label[len(source["unicode"]):]
         if suffix.startswith(" "):
@@ -202,7 +188,8 @@ def replace_emoji(button: dict[str, Any], rule: dict[str, Any]) -> dict[str, Any
 def prepare_replacement(snapshot: dict[str, Any], scope: str, rules: list[dict[str, Any]]) -> CustomizationChanges:
     """Apply ordered rules in memory and return final changed DB rows only."""
     changes = CustomizationChanges()
-    pages = {key: PagePatch(row) for key, row in snapshot["pages"].items()}
+    pages = {key: PagePatch(row, backed_up_edit=True) for key, row in snapshot["pages"].items()}
+    warnings = []
     ui_rows = {row["text_key"]: row for row in snapshot["ui_texts"]}
     ui_values = {
         key: row["text_custom"] if row["text_custom"] is not None else row["text_default"]
@@ -275,6 +262,7 @@ def prepare_replacement(snapshot: dict[str, Any], scope: str, rules: list[dict[s
 
     for key, page in pages.items():
         patch = page.patch()
+        warnings.extend(page.checks.warnings)
         if not patch:
             continue
         changes.pages[key] = patch
@@ -289,7 +277,9 @@ def prepare_replacement(snapshot: dict[str, Any], scope: str, rules: list[dict[s
     for key, value in ui_values.items():
         if value != original_ui[key]:
             if ui_rows[key]['text_format'] == 'button':
-                require_label(value)
+                value = prepare_ui_value(key, value, warnings)
+                if value == original_ui[key]:
+                    continue
             elif len(html_to_plain_text(value) if ui_rows[key]['text_format'] == 'html' else value) > TELEGRAM_TEXT_LIMIT:
                 raise ValueError(f'final UI text exceeds the Telegram limit: {key}')
             changes.ui_texts[key] = value
@@ -307,5 +297,6 @@ def prepare_replacement(snapshot: dict[str, Any], scope: str, rules: list[dict[s
         "matches": matches, "matched_records": len(matched_records),
         "changed_buttons": changed_buttons, "samples": samples,
         "samples_truncated": total_samples > len(samples),
+        "warnings": warnings,
     }
     return changes

@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import re
+from functools import cached_property
 from typing import Any
-from urllib.parse import urlparse
 
 from bot.utils.action_registry import (
     ACTION_REGISTRY, SYSTEM_COLLECTIONS, is_registered_system_button, normalize_callback_data,
 )
+from bot.utils.button_labels import prepare_label
 from bot.utils.custom_pages import build_page_callback
+from bot.utils.placeholders import _iter_placeholder_matches
 from bot.utils.page_flow import PAGE_GUARDS, PAGE_HOOKS
 from bot.utils.page_routes import build_page_route_callback, page_route_exists
 from bot.utils.text import TELEGRAM_CAPTION_LIMIT, TELEGRAM_TEXT_LIMIT, html_to_plain_text
@@ -47,13 +49,48 @@ _PAGE_BUTTON_ACTION_TYPES = frozenset({
     'route',
 })
 _PAGE_CREATE_MAX_BUTTONS = 50
-_PAGE_CREATE_MAX_BUTTONS_PER_ROW = 2
+
+
+class PageChecks:
+    """Warnings and lazily checked extension declarations for one mutation."""
+
+    def __init__(self) -> None:
+        self.warnings: list[dict[str, Any]] = []
+
+    @cached_property
+    def declarations(self) -> dict[tuple[str, str], list[str]]:
+        from bot.utils.custom_extensions import inspect_page_declarations
+        return inspect_page_declarations()
+
+    def missing(self, kind: str, name: str, error: str, *, new_button: str | None = None) -> None:
+        from bot.utils.custom_extensions import extension_registration_hint
+        files = self.declarations.get((kind, name), [])
+        if not files:
+            raise ValueError(f'{error}. No matching declaration in validated extension files.')
+        if len(files) != 1:
+            raise ValueError(f'{error}. Ambiguous declarations: {", ".join(files)}')
+        hint = extension_registration_hint(files[0])
+        if new_button is None:
+            raise ValueError(f'{error}. Declared in {files[0]}. {hint}')
+        self.warnings.append({
+            'code': 'action_not_registered', 'button_id': new_button,
+            'action_value': name, 'file': files[0],
+            'message': 'Button saved. It will not be displayed until the application is active '
+                       'and the action is registered. ' + hint,
+        })
+
+    def label(self, value: str, target: str) -> str:
+        literal_length = None
+        if isinstance(value, str):
+            literal_length = len(value) - sum(m.end() - m.start() for m in _iter_placeholder_matches(value))
+        return prepare_label(value, target, self.warnings, literal_length=literal_length)
 
 
 def _normalize_page_flow_names(
     value: Any,
     field: str,
     registry: dict[str, Any],
+    checks: PageChecks,
 ) -> list[str]:
     if value is None:
         return []
@@ -65,7 +102,8 @@ def _normalize_page_flow_names(
             raise ValueError(f'page.{field} items must be non-empty strings')
         name = item.strip().casefold()
         if name not in registry:
-            raise ValueError(f'page.{field} references unregistered name: {name}')
+            checks.missing('guard' if field == 'guard_names' else 'hook', name,
+                           f'page.{field} references unregistered name: {name}')
         if name not in normalized:
             normalized.append(name)
     return normalized
@@ -82,6 +120,8 @@ def _validate_page_button_action(
     *,
     index: int,
     page_key: str,
+    checks: PageChecks,
+    new_button: bool = False,
 ) -> None:
     button_id = str(button['id'])
     action_type = str(button['action_type'])
@@ -102,6 +142,9 @@ def _validate_page_button_action(
         return
 
     value = _require_button_text(action_value, 'action_value', index)
+    if action_type == 'url':
+        # A placeholder can supply the entire URL. Validate it after rendering.
+        return
     if action_type == 'internal':
         callback_data = ACTION_REGISTRY.get(value)
         if callback_data is not None:
@@ -114,19 +157,14 @@ def _validate_page_button_action(
                 if offer is not None:
                     normalize_callback_data(f'trial_offer:{int(raw_offer_id)}')
                     return
-        raise ValueError(
-            f'page.buttons[{index}] references unregistered internal action: {value}'
-        )
+        error = f'page.buttons[{index}] references unregistered internal action: {value}'
+        if not value.startswith('cmd_ext_'):
+            raise ValueError(error)
+        checks.missing('action', value, error, new_button=button_id if new_button else None)
+        return
     if action_type == 'web_app':
         from bot.utils.web_app_buttons import validate_web_app_url
         validate_web_app_url(value, template=True)
-        return
-    if action_type == 'url':
-        parsed = urlparse(value)
-        if parsed.scheme.lower() not in {'http', 'https', 'tg'}:
-            raise ValueError(
-                f'page.buttons[{index}].action_value must use http, https, or tg'
-            )
         return
     if action_type == 'page':
         classification = get_page_classification(value)
@@ -152,7 +190,10 @@ def _validate_page_button_action(
     raise ValueError(f'page.buttons[{index}] has unsupported action_type: {action_type}')
 
 
-def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[str, Any]]:
+def _normalize_page_create_buttons(
+    value: Any, *, page_key: str, checks: PageChecks | None = None, for_patch: bool = False,
+) -> list[dict[str, Any]]:
+    checks = checks or PageChecks()
     if value is None:
         return []
     if not isinstance(value, list):
@@ -164,8 +205,6 @@ def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[st
 
     normalized: list[dict[str, Any]] = []
     ids: set[str] = set()
-    positions: set[tuple[int, int]] = set()
-    row_counts: dict[int, int] = {}
     for index, raw in enumerate(value):
         if not isinstance(raw, dict):
             raise TypeError(f'page.buttons[{index}] must be an object')
@@ -182,10 +221,10 @@ def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[st
         ids.add(button_id)
 
         label = _require_button_text(raw.get('label'), 'label', index)
-        if '<' in label or '>' in label:
-            raise ValueError(f'page.buttons[{index}].label must not contain HTML')
-        if len(label) > 64:
-            raise ValueError(f'page.buttons[{index}].label exceeds 64 characters')
+        if '\n' in raw['label'] or '\r' in raw['label']:
+            raise ValueError(f'page.buttons[{index}].label must be single-line text')
+        if not for_patch:
+            label = checks.label(label, f'{page_key}.{button_id}')
 
         action_type = _require_button_text(
             raw.get('action_type'),
@@ -208,15 +247,6 @@ def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[st
         ):
             raise ValueError(
                 f'page.buttons[{index}].row and col must be non-negative integers'
-            )
-        position = (row, col)
-        if position in positions:
-            raise ValueError(f'duplicate page button position: row={row}, col={col}')
-        positions.add(position)
-        row_counts[row] = row_counts.get(row, 0) + 1
-        if row_counts[row] > _PAGE_CREATE_MAX_BUTTONS_PER_ROW:
-            raise ValueError(
-                f'page button row {row} exceeds {_PAGE_CREATE_MAX_BUTTONS_PER_ROW} buttons'
             )
 
         is_hidden = raw.get('is_hidden', False)
@@ -248,7 +278,8 @@ def _normalize_page_create_buttons(value: Any, *, page_key: str) -> list[dict[st
         if 'item_colors' in raw:
             button['item_colors'] = raw['item_colors']
         validate_page_item_colors([button])
-        _validate_page_button_action(button, index=index, page_key=page_key)
+        if not for_patch:
+            _validate_page_button_action(button, index=index, page_key=page_key, checks=checks, new_button=True)
         normalized.append(button)
     return normalized
 
@@ -261,7 +292,7 @@ def require_telegram_media_id(image: Any) -> None:
                          'for a generated photo use page.patch media.set with image_file_id')
 
 
-def _normalize_page_create_payload(page_key: str, value: Any) -> dict[str, Any]:
+def _normalize_page_create_payload(page_key: str, value: Any, checks: PageChecks) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TypeError('page is required and must be an object')
     unknown = sorted(set(value) - _PAGE_CREATE_FIELDS)
@@ -296,16 +327,19 @@ def _normalize_page_create_payload(page_key: str, value: Any) -> dict[str, Any]:
         'buttons': _normalize_page_create_buttons(
             value.get('buttons', []),
             page_key=page_key,
+            checks=checks,
         ),
         'guard_names': _normalize_page_flow_names(
             value.get('guard_names', []),
             'guard_names',
             PAGE_GUARDS,
+            checks,
         ),
         'hook_names': _normalize_page_flow_names(
             value.get('hook_names', []),
             'hook_names',
             PAGE_HOOKS,
+            checks,
         ),
     }
 

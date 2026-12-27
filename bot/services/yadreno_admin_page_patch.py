@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import copy
 import json
-from collections import Counter
 from typing import Any
 
 from bot.services.yadreno_admin_page_validation import (
     _PAGE_BUTTON_FIELDS, _PAGE_BUTTON_COLORS, _PAGE_BUTTON_ACTION_TYPES,
-    _PAGE_CREATE_MAX_BUTTONS, _PAGE_CREATE_MAX_BUTTONS_PER_ROW,
+    _PAGE_CREATE_MAX_BUTTONS, PageChecks,
     _normalize_page_create_buttons, _validate_page_button_action, require_telegram_media_id,
 )
 from bot.utils.page_renderer import _merge_buttons_by_id, _page_image_value, _page_media_type_value
@@ -27,18 +26,13 @@ PAGE_CHANGE_FIELDS = {
 }
 
 
-def require_label(value: Any) -> None:
-    """Validate a changed stored button label without normalizing its text."""
-    if not isinstance(value, str) or not value.strip() or len(value) > 64:
-        raise ValueError("button label must contain 1 to 64 characters")
-    if any(character in value for character in ("\n", "\r", "<", ">")):
-        raise ValueError("button label must be plain single-line text")
-
-
-def _buttons(raw: Any) -> list[dict[str, Any]]:
+def _buttons(raw: Any, *, skip_strings: bool = False) -> list[dict[str, Any]]:
     if raw is None:
         return []
     value = json.loads(raw) if isinstance(raw, str) else copy.deepcopy(raw)
+    if skip_strings and isinstance(value, list):
+        # Match the renderer. Never turn stringified overrides into active buttons.
+        value = [item for item in value if not isinstance(item, str)]
     if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
         raise ValueError("stored buttons must be an array of objects")
     ids = [item.get("id") for item in value]
@@ -50,12 +44,13 @@ def _buttons(raw: Any) -> list[dict[str, Any]]:
 class PagePatch:
     """Prepare one page's edits without rewriting untouched saved fields."""
 
-    def __init__(self, row: dict[str, Any]) -> None:
+    def __init__(self, row: dict[str, Any], *, backed_up_edit: bool = False) -> None:
         self.before = copy.deepcopy(row)
         self.row = copy.deepcopy(row)
         self.key = row["page_key"]
         self.defaults = prepare_payment_provider_buttons(self.key, _buttons(row["buttons_default"]))
-        self.customs = _buttons(row.get("buttons_custom"))
+        self.checks = PageChecks()
+        self.customs = _buttons(row.get("buttons_custom"), skip_strings=backed_up_edit)
         self.original_customs = copy.deepcopy(self.customs)
         self.original_buttons = self.buttons()
         self.touched: dict[str, set[str]] = {}
@@ -114,8 +109,12 @@ class PagePatch:
             if kind == "button.update":
                 self.update_button(change["id"], change["patch"])
             elif kind == "button.add":
-                button = _normalize_page_create_buttons([change["button"]], page_key=self.key)[0]
+                button = _normalize_page_create_buttons(
+                    [change["button"]], page_key=self.key, checks=self.checks, for_patch=True,
+                )[0]
                 existing = next((item for item in self.buttons() if item["id"] == button["id"]), None)
+                if existing is not None:
+                    button["label"] = self.checks.label(button["label"], f'{self.key}.{button["id"]}')
                 if existing is not None and existing != button:
                     raise ValueError(f"button id already exists: {button['id']}")
                 if existing is None:
@@ -161,12 +160,16 @@ class PagePatch:
     def validate(self) -> None:
         """Check affected fields and final layout while preserving legacy data."""
         buttons = self.buttons()
+        originals = {item["id"]: item for item in self.original_buttons}
         for button in buttons:
             fields = self.touched.get(button["id"], set())
             for name in fields:
                 value = button.get(name)
                 if name == "label":
-                    require_label(value)
+                    normalized = self.checks.label(value, f'{self.key}.{button["id"]}')
+                    if normalized != value:
+                        button["label"] = normalized
+                        self._override(button["id"], button)
                 elif name == "icon_custom_emoji_id":
                     require_emoji_id(value)
                 elif name in {"row", "col"}:
@@ -181,26 +184,9 @@ class PagePatch:
             if fields & {"action_type", "action_value"}:
                 if button.get("action_type") not in _PAGE_BUTTON_ACTION_TYPES:
                     raise ValueError("unsupported action_type")
-                _validate_page_button_action(button, index=0, page_key=self.key)
+                _validate_page_button_action(button, index=0, page_key=self.key, checks=self.checks,
+                                             new_button=button["id"] not in originals)
         if self.layout_changed:
-            def positions(items: list[dict[str, Any]]) -> Counter:
-                return Counter(
-                    (item.get("row", 0), item.get("col", 0))
-                    for item in items if not item.get("is_hidden", False)
-                )
-            old_positions = positions(self.original_buttons)
-            new_positions = positions(buttons)
-            for position, count in new_positions.items():
-                if count > max(1, old_positions[position]):
-                    raise ValueError(f"duplicate final button position: {position}")
-            old_rows = Counter()
-            new_rows = Counter()
-            for (row, _), count in old_positions.items():
-                old_rows[row] += count
-            for (row, _), count in new_positions.items():
-                new_rows[row] += count
-            if any(count > max(_PAGE_CREATE_MAX_BUTTONS_PER_ROW, old_rows[row]) for row, count in new_rows.items()):
-                raise ValueError("final button row exceeds the button limit")
             if len(buttons) > max(_PAGE_CREATE_MAX_BUTTONS, len(self.original_buttons)):
                 raise ValueError("page exceeds the button limit")
         if self.content_changed:

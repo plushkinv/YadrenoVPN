@@ -786,7 +786,9 @@ def get_custom_extensions_diagnostics(
     }
 
 
-def validate_custom_extension_file(path: str | Path) -> dict[str, Any]:
+def validate_custom_extension_file(
+    path: str | Path, *, declarations: dict[tuple[str, str], list[str]] | None = None,
+) -> dict[str, Any]:
     """Statically checks one extension file without registering runtime points."""
     extension_path = Path(path)
     try:
@@ -794,10 +796,11 @@ def validate_custom_extension_file(path: str | Path) -> dict[str, Any]:
             raise ValueError('not_file')
         if not _EXTENSION_FILENAME_RE.fullmatch(extension_path.name):
             raise ValueError('invalid_filename')
-        _validate_extension_source(extension_path)
-        source = extension_path.read_text(encoding='utf-8')
-        tree = ast.parse(source, filename=str(extension_path))
+        tree = _validate_extension_source(extension_path)
         _validate_static_extension_declarations(tree, extension_path.stem)
+        if declarations is not None:
+            for binding in _page_declarations(tree):
+                declarations.setdefault(binding, []).append(extension_path.name)
     except Exception as exc:
         return {
             'file': extension_path.name,
@@ -851,7 +854,7 @@ def _load_extension_module(path: Path) -> ModuleType:
     return module
 
 
-def _validate_extension_source(path: Path) -> None:
+def _validate_extension_source(path: Path) -> ast.Module:
     """Rejects standard attempts to bypass the public extension API through direct access to the database."""
     source = path.read_text(encoding='utf-8')
     tree = ast.parse(source, filename=str(path))
@@ -985,6 +988,67 @@ def _validate_extension_source(path: Path) -> None:
             raise ValueError(
                 _tr('custom_extensions.validate_extension_source.5')
             )
+    return tree
+
+
+def _page_declarations(tree: ast.Module) -> list[tuple[str, str]]:
+    """Recognize direct module-level registrations from the public imports only."""
+    kinds = {'register_action_handler': 'action', 'register_guard': 'guard',
+             'register_access_guard': 'guard', 'register_page_hook': 'hook'}
+    names: dict[str, str] = {}
+    modules: set[str] = set()
+    constants: dict[str, str] = {}
+    result = []
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.level == 0:
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if _is_public_custom_extensions_import_from(node) and alias.name in kinds:
+                    names[local] = alias.name
+                elif _is_allowed_public_custom_extensions_import_from(node):
+                    modules.add(local)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if _is_public_custom_extensions_import(alias.name):
+                    modules.add(alias.asname or alias.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            _collect_constant_string_assignment_aliases(node, constants)
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            call = node.value
+            func = call.func
+            name = names.get(func.id) if isinstance(func, ast.Name) else None
+            if isinstance(func, ast.Attribute) and ast.unparse(func.value) in modules:
+                name = func.attr
+            if name not in kinds:
+                continue
+            kind = kinds[name]
+            key = 'action_value' if kind == 'action' else 'name'
+            arg = call.args[0] if call.args else next((kw.value for kw in call.keywords if kw.arg == key), None)
+            value = _resolve_static_string(arg, constants) if arg is not None else None
+            if value:
+                result.append((kind, value.strip() if kind == 'action' else value.strip().casefold()))
+    return result
+
+
+def inspect_page_declarations() -> dict[tuple[str, str], list[str]]:
+    """Index checked candidates for one request without importing extensions."""
+    declarations: dict[tuple[str, str], list[str]] = {}
+    for path in sorted(CUSTOM_EXTENSIONS_DIR.glob('*.py')):
+        if _EXTENSION_FILENAME_RE.fullmatch(path.name):
+            validate_custom_extension_file(path, declarations=declarations)
+    return declarations
+
+
+def extension_registration_hint(filename: str) -> str:
+    """Report known loader facts, without assuming that a future import will succeed."""
+    if not is_custom_extensions_enabled():
+        return 'Extension loader is disabled. Check activation and restart the bot after enabling.'
+    if filename in _LAST_LOAD_RESULT.failed:
+        return 'Last load failed. Inspect extensions, fix the failure and restart.'
+    if (not _LAST_LOAD_RESULT.loader_enabled
+            or _LAST_LOAD_RESULT.directory_fingerprint != _extension_directory_fingerprint(CUSTOM_EXTENSIONS_DIR)):
+        return 'Loader or directory changed. Restart the bot and inspect registrations.'
+    return 'Inspect extension registrations. The declaration is not registered at runtime.'
 
 
 def _validate_static_extension_declarations(tree: ast.AST, extension_id: str) -> None:

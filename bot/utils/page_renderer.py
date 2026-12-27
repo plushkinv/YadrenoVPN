@@ -24,6 +24,7 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from database.page_button_styles import describe_collection_colors, resolve_collection_item_color
+from bot.utils.button_labels import clip_label
 from bot.utils.page_button_data import (
     _button_position_value, _button_sort_key, _merge_buttons_by_id, _merge_buttons_by_id_with_source,
     _parse_buttons_json, _valid_button_id,
@@ -321,7 +322,7 @@ def _build_keyboard(
             label_context or context,
             mode='button_label',
         )
-        rendered = apply_placeholder_replacements(rendered, item_replacements).strip()
+        rendered = clip_label(apply_placeholder_replacements(rendered, item_replacements).strip())
         if not rendered:
             logger.warning("Пустой label после подстановки для кнопки '%s' — пропускаем", btn_id)
             return None
@@ -353,7 +354,7 @@ def _build_keyboard(
             logger.warning("URL кнопки '%s' содержит неизвестный плейсхолдер — пропускаем", btn_id)
             return None
         if not _is_allowed_button_url(rendered):
-            logger.warning("URL кнопки '%s' не прошёл проверку схемы — пропускаем", btn_id)
+            logger.warning("URL кнопки '%s' не прошёл проверку — пропускаем", btn_id)
             return None
         return rendered
 
@@ -493,7 +494,8 @@ def _build_keyboard(
                 logger.warning("Некорректное internal-действие '%s': %s", action_value, e)
                 continue
             if internal_result is None:
-                logger.warning(f"action_value '{action_value}' не найден в ACTION_REGISTRY — пропускаем")
+                if not action_value.startswith('cmd_ext_'):
+                    logger.warning(f"action_value '{action_value}' не найден в ACTION_REGISTRY — пропускаем")
                 continue
             if internal_result.get('hidden') is True:
                 continue
@@ -684,15 +686,18 @@ def _normalize_runtime_visibility(raw_visibility: Optional[Dict[str, bool]]) -> 
 
 
 def _is_allowed_button_url(url: str) -> bool:
-    """Allows only safe URL button schemes after wildcarding."""
-    parsed = urlparse(url)
-    if parsed.scheme not in {'http', 'https', 'tg'}:
+    """Check the final button URL after placeholder substitution."""
+    try:
+        parsed = urlparse(url)
+        # urllib checks port syntax and range only when the property is read.
+        _ = parsed.port
+    except ValueError:
         return False
-    if parsed.scheme in {'http', 'https'} and not parsed.netloc:
+    if not parsed.hostname or any(char.isspace() for char in parsed.hostname):
         return False
-    if parsed.scheme == 'tg' and (not url.startswith('tg://') or not parsed.netloc):
-        return False
-    return True
+    if parsed.scheme == 'tg':
+        return url.startswith('tg://')
+    return parsed.scheme in {'http', 'https'}
 
 
 def _normalize_context_mapping(context: Optional[Mapping[str, Any]], field_name: str = 'context') -> Dict[str, Any]:

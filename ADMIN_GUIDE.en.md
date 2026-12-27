@@ -1,342 +1,239 @@
 # Bot administrator guide
 
-This document covers only the actions available through the Yadreno VPN Telegram bot's admin panel.
-
-Advanced changes through the built-in YaAdmin / Yadreno Admin agent, the `/yaa` and `/yaan` commands, additional settings, custom pages and detailed button configuration are covered separately in [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md). In the agent chat, you can [send a long task in parts](YAADMIN_GUIDE.en.md#sending-a-long-task).
+- **Getting started** · [Sign in](#signing-in-to-the-admin-panel) · [Dashboard](#admin-dashboard) · [Language](#installation-language) · [Bot commands](#bot-commands)
+- **Network** · [Servers and nodes](#servers-and-nodes) · [Device limits](#ip-address-or-device-limits) · [Monitoring](#network-monitoring) · [Synchronization](#panel-synchronization)
+- **Customers** · [Users and keys](#users-and-keys) · [Support](#user-messages-and-support) · [Traffic](#traffic-accounting) · [Deleting keys](#deleting-keys)
+- **Sales** · [Plans](#plans) · [Groups and subscriptions](#plan-and-server-groups) · [Trials](#trial-subscription) · [Payments](#payments) · [Balance](#user-balance)
+- **Marketing** · [Broadcasts](#broadcasts-and-notifications) · [Promo codes and coupons](#promo-codes-and-coupons) · [Referrals](#referral-program)
+- **Interface** · [Text and placeholders](#editing-text) · [Bottom buttons](#telegram-bottom-buttons) · [Website and Mini App](#web-and-mini-app-everyday-settings) · [YaAdmin](YAADMIN_GUIDE.en.md)
+- **Maintenance** · [Backups](#backups) · [Updates and rollback](#updates) · [Logs](#logs) · [Extensions](#extensions) · [Reset](#resetting-customization) · [Support the author](#supporting-the-author)
 
 ## Installation language
 
-The language is chosen once during installation and applies to the bot, admin panel, website, Mini App and editor panel. Russian is the default. Telegram and browser language preferences do not change it; there is no language switch in settings. Updates preserve the chosen language.
+The language is selected once at installation and applies to the bot, admin panel, website, Mini App and editor. Russian is the default. Updates preserve the choice. Telegram and browser preferences have no effect. This guide pairs Russian button names with English explanations.
 
-This guide shows Russian button names with English explanations. Other languages use the same layout and actions. Saved names, messages, broadcasts and administrator edits are not translated automatically. Resetting customization restores stock texts in the installation language. Restoring a backup restores that backup's language and texts.
+Saved text and names stay as written. A customization reset restores the default text in the installation language. Restoring a backup brings back its language and text.
 
 ## Signing in to the admin panel
 
-Administrators see the **⚙️ Админ-панель (Admin panel)** button on the bot's home page.
+Send `/start` to your bot and tap **⚙️ Админ-панель (Admin panel)**. Only administrators see this button. **Настройки бота (Bot settings)** includes a Russian-language video on getting started.
 
-The admin panel provides:
-
-- a summary of the bot, panels and nodes;
-- server management;
-- user and key management;
-- plans, plan groups and trial subscriptions;
-- payment methods;
-- broadcasts and notifications;
-- promo codes, promotional links and coupons;
-- bot settings, text and links;
-- backups, updates, logs and extension diagnostics;
-- referral program settings;
-- access to **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)** to change the bot's interface;
-- access to **🤖 Yadreno Admin** for advanced tasks.
+Use `/yaa` to edit the open page and `/yaan` to start a new conversation. The [YaAdmin guide](YAADMIN_GUIDE.en.md) explains how to work with the Customizer and [send a long task in parts](YAADMIN_GUIDE.en.md#sending-a-long-task).
 
 ## Admin dashboard
 
-The admin dashboard shows a brief operational summary:
+Check panel and node issues, payments over the last 24 hours, user and key counts and upcoming expirations. Tap **🔄 Обновить (Refresh)** to check again. Other sections remain available while the summary loads.
 
-- the status of VPN panels and nodes;
-- important issues, if any;
-- payments over the past day;
-- user and key counts;
-- active keys and keys nearing expiry.
+Registration dates, key expiry and payment times default to Moscow time. Ask **🤖 Yadreno Admin** to change the display time zone. Daily tasks follow the server clock.
 
-The dashboard flags unavailable panels and nodes. You can use the buttons or open another section while statistics load. To see the latest figures on the dashboard, in the server list or on a server card, press **🔄 Обновить (Refresh)**.
+## Bot commands
 
-Open **Настройки бота (Bot settings)** for a Russian-language video on what to configure after installation. Select **🧰 Техничка (Maintenance)** to create a backup, check for updates, download logs or stop the bot.
+Users can send any of these commands in a private chat with the bot, even if the command is missing from the Telegram menu.
+
+| Command | What it does |
+|---|---|
+| `/start` | Opens the bot's home page |
+| `/mykeys` or `/my_keys` | Shows the user's VPN keys |
+| `/buy` | Opens the page for buying a VPN key |
+| `/help` | Opens the help page |
+| `/id` | Shows the user their Telegram ID |
+| `/support` | Prompts the user to write a message to support |
+
+You can assign these commands to [Telegram bottom buttons](#telegram-bottom-buttons) or include them in the welcome message, help page or broadcasts. Keep the leading `/` in messages, as in this example.
+
+> Find your keys with /mykeys. If you need help, contact us via /support.
+
+### How to set up the Telegram command menu
+
+From the bot owner's account, send `/setcommands` to [@BotFather](https://t.me/BotFather) and select the bot. Send the list in one message, omitting the leading slashes.
+
+**This list replaces the previous one.** Include any extension commands you want to keep before sending the example below. Leave administrator commands such as `/update` out of the menu.
+
+```text
+start - Home
+mykeys - My keys
+buy - Buy a key
+help - Help
+id - My Telegram ID
+support - Contact support
+```
+
+To check the menu, type `/` in the chat with your bot. A normal restart preserves the menu. A [full customization reset](#resetting-customization) restores the three standard menu commands — `/start`, `/mykeys` and `/help`.
 
 ## Servers and nodes
 
-In **Серверы (Servers)**, administrators can:
+Use **official 3X-UI 3.3.0 or later**. Add a server under **Серверы (Servers)**. The **Подключение сервера (Server connection)** screen offers a Russian-language video on three ways to add a second server.
 
-- add a VPN server;
-- view the server list and status;
-- open a server card;
-- change panel connection details;
-- enable or disable a server for key issuance;
-- delete an unused server;
-- view node status if the panel supports it.
+1. Choose **🔑 По API-ключу (API key)** or **👤 Логин и пароль (Username and password)**. Two-factor authentication requires an API key. Create a separate token in 3X-UI security settings and copy it immediately.
+2. Enter the panel address and credentials. For all eligible connections, tap **⏭ Пропустить (Skip)** at the virtual group step.
+3. Check the version and verification time on the server card. You can disable new key issuance or remove an unused server here. For a missing or rejected API key, check it in 3X-UI and update the listed cards.
 
-The server list summarizes panel and node availability, load, traffic and warnings. If there are many nodes, it shows problematic nodes first, then some healthy ones, and collapses the remainder into a short summary. A server card shows the selected panel's settings and statistics.
+**Missing subscription link.** Open **Settings → Subscription** in 3X-UI. Enable subscriptions and verify the full subscription URL or its domain, port and path. Check that the address is reachable externally.
 
-If the same physical panel is added several times with the same URL, monitoring shows it once, even with different API keys or virtual inbound groups. The dashboard also counts its metrics and nodes once. Buttons for opening and configuring each added entry remain separate.
+The server list shows availability, load, traffic and warnings, with problematic nodes first. Records sharing a panel URL have separate settings. The dashboard counts the panel and nodes once.
 
-On the **Подключение сервера (Connect a server)** screen, a Russian-language video shows three ways to add a second server.
+<details>
+<summary>How to replace an address or credentials while keeping key assignments</summary>
 
-When adding a server, first choose a connection method:
+Open the server card → **✏️ Изменить настройки (Edit settings)**. Use the arrows to enter the new address and credentials. Tap **💾 Сохранить (Save)** to check them together. The old panel can be offline. Name and virtual group changes can be saved offline.
 
-- **🔑 По API-ключу (Using an API key)**. Create a dedicated API token in the 3X-UI security settings and copy it immediately. This method also works with two-factor authentication enabled.
-- **👤 Логин и пароль (Username and password)**. Enter your panel credentials. If two-factor authentication is enabled, choose the API key option.
+If the check fails, the previous settings remain active. Correct the entries in the editor and save again. **❌ Отмена (Cancel)**, leaving the editor or restarting discards unsaved changes. Saving takes effect without a restart. Keys stay assigned to this server. Move the panel data to the new VPS separately.
 
-Both methods require official 3X-UI version 3.3.0 or later. The bot checks the connection before saving. On success, the server card shows the panel version and check time. If the check fails, the log has more details.
-
-If you receive **«Панель не принимает API-ключ» (The panel is rejecting the API key)**, check the key in 3X-UI. If the error persists, replace it on each listed server card under **Серверы (Servers)**. For **«API-ключ панели не указан» (Panel API key is missing)**, add the key on the server card.
-
-To replace an existing server connection, open its card → **✏️ Изменить настройки (Edit settings)**.
-Use the arrows to enter the new address and username/password or API key, then
-press **💾 Сохранить (Save)**. Until then, the entered values stay in the editor.
-The bot checks the complete new configuration. The old panel need not be
-reachable, and restarting the bot is unnecessary.
-
-If the check fails, the saved settings remain unchanged and your entries remain
-in the editor: correct them and save again. **❌ Отмена (Cancel)**, leaving the
-editor or restarting the bot discards unsaved changes. Name and virtual
-inbound-group changes can be saved while the panel is unavailable. Changing the
-connection preserves existing keys' association with this server; it does not
-itself transfer panel data to a new VPS.
+</details>
 
 ### Virtual inbound groups
 
-One physical 3X-UI panel can be added as several virtual servers, each with its own inbound set. In the add-server wizard, after the URL, enter only the group number without hyphens, such as `1` or `2`. This field is optional: **⏭ Пропустить (Skip)** keeps the ordinary mode, where the server uses all eligible inbounds. You can change the group in the server card or clear it with **🌐 Все inbound’ы (All inbounds)**.
+To split connections on one panel across virtual servers, add the panel several times. After the URL, enter the group number without hyphens, such as `1`, for each record. Change it on the server card or select **🌐 Все inbound’ы (All inbounds)**.
 
-Configure the group in the panel under:
-**3X-UI → Inbounds → edit the connection → «Расширенный шаблон» (Advanced template) → «Всё» (All) → the `"tag"` field**.
+<details>
+<summary>How to assign groups in 3X-UI and temporarily remove a connection</summary>
 
-Modify only the end of the existing `tag`, adding `--1`, `--2`, `--3` and so on. For example:
+Open **Inbounds → edit connection → «Расширенный шаблон» (Advanced template) → «Всё» (All) → `"tag"`**. Keep the existing tag and append `--1` for group 1. For example, `in-443-tcp--1--2` belongs to groups 1 and 2. Preserve other numbers, avoid duplicates and check that all panel tags remain unique. A single hyphen in `-1` does not identify a group. Users do not see the markers.
 
-```json
-"tag": "in-443-tcp--1"
-```
+The panel check can pass with an empty group. If key setup stalls, check for enabled connections with the correct tag.
 
-An inbound can belong to several virtual servers. Append a continuous sequence of markers: `in-443-tcp--1--2` belongs to groups 1 and 2. When adding, removing or moving membership, preserve the original `tag` prefix and other group numbers; replace only the relevant marker. Do not repeat markers, and check that all final panel `tag` values remain unique before saving.
+- To exclude an inbound from every group, prefix **Remark** with `--!`. The next successful full sync detaches clients, usually within 30 minutes. Remove the prefix to restore the enabled inbound to active keys in matching groups.
+- To keep client assignments, disable the inbound in the panel. It disappears from subscriptions while terms and limits continue to update. Re-enable it yourself. Users need to refresh the subscription in their VPN app.
 
-Do not use a single-hyphen suffix such as `-1`: it can overlap with automatically generated 3X-UI tags and is not recognized as a group. Technical `tag` markers are not displayed in connection names shown to users.
-
-Excluding an inbound from user subscriptions is separate: put `--!` at the beginning of **Remark**, not in `tag`. If Remark starts with `--!` after leading spaces, the inbound is excluded regardless of its group markers. The bot detaches existing clients during the next successful full synchronization, usually within 30 minutes. After removing `--!`, an enabled inbound in the appropriate group is added back to active keys.
-
-Disabling an inbound normally in 3X-UI preserves client bindings: the panel itself stops including it in subscriptions. Renewals and limit changes continue to apply, so customers retain current expiry dates and limits when it is enabled again. The bot does not enable an inbound or its node itself. Customers must refresh their subscription in their VPN app to see the new connection set.
-
-The connection check verifies the panel and API, but does not require an inbound for the specified group to exist yet. An empty group can be saved, but key issuance will not complete until the `tag` configuration is corrected.
+</details>
 
 ### MTProto in the shared subscription
 
-On 3X-UI version 3.5.0 or later, MTProto can join the same shared subscription as ordinary VPN protocols. No separate plan or issuance is needed: the user keeps the existing subscription URL, and the panel adds `tg://proxy` with an individual key.
-
-Create and enable an MTProto inbound in 3X-UI. It will appear in existing subscriptions at the next synchronization. To exclude it from subscriptions, add `--!` to the start of its name.
+Enable an MTProto inbound in 3X-UI 3.5.0 or later. After synchronization the existing subscription includes a `tg://proxy` entry with an individual key. No separate plan is required. To exclude MTProto, prefix **Remark** with `--!`.
 
 ## IP address or device limits
 
-Under **Настройки бота (Bot settings)** → **📱 Ограничение устройств (Device limits)**, choose one common mode for all keys:
+Choose one mode under **Настройки бота → 📱 Ограничение устройств (Bot settings → Device limits)**. The plan's **Устройств (Devices)** field limits IP addresses by default or registered devices in device mode.
 
-- **IP-адреса (IP addresses)** — the standard mode, supported by all compatible panels;
-- **Устройства (Devices)** — limits registered devices and requires 3X-UI version 3.7.0 or later.
+**Устройства (Devices)** requires all active primary panels to be reachable and running 3X-UI 3.7.0 or later. If the switch fails, check the panels listed on screen. Switch back to **IP-адреса (IP addresses)** at any time. New keys use the mode immediately. Existing keys switch after synchronization, usually within 30 minutes.
 
-To enable device mode, all active main panels must be reachable and running version 3.7.0 or later. If the switch fails, the screen lists the panels to check. You can switch back to IP limits at any time.
-
-The **Устройств (Devices)** value in a plan sets the number of IP addresses or registered devices, depending on the selected mode. New keys use the mode immediately. Existing keys switch at the next synchronization, usually within 30 minutes.
-
-In device mode, the user's configured key card includes **📱 Мои устройства (My devices)**. The list is fetched directly from the panel and shows model, OS, app, first seen and last seen. Individual devices can be removed immediately without confirmation. Opening the subscription from that device again may register it again; this is normal. There is no remove-all-devices button.
+Users open **📱 Мои устройства (My devices)** on a configured key's card to see model, OS, app and first and last activity. They can remove one device at a time without confirmation. Opening the subscription again can register the device again.
 
 ## Users and keys
 
-In **Пользователи (Users)**, search for a customer by Telegram ID, username or key details.
+Open **Пользователи → 🔍 Выбрать пользователя (Users → Select user)**. Choose a Telegram contact or send a Telegram ID, `@username` or client email from 3X-UI. To search the panel, copy the email prefix from the user card or the full email from the configured key card.
 
-Open **📋 Все пользователи (All users)** to browse the list and configure filters. Each filter is independent: `🟢` means selected and `⚪` means off. Multiple filters are combined with **AND**: for example, **«С активными ключами» (With active keys)** and **«Пробный период» (Trial period)** show users who have ever activated a trial and currently have an unexpired key. Without filters, everyone is shown, including banned users.
+Combine filters in **📋 Все пользователи (All users)**. For example, “With active keys” and “Trial period” find people who have ever taken a trial and currently have an unexpired key. With no filters, everyone appears.
 
-Available filters:
+<details>
+<summary>How filters work and why a list can be empty</summary>
 
-- **С активными ключами (With active keys)** — has a key with an unexpired or unlimited validity period.
-- **Без ключей (Without keys)** — has no keys at all; a key awaiting setup still counts as a key.
-- **Ключ истёк (Key expired)** — has an expired key and no key with a current validity period.
-- **Никогда не покупали (Never purchased)** — has no successful paid key purchase or renewal. Trials, entirely free promotions, demos and balance top-ups do not count as purchases. Deleting a purchased key does not erase purchase history.
-- **Пробный период (Trial period)** — has activated a trial at least once.
-- **В боте (In the bot)** — Telegram is linked; **На сайте (On the website)** — phone/password login is configured. Selecting both shows users with both logins. These two filters and statistics appear only while the website is enabled.
-- **Забаненные (Banned)** — blocked by an administrator.
-- **Заблокировали бота (Blocked the bot)** — blocked the bot themselves in Telegram.
+Every selected condition must match. A green circle marks an active filter. Clear some filters if the list is empty.
 
-Filters appear in two columns on the first page only; the list updates immediately after a click. On later pages, **🔎 Изменить фильтр (Change filters)** returns to the first page and clears the entire selection. Page arrows and returning from a user card preserve filters. If no user matches, an empty list appears and the selected filters remain available to change. If the website is disabled while browsing, the next action clears only **«В боте» (In the bot)** and **«На сайте» (On the website)**, retains the other filters, and opens the first page.
+- **С активными ключами (With active keys)** checks expiry, including perpetual keys. **Ключ истёк (Key expired)** means at least one key has expired and none are still valid by date.
+- **Без ключей (No keys)** excludes even users still setting up their first key.
+- **Никогда не покупали (Never purchased)** means no paid purchase or renewal. Trials, free promotions, demos and balance top-ups do not count. Deleting a key preserves purchase history.
+- **В боте (In the bot)** requires linked Telegram, **На сайте (On the website)** a phone and password login. Disabling the site removes only these two filters and their statistics.
 
-In the general list, each button first shows `@username` or Telegram ID, followed after `=` by the user's first and last name if saved in their profile.
+Page arrows and returning from a card keep your selection. **🔎 Изменить фильтр (Change filter)** clears it and returns to page one.
 
-An account without linked Telegram appears as **«🌐 Аккаунт #…» (Account #…)**. Its card indicates that Telegram is absent; private messaging is unavailable.
+</details>
 
-Such accounts still support keys, manual issuance and renewal, plan changes, blocking, balance adjustments and referral multipliers. Correspondence is available through a connected web support module: replies are saved in the ticket history. Linking Telegram later does not send old web messages there.
+**Заблокировали бота (Blocked the bot)** means Telegram cannot deliver broadcasts and expiry reminders. VPN access continues. The flag clears when the user messages the bot or taps a button again.
 
-A user card provides:
+**Забаненные (Banned)** means an administrator selected **🚫 Заблокировать (Block)**. The bot also disables VPN access. **✅ Разблокировать (Unblock)** restores access only for keys with valid time and remaining traffic. Check the panel synchronization result.
 
-- user profile and status;
-- the user's keys;
-- manual key issuance;
-- key renewal;
-- plan changes;
-- used-traffic resets;
-- key deletion;
-- blocking and unblocking;
-- manual balance credits or debits;
-- an individual referral multiplier;
-- private messages sent on behalf of the bot.
+### How to issue or change a key
 
-For manual issuance, select a group and an available server in that group, then set traffic, validity and device count. There is no protocol selection: the bot applies the logical key to every eligible inbound on the selected server. Traffic `0` means unlimited, and `0` days means no expiry.
+The user card shows keys, [balance](#user-balance) and [referral multiplier](#referral-program). For manual issuance select **➕ Добавить ключ (Add key)**, choose the group and server, then enter traffic, duration and device count. `0` GB means unlimited traffic and `0` days means no expiry. The bot uses all eligible connections on the server.
 
-In an active key's card, the first button, **📋 Показать подписку (Show subscription)**, opens the same QR code, copyable link and instructions that the user sees. It is available when the subscription is configured, unexpired and has traffic remaining. **⬅️ Назад (Back)** returns to that key's card; **🈴 На главную (Home)** opens the admin menu.
+| On the key card | Result |
+|---|---|
+| **📋 Показать подписку (Show subscription)** | Opens the customer's QR code, link and instructions. Requires a configured key with valid time and available traffic |
+| **📅 Продлить (Extend)** | Enter days. `7` adds a week, `-7` shortens the term by a week and `0` removes expiry. A perpetual key stays perpetual. Traffic allowance and usage stay the same |
+| **🔄 Сбросить трафик (Reset traffic)** | Clears usage and keeps the limit |
+| **📋 Изменить тарифный план (Change plan)** | After confirmation the term restarts, usage resets and limits change. Choose a plan in the same group, including hidden plans, or **🛠 Произвольный тариф (Custom plan)** |
 
-For a ready key, **📋 Изменить тарифный план (Change plan)** completely reissues its terms: it assigns a new plan, validity period, traffic allowance and device count from the current time, and resets used traffic. Choose any ordinary plan in the current group, including hidden plans, or **🛠 Произвольный тариф (Custom plan)** to enter individual values. The bot asks for confirmation before applying the change. This differs from an ordinary paid renewal, which accumulates validity and the final traffic allowance.
-
-**📅 Продлить (Renew)** changes only the key's validity, including **«Без срока» (No expiry)** when you enter `0`. Used traffic, the current limit and the VPN panel counter are not reset. To reset usage separately, use **🔄 Сбросить трафик (Reset traffic)**.
-
-The key card shows its current plan and effective device count, including an individual value for a custom plan.
-
-The upper traffic limit of an existing key cannot be changed separately. To start a new allowance, change the plan; to reset only usage, use **🔄 Сбросить трафик (Reset traffic)**.
-
-If a user has blocked the bot in Telegram, the admin panel shows that status. This alone does not disable VPN access: access changes only through administrator actions on the user or their keys.
+Use Change plan to adjust the traffic limit. There is no separate limit editor. [Paid renewal](#traffic-accounting) works differently.
 
 ### User messages and support
 
-On a user card, **💬 Написать (Write a message)** opens a quick conversation with the customer.
+- **When you initiate**, select **💬 Написать (Write)** on the user's card. Only you receive replies via **💬 Ответить (Reply)**.
+- **When a customer initiates**, they send `/support` or tap **💬 Написать в поддержку (Contact support)** on Home if the button is visible. All administrators see the request. Further replies go to the first administrator to respond.
+- **🌐 Аккаунт #… (Account #…)** without Telegram can be managed as usual. Messaging requires the web support module. The conversation remains in the ticket after Telegram is linked.
 
-An administrator can send text or a file of any format in one message, such as a PDF, text document or archive. Photos, videos, GIFs, audio, voice messages, video messages, stickers and Live Photos are also supported. Captions and formatting are preserved. Users have the same options when opening a support request or replying.
+Both parties can send text, any file format, photos, videos, GIFs, audio, voice messages, video notes, stickers or Live Photos. Captions keep their formatting. After a contact, location or poll, send text or a file instead.
 
-If a contact, location or poll is sent instead of supported content, the bot asks for a suitable message. You can retry immediately.
-
-The user receives a bot message with **💬 Ответить (Reply)**. Their reply goes to the administrator who started the conversation.
-
-Users can also initiate support if the home page has **💬 Написать в поддержку (Contact support)** enabled or by using `/support`. User-initiated requests go to all administrators. The first administrator to reply takes ownership; later user replies go only to that administrator.
-
-The home-page **💬 Написать в поддержку (Contact support)** button is hidden by default. Enable it through home-page button customization in YaAdmin / Yadreno Admin.
-
-The screen asking users to enter a support request and the support status messages can be edited through YaAdmin using `/yaa` directly on the open screen. Back/cancel buttons and support correspondence work automatically.
-
-The request card delivered to the administrator after the user's message can be customized through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**: change its text, media and buttons, or add actions tailored to the particular request. Describe the action and the conditions for showing it. The user's original message or file arrives separately; card changes apply to new support messages.
+The **💬 Написать в поддержку (Contact support)** button on Home starts hidden. Ask **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)** to show it. The [Support link in Help](#editing-text) is a separate setting.
 
 ## Plans
 
-In **Тарифы (Plans)**, administrators can:
+Open **Оплаты → 📋 Тарифы (Payments → Plans)**, choose a group when creating a plan and set the name, duration, price, traffic and device count. Use `0` days for no expiry and `0` GB for unlimited traffic. Administrators can select hidden plans when changing a key's plan. Buyers cannot see them.
 
-- create a plan;
-- set its name, duration, price, traffic allowance and device count;
-- select its group;
-- enable or hide it;
-- change an existing plan's parameters.
+Enter one price in the base currency (RUB by default). The bot uses [exchange rates](#currency-and-exchange-rates) to show each available currency once on the plan card and Home.
 
-A hidden plan is not offered to buyers, but an administrator can use it when fully reissuing a key in the same group.
-
-Enter `0` for the duration to offer a plan with **Без срока (No expiry)**, or for traffic to offer **Безлимит (Unlimited)** traffic.
-
-Each group has an internal **Произвольный тариф (Custom plan)**. Buyers do not see it, it cannot be selected for a trial, and it is not editable in the general plan list. Administrators use it only for manual issuance or reissuance. Users can later renew such keys using an ordinary active plan in the same group.
-
-A plan has one price in the bot's common base currency: RUB by default, with an option to switch to USD. Separate manually entered prices per currency are not used. The bot calculates RUB, USDT, Telegram Stars and connected payment-method currencies using coefficients from **Оплаты (Payments)**. The plan card shows calculated prices in all currencies currently available for payment, just like the plan list on the home page. A currency is not repeated for multiple providers. Prices omit unnecessary zeros, such as `1` instead of `1.0` and `1.5` instead of `1.50`.
+Every group has a **Произвольный тариф (Custom plan)** for manual issuance and plan changes. It cannot be selected for trials or edited in the general list. Users can renew such keys with an active plan in the same group.
 
 ## Plan and server groups
 
-Groups separate plans and servers, for example into basic and premium access.
+In **Оплаты → 📂 Группы тарифов (Payments → Plan groups)**, group plans with eligible servers. For example, separate basic and premium access. The bot configures a key automatically when one server qualifies. With several, the user chooses.
 
-Administrators can:
+**Payment succeeded but access is missing.** Check whether the customer chose a server. They do not need to pay again. After the first failed attempt the bot retries setup of the purchased or trial key for an hour. Time spent choosing a server is excluded from that hour. The key term is already running.
 
-- create a group;
-- assign a plan to a group;
-- assign a server to a group;
-- control which servers are available for a plan;
-- independently enable or disable **Автосброс трафика 1-го числа (Automatic traffic reset on the 1st)** for each group.
+If setup still fails after an hour, all administrators receive an alert even with payment alerts off. Tap **👤 Профиль пользователя (User profile)**, match the key number and check the server and group. After fixing the issue, ask the customer to open **🔑 Мои ключи → select the key → ⚙️ Настроить (My keys → Configure)** or the subscription card on the website or Mini App.
 
-If a paid plan has one available server, the bot can issue or configure its key automatically. If there are several servers, the user selects one in the bot.
+Enable **Автосброс трафика 1-го числа (Reset traffic on the first of the month)** only for monthly groups. Usage resets to zero for active keys. **The current plan allowance replaces any accumulated allowance.** Custom keys get their individual allowance and unlimited keys stay unlimited. Leave reset off for cumulative plans.
 
-If initial setup fails for a trial or purchased subscription, the bot saves the
-key and tries again about every five minutes for up to one hour. Time spent
-waiting for the customer to choose a server is excluded. The subscription keeps
-its original expiry. The customer does not need to pay again.
-
-On success the bot sends the key in Telegram. If setup still fails after an
-hour, the customer receives instructions and every administrator receives an
-alert with a **👤 Профиль пользователя (User profile)** button, even when payment
-alerts are off. Open the profile, match the key number and check whether the
-server is available for that plan. Once the issue is resolved, ask the customer
-to open **🔑 Мои ключи (My Keys)**, select that key and press **⚙️ Настроить
-(Configure)**. The website and Mini App show the status and setup action in
-subscription details. After the hour ends, each click starts one attempt.
-
-To delete a group, open **Оплаты → Группы тарифов (Payments → Plan groups)**, select the group and confirm **🗑️ Удалить группу (Delete group)**. Its plans and servers move to **Основная (Main)**. Existing keys keep their server, expiry, traffic allowance and device limit. Renewals and plan changes use the main group's plans. Orders placed before deletion keep their purchased terms.
-
-Automatic reset is no longer a bot-wide setting. In a group with first-of-month resets enabled, active keys receive their current plan's allowance again, while usage and notification thresholds are reset. A custom key receives its saved individual allowance. Unlimited keys remain unlimited, but their usage counters also restart. Groups without automatic resets continue accumulating purchased allowances as before.
-
-You can therefore offer accumulating traffic plans and monthly allowance plans simultaneously in different groups. Enabling automatic reset for an accumulating group really does replace its unused remainder with the current plan's allowance on the first day of the month.
+Confirming **🗑️ Удалить группу (Delete group)** moves plans and servers to **«Основная» (Main)**. Existing keys retain the server, term, traffic and device count. Renewals and plan changes use the main group's plans. Existing orders keep their purchased terms.
 
 ### Linking to a main subscription
 
-The group card includes **🔗 Привязка к подписке (Link to a subscription)**. For example, sell an unlimited monthly key in one group and a separate traffic allowance key in another, then include the second key's servers in the first key's subscription.
+To include a second key's servers in the main subscription, open the **additional** key's group → **🔗 Привязка к подписке (Link to a subscription)**. Select the main subscription's group. The main subscription requires official 3X-UI 3.4.0 or later. Each key keeps its own term, limits, link, QR code, renewal, replacement and deletion.
 
-This setting belongs to the additional key's group. Select the group in which the bot should look for a subscription to link to, or **Не привязывать (Do not link)**. After an ordinary purchase and issuance of the additional key, the bot checks the same user's eligible active keys in the selected group:
+<details>
+<summary>When subscriptions are linked and what the customer sees</summary>
 
-- if none are eligible, the purchase still completes and the new key remains separate;
-- if exactly one is eligible, the bot links the new subscription automatically;
-- if several are eligible, the user selects one after issuance or presses **Продолжить отдельно (Continue separately)**.
+After issuance the bot looks for suitable active subscriptions owned by the same user. With none, the key stays separate. With one, linking is automatic. With several, the user can choose a subscription or **Продолжить отдельно (Continue separately)**. If setup finishes in the background without a choice, the key stays separate.
 
-If the bot finishes issuing a key on its own after an interruption and several subscriptions qualify, the new key stays separate.
+In the Mini App, **Основная подписка (Main subscription)** appears after purchase, trial issuance or replacement of an unlinked key. Select **Привязать (Link)** or **Оставить отдельно (Keep separate)**. The regular card has no merge button.
 
-The Mini App uses the same group setting. **Основная подписка (Main subscription)** selection appears after a completed purchase, trial issuance or replacement of an unlinked key. With several options, choose **Привязать (Link)** or **Оставить отдельно (Keep separate)**. The ordinary subscription card has no separate merge button. Linking adds servers to the shared URL but does not combine the two keys' validity periods or limits.
+Linking applies to new keys and replacements of unlinked keys. Buying a main subscription later does not link existing keys. Changing groups or choosing **Не привязывать (Do not link)** preserves existing links. Chains may span several groups without repetitions or cycles.
 
-The Telegram selection screen shows the first 50 eligible keys. For longer lists, you can ask the Customizer to add search or pagination.
-
-The additional key stays in **«Мои ключи» (My keys)** with its own link and QR code. It can be purchased, renewed, replaced or deleted separately.
-
-Linking applies only to new issuance and replacement of a key that is not yet linked. If a user first buys the additional key and later buys an eligible key in the selected group, the bot does not search for older keys automatically. Changing the lookup group or disabling linking also leaves existing links unchanged. Use the Customizer for a tailored workflow.
-
-You can form chains across several groups, but cannot choose the same group or create a cycle; the bot rejects that configuration. The target key must be on a server running official 3X-UI 3.4.0 or later. Servers on 3.3.x remain supported for ordinary keys, but cannot receive linked subscriptions in this workflow.
+</details>
 
 ## Trial subscription
 
-The standard **Пробная подписка (Trial subscription)** section controls the main trial offer. You can:
+In **Оплаты → 🎁 Пробная подписка (Payments → Trial subscription)** select an active or hidden regular plan, check the confirmation text and enable the offer. Only eligible users see the Home button. Custom plans are ineligible.
 
-- enable or disable the main offer;
-- select an ordinary active or hidden plan;
-- edit the shared trial confirmation page.
+**Check the limits.** `0` days grants a perpetual key and `0` GB unlimited traffic. If setup fails, [check the existing key](#plan-and-server-groups).
 
-The standard home-page button shows only the main offer. It appears when the offer is enabled, a plan is selected, and the user is still eligible. The group's internal **Произвольный тариф (Custom plan)** cannot be selected.
+Ask **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)** for additional trial offers, separate buttons or a selection page. Home keeps the main offer. All trials share one confirmation page.
 
-Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, create additional trial offers using other ordinary plans and add dedicated buttons. Place several direct buttons on a page or create an informational page listing the offers. There is no ready-made system screen that automatically lists every trial; its contents and presentation are chosen by the administrator.
-
-All new offers use one of two modes:
-
-- **Один пробник на пользователя (One trial per user)** — the first activation makes every other offer unavailable. This is the default.
-- **Один пробник в каждой группе тарифов (One trial per plan group)** — the user can activate only one offer within a group, but an offer in another group remains available.
-
-To change the mode, ask Yadreno Admin to enable the option you want. In per-group mode, users can take a trial in groups they have not used. Switching back to one trial per user counts any previous activation. Users who took a trial before group mode became available remain ineligible for another trial in any group.
-
-All offers share one editable confirmation page. A plan with `0` days or `0` GB issues a true **Без срока (No expiry)** or **Безлимит (Unlimited)** key. If VPN-panel setup temporarily fails after confirmation, the created key remains in **Моих ключах (My keys)** for another setup attempt; a second trial is not issued.
+The default is one trial per user. Ask Yadreno Admin to allow one per group. Previous activations count. A trial taken before group mode existed blocks further trials in all groups. Switching back to one per user counts any previous activation.
 
 ## Payments
 
-In **Оплаты (Payments)**, administrators manage available payment methods. The Russian-language video below the heading shows how to accept card and SBP payments with Platega.
+Under **💳 Оплаты (Payments)**, select a method, fill in the provider credentials, enable payments and check the status. A Russian-language video shows how to connect cards and SBP through Platega.
 
-Supported methods:
+| Method | What to enter or check |
+|---|---|
+| Telegram Stars | Enable payments and check the [rate](#currency-and-exchange-rates) |
+| Direct ЮКасса (YooKassa) | Shop ID and Secret Key |
+| WATA | JWT token from **Профиль → API (Profile → API)** |
+| [Platega](#platega) | Merchant ID and API key |
+| [Cardlink](#cardlink-for-telegram-and-the-website) | Shop ID and API token per shop |
+| [TG Payments](#tg-payments) | Provider token from BotFather |
+| [Crypto Pay](#crypto-pay-through-cryptobot) | App token from @CryptoBot. Ya.Seller USDT has a separate card |
+| [International providers](#nowpayments-stripe-paypal-paytabs-and-myfatoorah) | Credentials vary by provider |
+| [Balance](#user-balance) | Depends on the referral reward mode under **Маркетинг (Marketing)** |
+| Демооплата (РФ) (Demo payment) | Demonstration only, no money is charged |
 
-- **Telegram Stars**;
-- **Crypto Pay through @CryptoBot**;
-- **USDT through Ya.Seller**;
-- **TG Payments**;
-- **ЮКасса (YooKassa)**;
-- **WATA**;
-- **Platega**;
-- **Cardlink** for Telegram and **cardlink-web** for the website;
-- **NOWPayments, Stripe, PayPal, PayTabs and MyFatoorah**;
-- **user balance**;
-- **demo payment**, when needed to check workflows.
-
-For each method, the admin panel provides the relevant controls: enable or disable payments, enter connection details from the provider account, and check current status.
+**Сообщать об оплатах (Payment notifications)** alerts all administrators to purchases, renewals and top-ups. Each notice includes the user, plan or credited amount, amount paid, method and any applied code.
 
 ### Cardlink for Telegram and the website
 
-**Cardlink**, **Telegram Stars** and **TG Payments** are available in the bot and
-the Mini App. Customers on the standalone website use **cardlink-web**, including
-those who signed in with Telegram.
-
-To accept new website payments, open **Payments → cardlink-web**, enter the
-website shop ID and API token, then enable payments. On installation or upgrade,
-this card starts disabled with empty credentials. Both cards accept payments
-from 10 RUB. Website invoices issued before the upgrade continue to use the
-original **Cardlink** shop credentials.
+Enable **Cardlink** for the bot and Mini App and **cardlink-web** for the standalone site, even when buyers sign in through Telegram. The new website card starts empty and disabled. Both shops have a 10 RUB minimum. Keep the original credentials to check older website invoices. Telegram Stars and TG Payments are available in the bot and Mini App.
 
 ### Method visibility in administration
 
-Russian installations initially hide the five new providers and show direct
-YooKassa. Other installation languages show the new providers and hide direct
-YooKassa. Ya.Seller is initially hidden in every language; other methods, including
-TG Payments, remain visible. Ask the Customizer or Yadreno Admin, for example:
-“Show Stripe in the administrator's Payments section.”
+Russian installations hide the five international providers below. Other languages hide direct YooKassa. Ya.Seller is hidden in every language. To show a card, ask the Customizer or Yadreno Admin, for example, “Show Stripe under Payments.”
 
-Hiding a card does not disable payments, hide an already connected method from
-customers or prevent checking existing invoices. Use the method's enable switch
-to stop new payments. A full customization reset restores visibility for the
-installation language while keeping connection details and enablement.
+**Hiding a card keeps payments active.** Disable the method itself to stop new payments. A full customization reset restores visibility for the installation language and preserves credentials.
 
 ### NOWPayments, Stripe, PayPal, PayTabs and MyFatoorah
+
+<details>
+<summary>Credentials, currencies and setup requirements for five providers</summary>
 
 Open the provider card in **Payments**, fill in its fields, set the required rate
 in **Currency and rates**, then enable payments. New methods start disabled.
@@ -351,20 +248,13 @@ in **Currency and rates**, then enable payments. New methods start disabled.
 
 These payment methods require no dedicated domain or incoming notifications. Use credentials for the selected provider environment. With PayTabs, the buyer returns to the bot manually after paying. The order completes once it is paid in full.
 
-MyFatoorah supports AED, SAR, QAR, EGP, BHD, KWD, OMR and JOD. Selecting a region
-fills its currency; check it against the account. BHD, KWD, OMR and JOD use three
-decimal places, the others two. Enter the fixed rate in the direction shown by
-the bot. A new rate affects new invoices only. Installation language never changes
-the RUB/USD base currency by itself.
+For MyFatoorah, check that the selected region’s currency matches your account. Supported currencies are AED, SAR, QAR, EGP, BHD, KWD, OMR and JOD.
+
+</details>
 
 ### TG Payments
 
-TG Payments connects a payment provider through Telegram. Obtain the selected
-provider's token through BotFather, save it in **TG Payments**, and choose RUB or
-USD as supported by that connection. Enable the separate receipt option for
-YooKassa with RUB; it can be disabled for other connections and does not apply to
-USD. Direct YooKassa is configured separately. Updates preserve previous settings
-and invoices; changing currency or receipt mode affects new invoices.
+Get the selected provider's token from BotFather. Save it in **TG Payments** and select a supported currency, RUB or USD. Enable receipts for YooKassa in RUB. Other connections can disable receipts. This option does not apply to USD. Changes affect new invoices. Direct YooKassa has separate settings.
 
 ### Crypto Pay through @CryptoBot
 
@@ -378,398 +268,212 @@ A RUB or USD invoice is valid for 60 minutes. The buyer selects a coin in Crypto
 
 You can still check existing invoices after disabling Crypto Pay. If the bot will not let you replace the token, wait for active invoices to be paid or expire. If a check fails temporarily, try again later.
 
-Ya.Seller remains functional. Its card is hidden by default regardless of enablement;
-ask the Customizer or Yadreno Admin to show it when you need to change its connection.
+### Platega
 
 To connect Platega, contact **@platega_connect_manager** and **make sure to mention promo code `PLUSHKIN`**: it gives a **1% fee reduction for each payment method**. A ready-to-send Russian message is: «Хочу подключить Platega по промокоду PLUSHKIN» (I would like to connect Platega using promo code PLUSHKIN).
 
 After connecting, enter the **Merchant ID** and **API key** from your account. Leave **Callback URL** in the Platega panel empty: the bot checks payment status itself.
 
-The bot creates and checks Platega payments through `https://api.payplatform.cc`. If Platega support suggests another address, ask **🤖 Yadreno Admin** to change the base URL. Leave out `/v2/transaction/process`. Verify the address with the provider because the bot sends your API key there.
+If the Platega address changes, verify it with the provider and ask **🤖 Yadreno Admin** to update it. The bot sends your API key there.
 
-Payment API requests allow 5 seconds to connect and 15 seconds for the entire attempt, including the connection. Ask **🤖 Yadreno Admin** to change either limit. The new limits apply to all built-in payment APIs starting with the next request. Higher limits can mean longer waits during an outage.
+### Currency and exchange rates
 
-**💱 Валюта и курсы (Currency and rates)** shows the current base currency and fixed conversion coefficients. Each coefficient means `1 base currency = X payment currency`. For example, with a USD base, set the RUB, USDT or Stars amount corresponding to `1 USD`. These coefficients serve the relevant payment methods and price previews. Crypto Pay receives the base RUB/USD amount directly and needs no per-coin rate.
+In **Оплаты → 💱 Валюта и курсы (Payments → Currency and rates)**, enter the payment currency units per unit of base currency. Use a positive number with a decimal point or comma. Rate changes apply to new invoices only. Crypto Pay accepts the base currency amount without individual coin rates.
 
-RUB is the default base currency. To switch to USD:
+**Switching the base currency cancels unpaid invoices** and releases promo codes. The bot verifies a backup and converts plan prices, balances and referral earnings. Paid transactions keep their original currency.
 
-1. Press **💵 Сменить базовую валюту на USD (Change base currency to USD)**.
-2. Enter the transition rate in the displayed direction, for example the number `90` for `1 USD = 90 RUB`.
-3. Review the preview of plan prices, total user balances, referral earnings and the number of unpaid invoices to cancel.
-4. Press **✅ Переключить на USD (Switch to USD)**.
+<details>
+<summary>How to switch from RUB to USD</summary>
 
-Before changing the currency, the bot creates and verifies a database backup. Plan prices, current user balances and current referral earnings are recalculated automatically. Other currency coefficients are carried over so that switching the base alone does not immediately change RUB, USDT or Stars invoice amounts. You can edit the coefficients afterward.
+1. Tap **💵 Сменить базовую валюту на USD (Change base currency to USD)**.
+2. Enter the rate in the direction shown. For `1 USD = 90 RUB`, send `90`.
+3. Review prices, balances, earnings and the number of invoices to cancel. Tap **✅ Переключить на USD (Switch to USD)**.
 
-Unpaid invoices are canceled and their reserved promo codes released. Active Crypto Pay invoices are first checked and deleted through the provider; if payment is detected, ordinary issuance or crediting completes first. If status or invoice deletion cannot be confirmed, the currency stays unchanged. If another provider has already confirmed payment or the bot is issuing access, switching is temporarily unavailable; wait for processing to finish. Historical paid operations are not recalculated and retain their original currency in reports.
+The bot adjusts RUB, USDT and Stars rates to preserve amounts. It checks active Crypto Pay invoices and closes unpaid ones with the provider. Confirmed payments complete issuance or crediting first. If checking or closing cannot be confirmed, the base currency stays unchanged. If a payment is in progress, wait for completion and try again.
 
-To change an ordinary coefficient, enter a positive number with a decimal point or comma. The new coefficient applies only to new invoices; existing invoices retain their original calculation. Automatic online rate updates do not change invoice amounts.
-
-When payment notifications are enabled, administrators receive a message for every successful purchase, renewal or user top-up. It includes the user, plan or credited amount, actual amount paid, payment method, applied promo code or coupon, and key operation details.
+</details>
 
 ## User balance
 
-Balance can be used for purchases inside the bot when that method is enabled.
+On the user card, next to **💰 Баланс (Balance)** select **➕ Пополнить (Credit)** or **➖ Списать (Debit)** and enter the amount in the base currency.
 
-Administrators can:
+**To enable balance payments**, open **Маркетинг → 🔗 Реферальная система (Marketing → Referral program)**. Check that the program is enabled and the mode button reads **💰 Режим: На баланс (Mode: To balance)**. Customers can use their balance for purchases or renewals and pay any remainder with another available method. There is no separate partial payment switch.
 
-- manually credit a user's balance;
-- debit it;
-- view it on the user card;
-- allow key purchases using balance.
-
-If a user pays part of the price with balance, the remainder can be paid through another available method when that workflow is enabled.
-
-Self-service top-ups are not part of the standard menu. They can be added through YaAdmin / Yadreno Admin customization. The user specifies the amount to credit and selects a payment method; the bot creates and checks the invoice. Balance cannot be used to top up itself. If a promo code reduces the payment, the user still receives the full amount they requested to credit.
+In this mode, ask the Customizer to add **💰 Пополнить (Top up)** for customers. The customer enters an amount and chooses an external payment method. Even with a discount, the full requested amount is credited.
 
 ## Broadcasts and notifications
 
-In the broadcast editor, ask Yadreno Admin to draw a photo and place it in the draft. Check the caption and image in the preview before launching the broadcast.
+1. Open **Маркетинг → 📢 Рассылка (Marketing → Broadcast)** and tap **✉️ Сообщение (Message)** or **📊 Опрос (Poll)** if a poll is saved. Send text, a photo with a caption or a poll. Text and captions accept [placeholders](#editing-text), for example `Hi, %user_name%! Your keys — /mykeys`.
+2. Choose recipients. Without filters all eligible Telegram users receive the message. Conditions apply together. For example, **Брали пробный период (Took a trial)** and **Никогда не покупали (Never purchased)** find trial users who never bought a key.
+3. Under **🔘 Инлайн-кнопки (Inline buttons)** select buttons for text or photos. The selection persists. Tap **👁️ Превью (Preview)** to see your own data. Values and available buttons may differ by recipient.
+4. Tap **🚀 Начать рассылку (Start broadcast)** and check the filters and recipient count. **Sending starts only after ✅ Разослать N (Send to N)**. Changes to content, filters or count require fresh confirmation. Sending is unavailable with zero recipients.
 
-Under **Маркетинг (Marketing)** → **Рассылка (Broadcast)**, prepare content for users:
+**🛑 Остановить рассылку (Stop broadcast)** finishes the current send and stops subsequent ones. Use the same button if an interrupted broadcast still appears active. Check the report before relaunching.
 
-- write text;
-- add a photo with a caption;
-- send or forward a native Telegram poll;
-- preview the content;
-- select recipients;
-- start sending.
+In the `/yaa` [broadcast editor](YAADMIN_GUIDE.en.md#2-yaa--broadcast-editor), **💾 Сохранить (Save)** saves your edits and keeps the conversation open. **🚀 К запуску (Prepare to send)** saves, previews and opens the confirmation screen.
 
-Text and photo captions support page placeholders. For example:
+<details>
+<summary>How to broadcast a poll and keep existing votes</summary>
 
-```text
-Hello, %user_name%! Invite friends using your link: %referral_link%
-```
+Create a poll in the bot chat or forward an open poll without forwarding protection. Regular polls, multiple answers and quizzes are supported. Everyone votes in one poll. The wording is shared, without placeholders or buttons. The bot warns before sending a non-anonymous poll.
 
-Example output with fictional data:
+With no votes the bot creates a fresh copy. With votes, choose a fresh count without attribution or keep votes with the visible source. Use **🛑 Закрыть опрос (Close poll)** in the report for a fresh copy. Close an original poll at its source.
 
-```text
-Hello, Anna! Invite friends using your link: https://t.me/ExampleBot?start=ref_demo
-```
+</details>
 
-Each recipient sees their own name and referral link. The referral program must be enabled. Both the ordinary preview and the `/yaa` editor preview show data for the administrator opening them.
-
-Values depend on the message context: an ordinary broadcast is not associated with a particular key or payment, so placeholders requiring that data are empty. The bot validates placeholder names and parameters when saving. Poll text is shared by all participants.
-
-Open **🔘 Инлайн-кнопки (N) (Inline buttons)** and select the buttons you want. A green circle marks a selected button. Text and photo broadcasts show one button per row in home page order, followed by buttons saved through `/yaa` just for broadcasts. The picker needs no typed address.
-
-The selection survives sending, replacing text or photos, and restarting the bot. Polls go out without buttons. The next text or photo uses the same selection. Check **👁 Превью (Preview)** before sending. Recipients may see different buttons depending on eligibility, for example for a free trial.
-
-Changes to a home button’s label, color, icon or action carry over automatically. Fields you explicitly changed through `/yaa` for broadcasts keep those changes. You can ask the editor to restore the home appearance, put two buttons side by side or add a link.
-
-Recipient conditions are independent. Enable several to combine them with **AND**. With none selected, the broadcast targets all available users. Conditions cover users with active keys, without active keys, who never purchased, with expired keys, and who took a trial. **«Никогда не покупали» (Never purchased)** means no successful paid purchase or renewal, so combine it with **«Брали пробный период» (Took a trial)** to target trial users who have not subsequently paid.
-
-Recipient count updates after each toggle. If nobody matches, the screen states that the broadcast cannot start and provides no send-confirmation buttons.
-
-On the same screen, send `/yaa` and describe the desired text, photo caption, poll, style and recipient conditions. Follow-up instructions need no repeated command. Changes are saved in a separate draft and do not affect the working broadcast until you press **💾 Сохранить (Save)** or **🚀 К запуску (Prepare to send)**. To start with voice, send `/yaa` without text, then send a voice message, audio recording or text after the invitation. Voice can also continue an existing editor conversation.
-
-**🚀 К запуску (Prepare to send)** displays a real Telegram preview but sends nothing yet. Sending starts only after the second button, **✅ Разослать N (Send to N)**. Changes to the text, selected conditions or recipient count require fresh confirmation.
-
-Create a poll directly in the bot conversation or prepare it in Saved Messages, a group or a channel. Closed polls and forwarding-protected messages are rejected. Ordinary polls, multiple-answer polls and quizzes are supported.
-
-If an imported poll has no votes, the bot automatically prepares a clean copy under its own identity. If votes already exist, you can restart counting without showing the source, or retain results with a visible source. All recipients participate in one shared poll.
-
-The bot warns before sending a non-anonymous poll. For a clean poll, the final report includes **🛑 Закрыть опрос (Close poll)**. A poll with a retained source must be closed where it was created.
-
-During sending, **🛑 Остановить рассылку (Stop broadcast)** stops the process gracefully: a send already in progress finishes, no new messages are sent, and the bot shows the final report.
-
-The notifications section lets you configure key-expiry reminder text. The bot inserts current user and key data when sending.
-
-Key-expiry and traffic-remaining reminders support all `%key(field=...)%` placeholders. For example, `Time remaining: %key(field=time_left)%` produces `Time remaining: 2 дн., 13 ч., 29 мин.` (2 days, 13 hours, 29 minutes with the default Russian unit labels), while `%key(field=days_left)%` gives complete days. The Customizer can change day, hour and minute labels. Older `%key_name%`, `%key_days_left%` and Russian aliases continue to work.
-
-Common page placeholders, including `%referral_link%`, also work in key-expiry, traffic-remaining, new-referral and referral-purchase notifications. The personal link belongs to the notification recipient; the new referral or buyer name refers to the person being reported. Saved texts and older Russian placeholder names remain supported.
+**Key expiry reminders.** Under **Маркетинг → Рассылка → ⏰ Настройки автоуведомлений (Marketing → Broadcast → Automatic notification settings)** choose how many days before expiry to remind the user. Open **📝 Текст уведомления (Notification text)** and insert `%key(field=time_left)%` for a detailed countdown or `%key(field=days_left)%` for whole days. In broadcasts and alerts `%referral_link%` belongs to the recipient. It requires an enabled referral program.
 
 ## Promo codes and coupons
 
-**Маркетинг (Marketing)** offers two discount tools.
+Choose a discount tool under **Маркетинг (Marketing)**. Customers enter either code via **🎟 Ввести промокод (Enter promo code)** during purchase or renewal. The button appears when at least one code is available.
 
-**Промокоды (Promo codes)** are reusable campaign and partner codes. Reuse applies across different customers: one user can successfully use the same code only once. Share a code as text or as a promotional link such as `https://t.me/<bot>?start=pr_<CODE>`. Following the link saves the code for the next purchase or renewal.
+- **🎟 Промокоды (Promo codes)** work for different customers, once per person. Set a discount, expiry and optional overall limit. On the card, disable the code or copy the link `https://t.me/<bot>?start=pr_<CODE>`. Opening the link saves the code for the next purchase or renewal.
+- **🎫 Купоны (Coupons)** work once each. For manual distribution, set the discount, lifetime and quantity. The bot returns a list to copy.
 
-Under **Маркетинг (Marketing)** → **Промокоды (Promo codes)**, you can:
+Use `0%` to track purchases and `100%` for free issuance without an invoice. Codes are consumed upon successful payment or free issuance. Canceling an unpaid invoice releases the reservation. Use `/yaa` to edit entry and validation messages.
 
-- add a code;
-- set a discount from 0 to 100%;
-- set an expiry date;
-- set a total redemption limit across different users or leave it unlimited;
-- enable or disable the code;
-- open its card and copy the promotional link.
+### Automatic coupons
 
-A 0% discount tracks visits and purchases without changing the price. A 100% discount makes a purchase or renewal free; no external invoice is created.
+Under **Маркетинг → Купоны (Marketing → Coupons)** each scenario has its own switch, discount, lifetime and usage statistics.
 
-A code is used only after successful payment completion or successful free issuance with a 100% discount. Canceling an unpaid invoice does not consume the user's eligibility: its reservation is released and the code can be used again. After successful use, the code is cleared from the active payment and does not affect subsequent payments.
-
-**Купоны (Coupons)** are single-use codes. Give one to a customer or partner, or use them in a channel giveaway. Users enter them in the same field as promo codes.
-
-The promo-code/coupon input screen and the result of checking a code or promotional link can be edited through YaAdmin using `/yaa` on that screen. Back buttons and code verification work automatically.
-
-The **🎟 Ввести промокод (Enter promo code)** button appears on purchase and renewal screens only if at least one available promo code or coupon exists: enabled, unexpired and below its redemption limit.
-
-Under **Маркетинг (Marketing)** → **Купоны (Coupons)**, you can:
-
-- open **Автовыдача при покупке (Automatic issuance after purchase)**;
-- open **Автовыдача не продлившим ключ (Automatic issuance to users who did not renew)**;
-- generate a batch of single-use coupons.
-
-The main screen shows whether each scenario is enabled. Inside a scenario, select **Включено | Выключено (Enabled | Disabled)**. Each has all-time statistics — issued, redeemed, active, expired and conversion — plus its own discount and lifetime settings.
-
-**Автовыдача при покупке (Automatic issuance after purchase)** runs after any successful paid purchase, renewal or internal balance top-up. It does not issue a coupon after free access with a 100% promo discount, a trial, demo payment or a zero-payment operation.
-
-The user receives one coupon after payment. For a new key purchase, the payment confirmation shows the code and discount before the key is issued. Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, you can ask to show the coupon at key delivery or send it in a separate message. Use `%payment_coupon%` for the formatted block. For your own text, use `%payment_coupon(field=code)%` for the code, `%payment_coupon(field=discount_percent)%` for the discount and `%payment_coupon(field=lifetime_days)%` for the lifetime in days.
-
-**Автовыдача не продлившим ключ (Automatic issuance to users who did not renew)** is disabled by default. It sends a coupon to a customer whose keys have all expired and who has no active or perpetual key. Set a delay of 1–30 complete days, with 7 days as the default. The screen also shows how many deliveries are pending.
-
-Enabling the scenario starts tracking only new customer departures. Historical expirations and periods while the feature was disabled do not become a delayed broadcast. Before sending, the bot rechecks the user's keys; if the customer has returned, delivery is canceled. A future departure can make them eligible for one coupon again.
-
-Customize this message, its media and buttons through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**. By default it has separate **🔑 Мои ключи (My keys)** and **🈴 На главную (Home)** buttons.
-
-The coupon generator asks for discount, lifetime and quantity in sequence, then returns all generated codes as one copyable block.
+- **Автовыдача при покупке (Auto-issue on purchase)** gives a coupon for a paid purchase, renewal or balance top-up. Trials, demos and free operations are excluded. By default the coupon appears in the payment confirmation. Ask the Customizer to move it to key delivery or send it separately.
+- **Автовыдача не продлившим ключ (Auto-issue to lapsed customers)** starts disabled. Choose a delay of 1–30 full days (default 7). This applies to new cases where all keys expire. If the customer has an active key again, delivery is canceled. The card shows the pending count.
 
 ## Editing text
 
-Under **Настройки бота (Bot settings)** → **✏️ Редактирование текстов (Edit text)**, change the main texts without restarting the bot.
+Under **Настройки бота → ✏️ Изменить тексты (Bot settings → Edit text)** select Home, Help, pre-payment text or key delivery. For the **Новости (News)** and **Поддержка (Support)** buttons in Help, you can change the label, set an address starting with `https://` or `http://`, or hide the button.
 
-The ordinary admin panel edits:
+Review the preview and send new text. The bot saves it immediately and keeps the previous attachment. To replace it, send a photo, video or GIF with a caption. Use **🗑 Удалить медиа (Remove media)** to clear it. For key delivery this editor accepts text only.
 
-- home-page text;
-- help text;
-- pre-payment text;
-- trial subscription text;
-- the referral page;
-- key-expiry notification text;
-- key-delivery text;
-- links and labels for **Новости (News)** and **Поддержка (Support)** buttons.
+Edit trial text in **Оплаты → Пробная подписка (Payments → Trial subscription)**, referral text in **Маркетинг → Реферальная система (Marketing → Referral program)** and expiry reminders in [broadcast settings](#broadcasts-and-notifications). For other user screens open the page and send [`/yaa`](YAADMIN_GUIDE.en.md#1-yaa--current-page-editor). For a customer-only screen describe it under **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**.
 
-The editor shows a preview. To save a new version, send text or media with a caption in the chat. Use **🗑 Удалить медиа (Remove media)** to remove media.
-
-Payment methods in the Mini App and website use the same names as the corresponding bot buttons. Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, rename these buttons, including extension payment methods. Purchase and renewal have separate labels; specify that both screens should match if needed. New names appear when plan selection next loads; there is no need to rename methods separately in the standard web interface.
+To rename a payment method, tell the Customizer whether to change the purchase label, renewal label or both. This also covers extension methods. The stock website and Mini App pick up the labels the next time plan selection loads.
 
 ### Placeholders: what to write and what the user sees
 
-A placeholder is a variable replaced with data when the bot displays a page or sends a message. Use the English forms below. Examples use fictional data and default formatting: each user has their own names, amounts, dates and links, and formatting can be changed through the Customizer. Russian literals in generated output below illustrate the default interface; their meanings are explained in English.
+The bot fills placeholders with recipient data. For example, `Hello, %user_name%!` becomes “Hello, Anna!” Where available, the editor’s help button shows examples for the selected text.
 
-The editor's help provides examples for the selected text. Placeholders also work in button labels, and link placeholders work in URL-button addresses when the required data is available. Ready-made multiline blocks are primarily intended for message text.
+| Task | What to insert |
+|---|---|
+| Display balance or active key count | `%user_balance%` or `%keys_active%` |
+| List plans in all groups or group 1 only | `%tariffs%` or `%tariffs(group_id=1)%`. Remove the placeholder to hide the list |
+| Show a personal link or statistics with referrals enabled | `%referral_link%` or `%referral_stats%` |
+| List keys | `%keys_list%` |
+| Show key name and time remaining | `%key(field=name)% — %key(field=time_left)%` |
+| Provide a copyable address or regular link | `%key_copy%` or `%key_link%` |
 
-| Template | Purpose | Example output |
-| --- | --- | --- |
-| `Hello, %user_name%!` | Recipient's name | `Hello, Anna!` |
-| `%user_username%` | Telegram username, if set | `@anna` |
-| `ID: %telegram_id%` | Recipient's Telegram ID | `ID: 123456789` |
-| `%bot_username%` | Bot username without @ | `ExampleBot` |
-| `%page_key%` | Current page identifier | `main` |
-| `Member since %user_registered_at%` | Registration date | `Member since 2026-09-01` |
-| `Balance: %user_balance%` | Current balance | `Balance: 150 ₽` |
-| `Total keys: %keys_total%` | Key count | `Total keys: 3` |
-| `Active: %keys_active%` | Active keys | `Active: 2` |
-| `Inactive: %keys_expired%` | Other keys | `Inactive: 1` |
+**Check the preview.** Missing data leaves only the surrounding words. An ordinary broadcast selects no particular key or payment. An unknown name remains visible on a page and prevents saving a broadcast.
 
-**Plans and referrals.** `%tariffs%` displays a list without a heading, for example:
+<details>
+<summary>User, key and expiry details</summary>
 
-```text
-• Месяц — 199 ₽
-• Год — 1990 ₽
-```
+- Name, Telegram username and ID — `%user_name%`, `%user_username%`, `%telegram_id%`. Registration date — `%user_registered_at%`. Bot username without @ — `%bot_username%`.
+- Total and inactive keys — `%keys_total%`, `%keys_expired%`.
+- Key cards, delivery, list rows and reminders support `%key(field=id)%`, `%key(field=status)%`, `%key(field=traffic)%`, `%key(field=server)%`, `%key(field=tariff)%`, `%key(field=device_limit)%`.
+- `%key(field=expires_at)%` is the expiry date. `%key(field=days_left)%` counts whole days at check time. `%key(field=time_left)%` gives the time left when preparing the message, for example “2 days, 13 hours, 29 minutes.” Sent messages stay unchanged.
+- For perpetual keys the date and remaining time show **Без срока (No expiry)** and the day count is empty. Expired keys have zero time left.
 
-Here the saved plan names mean Month and Year. `%tariffs(group_id=1)%` lists only group 1, for example `• Месяц — 199 ₽`. Substitute the required group number. If no plans match, the list is empty; price formatting depends on configured currencies. To omit plans from the text, omit the placeholder; no separate marker is needed.
+</details>
 
-`Invite friends: %referral_link%` → `Invite friends: https://t.me/ExampleBot?start=ref_demo`.
-`%referral_stats%` shows enabled levels and, for monetary rewards, the balance. Example for one level:
+<details>
+<summary>Button links and importing a subscription into an app</summary>
 
-```text
-✅ Уровень 1 (10%): 3 чел. — 60 ₽
+To add a button to the key delivery message, open **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**. For example, “Add an Open subscription button below the QR code using `%key_link%`.”
 
-💰 Ваш баланс: 150 ₽
-```
+With Web enabled, you can also request the **Добавить в INCY (Add to INCY)** button. Test it with your own subscription. Keep the personal link private.
 
-This means Level 1 (10%): 3 people — ₽60; your balance: ₽150. With day-based rewards, an amount is replaced by a duration such as `3 дн.` (3 days). The referral program must be enabled and the user known to the bot. Without that data, the link and statistics are empty.
+</details>
 
-**Current key.** These values are available on the key card and delivery screen, in each key-list row, and in expiry and traffic-remaining notifications. An ordinary broadcast does not select a key automatically.
+<details>
+<summary>How to display a coupon at key delivery</summary>
 
-| Template | Purpose | Example output |
-| --- | --- | --- |
-| `Number: %key(field=id)%` | Key number | `Number: 42` |
-| `Key: %key(field=name)%` | Key name | `Key: Home` |
-| `%key(field=status)%` | Status indicator | `🟢` |
-| `%key(field=traffic)%` | Used traffic and limit | `10.00 GB из 100.00 GB (10.0%)` — 10 GB out of 100 GB |
-| `Until: %key(field=expires_at)%` | Expiry date | `Until: 2030-01-03` |
-| `Server: %key(field=server)%` | Server name | `Server: Germany` |
-| `Plan: %key(field=tariff)%` | Plan name | `Plan: Month` |
-| `Devices: %key(field=device_limit)%` | Device limit | `Devices: 3` |
-| `Days left: %key(field=days_left)%` | Remaining days | `Days left: 2` |
-| `Time remaining: %key(field=time_left)%` | Days, hours and minutes | `Time remaining: 2 дн., 13 ч., 29 мин.` — 2 days, 13 hours, 29 minutes |
+Insert `%payment_coupon%` in **Текст выдачи ключа (Key delivery text)**. If this payment earned a coupon, the bot shows its code and discount. Showing it again does not issue another coupon.
 
-The expiry date is not the remaining duration. For a perpetual key, the date and remaining-time fields show `Без срока` (No expiry), while days left is empty. After expiry, remaining time is zero. In notifications, the day count is calculated at check time and detailed remaining time at message preparation. Sent text does not update itself.
+For your own layout use `%payment_coupon(field=code)%`, `%payment_coupon(field=discount_percent)%%` and `%payment_coupon(field=lifetime_days)%`. The final `%` in the discount example is literal.
 
-`%keys_list%` shows the user's complete key list with each row's saved formatting. Example for one key:
-
-```text
-🔑 Домашний
-🟢 · 10.00 GB из 100.00 GB (10.0%)
-📅 До 2030-01-03
-📍 Германия
-```
-
-This shows the Home key, 10 GB used out of 100 GB, valid until 2030-01-03, on the Germany server.
-
-**Links and buttons.** On key delivery, `%key_copy%` shows `https://vpn.example/sub/demo` as copyable monospace text, while `%key_link%` shows the same address as a regular link. If Web/Mini App is enabled, ask the Customizer to add an **«Добавить в INCY» (Add to INCY)** button or one for another supported app. For INCY, the complete URL-button address is `%client_import_url(client=incy)%`. It opens a page that hands the subscription to the app; the browser may require another **«Открыть INCY» (Open INCY)** click. The generated link is private, just like the subscription. The button is hidden when Web is disabled or outside delivery of a specific subscription.
-
-URL forms encode addresses when inserted **into a parameter of a button URL**:
-
-| Button URL with placeholder | Example resolved URL |
-| --- | --- |
-| `https://app.example/import?url=%key_link_url%` | `https://app.example/import?url=https%3A%2F%2Fvpn.example%2Fsub%2Fdemo` |
-| `https://app.example/share?url=%referral_link_url%` | `https://app.example/share?url=https%3A%2F%2Ft.me%2FExampleBot%3Fstart%3Dref_demo` |
-| `https://app.example/pay?url=%payment_link_url%` | `https://app.example/pay?url=https%3A%2F%2Fpay.example%2Finvoice%2Fdemo` |
-
-In ordinary page text, URL forms show the unencoded address. For a button opening the subscription directly, `%key_link%` → `https://vpn.example/sub/demo` is sufficient. Likewise, ordinary referral or payment links can serve as complete button URLs. `https://`, `http://` and `tg://` are allowed.
-
-**Payments and coupons.** A related payment is required. Coupon values appear only after a coupon has already been issued for that payment; a placeholder does not issue a new one.
-
-| Template | Purpose | Example output |
-| --- | --- | --- |
-| `%payment_provider%` | Payment method | `ЮKassa` |
-| `%payment_tariff%` | Plan being paid for | `Месяц` (Month) |
-| `Amount due: %payment_amount%` | Amount with currency | `Amount due: 199 ₽` |
-| `%payment_link%` | Payment URL | `https://pay.example/invoice/demo` |
-| `Code: %payment_coupon(field=code)%` | Issued coupon code | `Code: GIFT15` |
-| `Discount: %payment_coupon(field=discount_percent)%%` | Discount; the template adds the % sign | `Discount: 15%` |
-| `Valid for %payment_coupon(field=lifetime_days)% days` | Coupon lifetime | `Valid for 7 days` |
-
-Instead of individual values, `%payment_coupon%` displays a ready-made block:
-
-```text
-🎫 Купон на следующую покупку
-
-Скидка: 15%
-GIFT15
-```
-
-This means Coupon for your next purchase; discount: 15%; code: GIFT15.
-
-The automatic message for users who did not renew uses different values: `Code: %promo_code%` → `Code: RETURN15`, `Discount: %promo_discount%%` → `Discount: 15%`, and `Until: %promo_expires_at%` → `Until: 10.01.2030`.
-
-**Placeholders in saved texts.** Older Russian names still work. For example, `%ключ_имя%` and `%key_name%` show the key name, while `%ключ_дней_до_окончания%` and `%key_days_left%` show the number of complete days left. To omit the plan list from your text, remove `%tariffs%`. The older `%no_tariffs%` and `%без_тарифов%` do not affect the list.
-
-Some ready-made blocks only work on their own page. For example, `%profile%` can show the user's name, Telegram ID and balance on the profile page and be empty on a new page. For new text, choose individual values from the tables above. To edit a support message or check result, use `/yaa` on the relevant screen.
-
-When required data is absent, a known placeholder becomes empty but surrounding words remain. For example, `Key: %key(field=name)%` becomes `Key: `. Unknown names remain visible on rendered pages; the broadcast editor rejects unknown names and invalid parameters when saving.
-
-The **Мои ключи (My keys)** page, key cards, key-operation statuses, payment-method plan selection, payment QR screen, payment-check statuses, crypto-payment handoff, balance-payment screen, demo-payment screen, user-facing payment-method buttons and additional informational pages are customized through YaAdmin / Yadreno Admin. See [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md).
+</details>
 
 ## Referral program
 
-Under **Маркетинг (Marketing)** → **Реферальная система (Referral program)**, administrators can:
+Open **Маркетинг → 🔗 Реферальная система (Marketing → Referral program)**, enable the program and check **Режим (Mode)**. Tapping the button switches rewards between days added to a key and balance credit. **Switching to days or disabling the program prevents customers from [paying from their balance](#user-balance).**
 
-- enable or disable the program;
-- choose a reward type;
-- configure levels;
-- change the percentage or bonus-day count;
-- manage balances and individual multipliers on user cards.
+Set percentages by level. Level one is direct invitations, level two their invitees and level three the next link. Disabled levels are hidden and excluded. Payments made entirely from the account balance earn no referral rewards.
 
-An individual multiplier scales the base percentage of every enabled level. With a base of `30%`, `5.0x` gives an effective `150%`, while `1.25x` gives `37.5%`. The value is not capped at `100%`: to obtain `50%` from a base of `10%`, set `5.0x`.
+Set a multiplier between `0` and `10` on the user card. It multiplies each enabled level's rate. With `30%` and `5x`, the user sees `150%`. There is no 100% cap. The levels screen keeps the base rate. Money rounds to the smallest currency unit and days round up to a whole day.
 
-Users see effective percentages including their personal multiplier on their referral page. Admin level settings still show base percentages, while user cards show the multiplier `x`. Balance rewards are rounded to the smallest monetary unit; day rewards are rounded upward to a whole day.
-
-The entire program and each level use the standard **Включено | Выключено (Enabled | Disabled)** pair. The colored indicator shows the selected state.
-
-A disabled level is hidden from users and excluded from calculations.
+For referrer alerts about new referrals or their purchases, ask Yadreno Admin to configure the events, levels and wording.
 
 ## Traffic accounting
 
-The bot tracks key traffic and shows it to users and administrators.
+Paid renewal adds the allowance to the limit and preserves usage. For example, 70 GB used out of 100 GB becomes 70 GB out of 200 GB after buying another 100 GB. To carry unused traffic into the next month, disable the [group reset](#plan-and-server-groups).
 
-Administrators can:
+An unlimited plan removes the traffic cap. A valid key gains the paid term. Changing from a perpetual plan to a fixed term starts the term at payment. A perpetual plan removes the expiry.
 
-- inspect a key's traffic usage;
-- set a plan allowance;
-- fully reissue a key under an ordinary or custom plan;
-- reset used traffic;
-- start panel synchronization.
-
-If a key exhausts its allowance, the bot can restrict access and show a clear message to the user.
-
-Paid renewals remain cumulative: finite validity is extended and a limited plan's traffic allowance is added to the current upper limit. Buying an unlimited plan makes the corresponding validity or traffic unlimited. Renewing a perpetual key with a finite plan starts its new period at payment time; a perpetual plan keeps it without expiry.
+When time or traffic runs out, [a key may disappear from the panel before it disappears from the bot](#deleting-keys).
 
 ## Panel synchronization
 
-The admin panel helps reconcile bot and VPN-panel data.
+Under **Пользователи (Users)**, choose the direction based on where the correct data is.
 
-Available actions:
+| Where you made changes | What to select |
+|---|---|
+| In the bot | **📤 Выгрузить в панель (Export to panel)** to apply bot data in 3X-UI |
+| In 3X-UI | **📥 Загрузить из панели (Import from panel)** to import only expiry and traffic |
 
-- export bot data to the panel;
-- import current panel state into the bot;
-- clean up extra panel entries;
-- remove bot keys that are already absent from the panel.
+Review creations, updates and skipped records for each server. Nothing changes until **✅ Применить изменения (Apply changes)**. The button appears only when there are changes.
 
-Both synchronization directions first perform a check only. The preview lists, per server, how many keys will be created or updated, validity/traffic changes, skipped entries and errors. Nothing changes until **✅ Применить изменения (Apply changes)** is pressed. If no changes are needed, no apply button appears.
+Import preserves the plan, bans, access, device count and server. Recorded usage cannot decrease. An expired key changes if it was extended or made perpetual.
 
-After confirmation, the bot fetches fresh panel data and applies only the key set shown in the preview. While applying, new key creation, renewal, movement, replacement and deletion wait for completion. Page viewing, payments and other bot sections continue working. If another manual synchronization is already running, a second is not queued; the bot asks you to retry later.
+On confirmation the bot checks the panel again for the previewed keys. Key changes wait until completion. Pages and payments remain available. Start another sync after the first one finishes. For removals use [separate cleanup](#deleting-keys).
 
-Importing **from the panel into the bot** transfers only validity and traffic state. The plan, blocking, device count, access state and key placement retain their bot settings. Historical usage never decreases; unlimited traffic and perpetual validity are recognized correctly. An expired key changes only if the panel actually renewed it or made it perpetual.
-
-If you add a panel that is too old for device mode while that mode is enabled, existing keys keep their limits. To issue new keys on the panel, update 3X-UI to version 3.7.0 or later.
-
-Ordinary synchronization does not delete unrelated or orphaned panel clients. Use the separate **Очистить панель (Clean panel)** action with its own confirmation.
+If you added a panel below 3X-UI 3.7.0 while device mode was on, update it to 3.7.0 or later before issuing new keys. Existing limits remain in place.
 
 ## Deleting keys
 
-Delete a key from the user card or key card.
+**One key.** Tap **🗑️ Удалить ключ (Delete key)** on the key card. After confirmation the bot removes its key and tries to delete the panel client. **There is no automatic refund.** If the result confirms only database deletion, check 3X-UI separately. The client may still have access there.
 
-If the server is reachable, the bot deletes the key both locally and on the panel. If it is unreachable, the admin panel warns and offers forced deletion only for cases where the server is permanently lost.
+**Time or traffic ran out.** Daily checks normally remove panel access while keeping the key in the bot for renewal. By default, after 30 days of continuous inactivity, the bot removes the key once panel removal is confirmed. If the panel is unavailable, the bot retries later.
+
+**Bulk cleanup is irreversible.** Open **Пользователи → 🗑️ Синхронизация удалённых (Users → Sync deletions)**.
+
+- **🧹 Очистить панель (Clean panel)** removes bot-managed clients missing from the bot on reachable active servers. Check the report for servers the bot could reach.
+- **🗑️ Очистить базу (Clean database)** starts with a report. Review the category and number of keys before confirming.
+
+| In the report | What to check |
+|---|---|
+| Без сервера (No server) | Some buyers may have paid but have yet to select a server |
+| Удалённый сервер (Deleted server) | The server is gone from bot settings. Check for outstanding customer commitments |
+| Нет на панели (Missing on panel) | The server responded. The bot checks missing clients again before deletion |
+| Сервер не отвечает (Unreachable) or disabled | **Forced deletion removes all its keys from the bot.** For temporary outages, wait for recovery and scan again |
 
 ## Telegram bottom buttons
 
-Through **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)**, request buttons below the input field for **«Старт» (Start)**, **«Мои ключи» (My keys)**, **«Поддержка» (Support)** or other available user commands. Ordinary page buttons remain. Every `/start` sends a separate message with the keyboard and retains it in the chat; its text is also customizable. Navigating home by button does not repeat this message; without a configured keyboard, there is no extra message. No restart is needed. Buttons act as their corresponding commands even during data entry. See [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md#telegram-bottom-buttons).
+Ask **🛠 Кастомизация YadrenoVPN (YadrenoVPN customization)** to assign [commands](#bot-commands) to buttons below the input field. For example, “Place My keys and Support side by side.” Send `/start` to check the separate keyboard message. Regular page buttons remain available.
 
-If your bot can use custom emoji, send the emoji or its ID to the Customizer
-and specify the bottom button's label. You can also use that label to ask for a
-replacement or removal of the icon. Send `/start` to see the change.
-
-Clearing the setting, including during a full reset, stops keyboard installation and interpretation of its labels as commands. An already displayed keyboard is not explicitly removed.
+Buttons also work during data entry. After disabling the keyboard, previously displayed buttons may remain, but the labels stop triggering commands. See [emoji and message settings](YAADMIN_GUIDE.en.md#telegram-bottom-buttons).
 
 ## Resetting customization
 
-The hidden `/custom_reset` command in the bot chat restores Telegram and Web/Mini App customization to the installed version's defaults. Send it as an administrator, review the actions, press confirmation, then send the exact phrase displayed in your interface (`СБРОСИТЬ КАСТОМЫ` in Russian).
+**A full reset removes Telegram customizations, saved broadcast content, and extension files and data.** The website and Mini App revert to the standard design and lose their drafts. The [default command menu](#bot-commands) returns. Users, keys, servers, plans, payments, history, domain and HTTPS stay in place.
 
-It resets custom texts, pages, routes and extensions, plus the published Web design, unpublished edits, preset and initial theme. The editor bar updates with the bot independently of the design. Before resetting, the bot creates backups and reports their locations.
-
-Users, subscriptions, payments, history, website connection, domain and HTTPS are preserved. After success, reopen the Mini App or reload the website. If an error stops the operation, use the completed stages in the report: some changes may already have been applied. This command resets all customization together; ordinary bot updates continue preserving it.
+Send `/custom_reset` as an administrator. Reviewing the list changes nothing. To proceed, confirm and type the exact phrase on screen (`СБРОСИТЬ КАСТОМЫ` for Russian). The bot creates backups first and lists them in its report. After success reopen the Mini App or refresh the website. If an error occurs, check the report for changes already applied.
 
 ## Backups
 
-Open **Настройки бота (Bot settings) → 🧰 Техничка (Maintenance) → 📦 Создать бэкап (Create a backup)**. The bot builds an archive and sends it privately to you. Its name includes date and time, and its caption identifies manual creation. Daily archives still go to all administrators. Local copies are kept for seven days.
+Use **Настройки бота → 🧰 Техничка → 📦 Создать бэкап (Bot settings → Maintenance → Create a backup)** to request a fresh archive. Only you receive it. All administrators get the daily archive, by default around 03:05 server time. Local copies last seven days.
 
-If you are moving servers, open **Как перенести бота на новый сервер (How to move your bot to a new server)** in Maintenance for a Russian-language walkthrough.
+The archive includes bot data and settings, customizations, extensions, website and Mini App design and available VPN panel copies. The caption lists skipped panels. **Server configuration and HTTPS certificates are excluded.** Web form uploads and network measurement history are also excluded. Support attachments remain in Telegram.
 
-Manual and daily backups include bot data and settings, customizations, extensions, website and Mini App design, and available VPN-panel backups. If the bot could not back up a panel, the archive caption says so.
+### Restore or move servers
 
-When moving to another server, set up the server environment and HTTPS certificates separately. This also applies to backups made before updates or customization resets.
+**Restoring replaces current bot data. Changes after the backup date will be lost.** The installed version and bot connection settings remain. Restoring the archive does not restore 3X-UI panels automatically.
 
-Files users upload through website or Mini App forms are excluded, even if an extension saved them long term. Attachments already sent to support remain accessible through Telegram correspondence.
-
-New archive messages include **📥 Загрузить или восстановить этот бэкап (Download or restore this backup)**. It also works after moving the same Telegram bot to another server:
-
-1. Install and start a compatible version there with the same bot token and administrator access. Stop the previous bot instance.
-2. In the previous chat, press the button below the desired archive. The bot downloads it from Telegram and validates it, even if the destination has no local copies.
-3. Review what will be restored. **✅ Восстановить (Restore)** replaces current data with the selected copy and restarts the bot. All later changes to that data will be lost. **❌ Отмена (Cancel)** leaves working data unchanged.
-4. Wait for the result message. After a move, run **«Подключить сайт и Mini App — домен и HTTPS» (Connect website and Mini App — domain and HTTPS)** in the installer, then check the website and account area.
-
-Restoring preserves the installed bot version and its connection settings. You can continue editing the website design. VPN-panel backups stay inside the archive. The bot does not restore data on the panels themselves.
-
-The Telegram restore button accepts archives up to **20 MB**. If the download or archive check fails, the bot keeps the current data. If a restore fails while applying changes, read the result message. There is no automatic rollback at this stage. Only archives sent with a restore button can be restored via that button.
+1. When moving, stop the old instance. Install a compatible version on the new server with the same token and administrator access. **Техничка (Maintenance)** includes the Russian video **Как перенести бота на новый сервер (Moving the bot to a new server)**.
+2. In the original chat, find an archive up to **20 MB** with **📥 Загрузить или восстановить этот бэкап (Download or restore this backup)**. The bot downloads and checks the Telegram copy. A failed check leaves current data intact.
+3. Review the date and contents. **❌ Отмена (Cancel)** keeps everything unchanged. **✅ Восстановить (Restore)** replaces data and restarts the bot. Wait for the report. Restore failures have no automatic rollback.
+4. If you used the website or Mini App, open the installer on the new server, choose **Подключить сайт и Mini App — домен и HTTPS (Connect website and Mini App — domain and HTTPS)** and check that you can sign in.
 
 ## Updates
-
-### Switching to the new site editor
-
-The bot checks the published site. A standard site updates automatically even if the old editor contains an unpublished draft. That draft is discarded. Disabled web access stays disabled.
-
-If you published custom changes, your site and bot keep running while further regular updates pause. Open **Bot settings → Maintenance → Updates** or use the reminder.
-
-- **Migrate my site** starts the Customizer with your key and consumes tokens. Contact [@plushkinva](https://t.me/plushkinva) for reimbursement. The result may need further work.
-- **Preview result** opens the draft in the Mini App when web access is configured and enabled. Check your pages, buttons and styling. Select **Refine with the agent** to request changes.
-- **Publish and unlock updates** replaces your live site with the checked draft without another agent request.
-- **Install the standard site** creates a backup and replaces the site and draft after separate confirmation. Users, keys, Telegram settings and extensions stay intact.
-
-If a backup preview warns that its site is incompatible, your current site stays in place or the standard site is installed. Other data is restored from the backup. The original archive is retained.
 
 ### 1. Ordinary admin-panel update — the primary method
 
@@ -778,6 +482,8 @@ Open **Настройки бота → Техничка → Обновления
 The bot saves a backup before installation. After **«Обновление запущено» (Update started)**, wait for the result message. If the new version fails to start, the bot automatically restores the previous version and its data.
 
 If you edited the bot's program files yourself, a routine update may stop, and a required intermediate release may overwrite your edits. If **«Обновление не началось» (Update did not start)** reports a file permission issue, the previous version keeps running. Give the message to your server administrator and retry once the permissions are fixed.
+
+Update notices are enabled by default. Ask Yadreno Admin to turn them off. Beta-only releases do not trigger alerts. For testing, open Updates manually and choose **🧪 Накатить бета-версию (Install beta)**.
 
 ### 2. Console soft update — the standard fallback
 
@@ -811,18 +517,27 @@ Your edits to the program will be overwritten and additional files in the bot's 
 2. Choose a restore point by version and creation time. Up to three recent points from the last seven days are available.
 3. Check the date before confirming. **Rollback restores the bot version and its data to the time of the backup.** The bot will lose any users, payments, keys and settings changes recorded since that time. Edits to program files will also be overwritten. Bot connection settings, local extensions and data on the VPN panels are preserved.
 
-For help updating the bot or setting up update notifications, contact Yadreno Admin.
+### Switching to the new site editor
+
+<details>
+<summary>What to do if updates require a site migration</summary>
+
+The bot checks the published site. A standard site updates automatically even if the old editor contains an unpublished draft. That draft is discarded. Disabled web access stays disabled.
+
+If you published custom changes, your site and bot keep running while further regular updates pause. Open **Bot settings → Maintenance → Updates** or use the reminder.
+
+- **Перенести мой сайт (Migrate my site)** starts the Customizer with your key and consumes tokens. Contact [@plushkinva](https://t.me/plushkinva) for reimbursement. The result may need further work.
+- **Посмотреть результат (Preview result)** opens the draft in the Mini App when web access is configured and enabled. Check your pages, buttons and styling. Select **Доработать с агентом (Refine with the agent)** to request changes.
+- **Опубликовать и разблокировать обновления (Publish and unlock updates)** replaces your live site with the checked draft without another agent request.
+- **Установить стандартный сайт (Install the standard site)** creates a backup and replaces the site and draft after separate confirmation. Users, keys, Telegram settings and extensions stay intact.
+
+If a backup preview warns that its site is incompatible, your current site stays in place or the standard site is installed. Other data is restored from the backup. The original archive is retained.
+
+</details>
 
 ## Logs
 
-Under **Настройки бота (Bot settings) → Техничка (Maintenance) → Скачать логи (Download logs)**, you can:
-
-- download the full log;
-- download the error list;
-- clear current logs;
-- send a log to YaAdmin / Yadreno Admin for analysis.
-
-Agent-assisted log analysis is covered in [YAADMIN_GUIDE.en.md](YAADMIN_GUIDE.en.md).
+Under **Настройки бота → Техничка → Скачать логи (Bot settings → Maintenance → Download logs)** choose **📄 Полный лог (Full log)**, **⚠️ Ошибки (Errors)** or **📤 Отправить в Ядрёно Админ (Send to Yadreno Admin)** for analysis. Save any logs you need before selecting **🧹 Очистить логи (Clear logs)**.
 
 ## Extensions
 
@@ -839,78 +554,84 @@ After restarting, you can type a loaded extension's command in the chat. To show
 
 ## Supporting the author
 
-**💚 Поддержка автора (Support the author)** contains payment details and links for supporting project development.
-
-It has no effect on bot operation and exists only for voluntary support.
+**🤍 Поддержка автора (Support the author)** lists links and payment details for voluntary contributions.
 
 ## Web and Mini App: everyday settings
 
-An account without linked Telegram receives a permanent name such as «Ядрён батон 001». The name survives phone and password changes. After the user links Telegram, the account shows their Telegram name.
+The bot works without a site. **Настройки бота → Веб и Mini App (Bot settings → Web and Mini App)** contains a Russian setup video, website address, access switches and phone verification.
 
-To change the list of names, ask the Customizer, for example, “Name new accounts without Telegram Northern Wind, Quiet Harbor or Polar Star.” Give at least three different names. The change applies to future accounts. The list survives a full customization reset. If you use a custom design, you can ask for the name to appear on the account card.
+### Connect the website
 
-To add Telegram sign-in alongside phone/password, open the @BotFather Mini App and select your bot → **Login Widget**:
+1. Point a dedicated domain or subdomain at the server IP. Automatic setup requires ports 80 and 443 to be free or managed by compatible Nginx.
+2. Open the [installer menu](README.en.md#2--installation-and-startup) over SSH. Select **🌐 Подключить сайт и Mini App — домен и HTTPS (Connect website and Mini App — domain and HTTPS)** and enter the domain. Repeat after a server move.
+3. After confirmation check the HTTPS address, enable Web in the admin panel and tap **👁 Открыть Mini App (Open Mini App)** in the private bot chat.
 
-1. If **Switch to OpenID Connect Login** appears, press it.
-2. Add the website's HTTPS address with a trailing `/` to **Redirect URIs**.
-3. Add the same address without a path or trailing `/` to **Trusted Origins**.
-4. Keep **Signing Algorithm → RS256 (Default)**.
+If VPN occupies port 443, coordinate the move first to protect customer access. For an external proxy or a manual setup warning, pass the on-screen instructions to the server administrator or [Yadreno Admin](https://t.me/YadrenoAdmin_Bot). Then verify VPN, panel and subscriptions.
 
-If BotFather shows a single **Allowed URLs** list, add the addresses there. Then enable **Вход через Telegram (Telegram sign-in)** under **Настройки → Веб и Mini App (Settings → Web and Mini App)**. You do not need to enter Client ID or Client Secret in the bot. Telegram sign-in is initially disabled after updating. If a user cancels Telegram sign-in, they can sign in with their phone and password.
+### Telegram sign-in and linking
 
-Ordinary Telegram sign-in opens the service account linked to Telegram. To merge accounts, the user signs in by phone, selects **Привязать Telegram (Link Telegram)**, confirms in the bot and completes the action on the website. The screen shows the resulting account and transferred number. The transferred phone number and password replace the previous website login credentials of the account linked to Telegram; balances are combined, subscriptions remain separate, and payments and support requests are retained. Replace the old referral link with the main account's link. If the response is lost, sign in again with the transferred phone/password or through Telegram.
+<details>
+<summary>Add Telegram sign-in to the website</summary>
 
-Under **Настройки бота → Веб и Mini App (Bot settings → Web and Mini App)**, a Russian-language video below the heading shows how to launch the mini-site and Mini App on your own domain. Here you can see the current address and enable the site once its domain is connected. To connect a domain for the first time or after moving servers, open the installer menu over SSH.
+In the @BotFather Mini App choose your bot → **Login Widget**. Select **Switch to OpenID Connect Login** if offered.
 
-1. Point a dedicated domain or subdomain at your server's IP address.
-2. Select **🌐 Подключить сайт и Mini App — домен и HTTPS (Connect website and Mini App — domain and HTTPS)** and enter the domain. For automatic setup, ports 80 and 443 must be free or served by a compatible Nginx installation.
-3. Wait for the confirmation that setup succeeded. Open the new account-area button and visit the site's HTTPS address.
+1. Add the website HTTPS address with a trailing `/` to **Redirect URIs**.
+2. Add the same address without a path or trailing `/` to **Trusted Origins**. For a single **Allowed URLs** list, add both addresses there.
+3. Keep **Signing Algorithm → RS256 (Default)**. In **Веб и Mini App (Web and Mini App)** choose **Telegram-вход включён (Telegram sign-in enabled)**. Client ID and Client Secret entry is unnecessary.
 
-If you use an external proxy or the wizard reports **«Требуется дополнительная ручная настройка сервера» (Additional manual server configuration is required)**, follow its instructions or give the highlighted block to your server administrator. If a working VPN connection uses port 443, plan the change first so customers keep their access. Afterwards, check the VPN, panel and subscriptions. For setup help, contact [Yadreno Admin](https://t.me/YadrenoAdmin_Bot).
+Telegram sign-in starts disabled on the first update with this feature. For a custom sign-in screen ask the Customizer to add the button. Canceling Telegram sign-in leaves phone and password login available.
 
-You can also use the bot without a website.
+</details>
 
-Unmodified design updates with the bot. After any edits, including unapplied ones, both your design and working account area are preserved. Updates do not mix them with the stock version. Unapplied edits do not activate themselves. Review the preview before applying.
+**Telegram sign-in opens the linked account.** To merge accounts, sign in by phone, choose **Привязать Telegram (Link Telegram)**, confirm in the bot and finish on the website. Check the final account and number. The phone and password replace the previous login details on the Telegram-linked account. Balances add up, subscriptions remain separate and payments and tickets are retained. Replace the old referral link. If the response is lost, sign in again using the transferred credentials or Telegram.
 
-The first row contains **«Подтверждение обязательно» (Verification required)**. Enabling it reveals three methods: **⭐ Звонки (Calls)**, **Моб.Авторизация (Mobile authorization)** and **СМС (SMS)**. Select only one; its settings button appears below. Verification is disabled by default, with calls selected. Disabling verification or switching methods preserves credentials.
+### Phone verification
 
-If verification is off or the selected service still needs setup, the card warns that registration proceeds without phone verification and password recovery by phone is unavailable. When the status reads **«работает» (works)**, the warning disappears. Users must verify their phone number when registering, adding or changing a number, or resetting a password. They can still sign in with their phone number and password. If the service is temporarily unavailable, verification remains required. The bot does not switch methods automatically.
+Verification starts disabled. Under **Веб и Mini App (Web and Mini App)** choose **Подтверждение обязательно (Verification required)**, configure one method and check for **«работает» (working)**. While disabled or unconfigured, registration skips verification and phone password recovery is unavailable.
 
-- **⭐ Primary option — Ucaller calls.** Register through the [author's referral link](https://ucaller.ru/?invite=26951). Under **«Мои сервисы» (My services)**, create a service and copy its identifier and secret key to the settings card. The user enters the caller number's last four digits without answering. This is a budget verification option; check current pricing in Ucaller.
-- **SMS Aero mobile authorization.** Register at [smsaero.ru](https://smsaero.ru/), obtain an API key under **«Настройки → API и SMPP» (Settings → API and SMPP)** and connect a sender name for mobile authorization. Enter your email, API key and sender name. The user confirms on their SIM card. If the service offers SMS, the form displays a code field.
-- **Ordinary SMS through SMS Aero.** Enter email, API key and an approved SMS sender name. For timely code delivery, disable manual moderation by signing the provider's agreement in your account. Messages include the bot's display name and a six-digit code.
+Verification applies to registration, adding or changing a number and password recovery. Phone and password suffice to sign in. During a provider outage verification stays mandatory, with no automatic method change.
 
-SMS Aero email and API key are shared by both methods; sender names are separate. Select a field in the card: the input screen provides the provider link and explains where to find the value. Ucaller also shows the author's referral link. Send the value as a message, or `-` to clear it. The input message is deleted and a saved secret is not shown again. Do not send provider passwords or keys in support conversations.
+<details>
+<summary>Configure Ucaller calls, mobile authorization or SMS</summary>
 
-Verification lasts five minutes. If sending is unconfirmed, wait for the call or code; another request requires pressing the button after a pause. For SIM-PUSH, the form polls status itself; do not resend the request.
+- **⭐ Звонки (Calls)** is the default. [Register with Ucaller through the author's referral link](https://ucaller.ru/?invite=26951). In **«Мои сервисы» (My services)** create a service and copy the ID and secret key. Users enter the last four digits of the calling number without answering. Check prices with the provider.
+- **Моб. авторизация (Mobile authorization)**. Get an API key from [SMS Aero](https://smsaero.ru/) under **«Настройки → API и SMPP» (Settings → API and SMPP)**. Enter email, key and an approved mobile authorization sender name. The user confirms on the SIM card. SMS fallback displays a code field.
+- **СМС (SMS)**. Use the same SMS Aero email and API key with a separate SMS sender name. For timely delivery arrange to disable manual moderation through the provider agreement. Codes have six digits.
 
-To change the name or avatar in the account area, edit the bot profile in @BotFather. Allow up to five minutes and refresh the account area. A bot without a photo shows only its name.
+Select a field and send its value, or `-` to clear it. The bot deletes the message and hides the secret. Switching methods or disabling verification preserves credentials. Keep them out of support conversations.
 
-Choose a ready-made design in the Mini App editor. For a custom header or colors, describe them to the Customizer. Users can switch between light and dark themes at the top of the account area.
+Checks last five minutes. If delivery is unconfirmed, wait for the code or call. Retry after the pause. The form checks SIM-PUSH status automatically.
 
-The Web card shows the current interface status. When a new version is ready, the open account area offers to refresh its interface.
+</details>
 
-To see the account area as a user would, open the Mini App from this section in a private chat with the bot and enable **Предпросмотр (Preview)** in the **Редактор (Editor)** bar. Only administrators see the bar. Preview subscriptions and orders use sample data. Plans and trial offers are your own.
+### Design and preview
 
-If you use the stock interface, open the gear menu, try one of the three designs and select **Сохранить оформление (Save design)** to show it to all users. Select **Отменить и выйти (Cancel and exit)** to keep the previous design.
+Open the Mini App in the private chat and enable **Предпросмотр (Preview)** in the **Редактор (Editor)** bar. Only administrators see it. Preview uses demo subscriptions and orders with your own plans and trials.
 
-The standard account area suggests Happ for connecting. **«Добавить в Happ» (Add to Happ)** hands the subscription directly to the selected app; **«Как подключиться» (How to connect)** opens instructions. **«Назад» (Back)** returns to the originating screen, including import opened from Profile or More. App selection lets users choose a device and another client, including INCY; an explicit choice is remembered. Selection opens the app description with download links and connection steps. V2Box offers Google Play and App Store. Where automatic import is unavailable, a link and QR code are provided. Ask the Customizer to change the app list, order or presentation.
+- **Ready-made design.** In the stock interface use the gear icon to try one of three designs. Choose **Сохранить оформление (Save design)** for everyone or **Отменить и выйти (Cancel and exit)**. Users choose their own light or dark mode.
+- **Custom edits.** Connect the Customizer, describe the task and preview before **Применить (Apply)**. The stock design updates with the bot. Custom changes, including drafts, are preserved. Drafts never publish automatically. [Files, voice and versions](YAADMIN_GUIDE.en.md#shared-rules-for-the-website-and-bot).
+- **Preparation error.** Users keep seeing the published site. Send support the editor message with its diagnostic ID.
 
-Home shows one selected subscription. The arrow next to its name switches it in place; viewing another card under **«Подписках» (Subscriptions)** does not change the Home selection. The selected subscription is marked **«На главной» (On Home)** in the list. Purchase and renewal offer ready-made plans, each including duration, limits and price. All three designs keep the same action layout. Profile, payments, available bonuses, import and help are grouped under **«Ещё» (More)**; the editor opens from the bottom bar.
+<details>
+<summary>What customers see in the account area</summary>
 
-To change an account page, describe the task in the Mini App editor. Ask to preview the result and select **Применить (Apply)** when you are ready for users to see it. All administrators can preview. Editing requires a connected Customizer. For images, voice messages, drafts and restoring an earlier design, see the [YaAdmin guide](YAADMIN_GUIDE.en.md#shared-rules-for-the-website-and-bot).
+Change the bot's name and photo in @BotFather. Allow up to five minutes and refresh the account area. Without a photo only the name appears. An account without Telegram keeps its name through phone or password changes. Linking Telegram displays the Telegram name. To change future account names, give the Customizer at least three different options. A full reset preserves the list.
 
-If the editor cannot prepare the new design, users continue to see the published site. When contacting support, include the editor message and its diagnostic ID.
+Use the arrow by the name to change the Home subscription. Opening another card in **Подписки (Subscriptions)** keeps the current choice, marked **На главной (On Home)**. Profile, payments, bonuses, import and help are in **Ещё (More)**.
+
+Happ is suggested by default. Choose a device and another client such as INCY in the app picker. It remembers your choice. If automatic import is unavailable use the link or QR code. Ask the Customizer to change the app list or order.
+
+</details>
 
 ## Network monitoring
 
-Open **Admin → Servers → Network monitoring** in a private bot chat with the HTTPS site enabled. This separate admin Mini App starts in dark mode. Use the sun icon to change it. Use the YadrenoAdmin VPN network monitoring scenario for an existing 3x-UI network. Collection continues independently after setup.
+Open **Админ-панель → Серверы → Мониторинг сети (Admin panel → Servers → Network monitoring)** in a private bot chat with the HTTPS site enabled. To collect data for an existing 3X-UI network, run the **Мониторинг VPN-сети (VPN network monitoring)** scenario in Yadreno Admin. Monitoring runs independently after setup.
 
 When you open **Servers** or tap **Refresh**, the red badge shows the number of active outages. When there are no outages, orange counts quality warnings and missing reports. This works even with notifications off.
 
-Each host runs a small monitoring probe. The Master probe tests entries, entry probes test links and exit probes report local health. A healthy AWG status on an exit means that all monitored interfaces are up. Compare it with packet loss on each tunnel to check reachability.
+If an AWG exit shows **В норме (Healthy)** but a customer reports problems, check packet loss on that link. The status shows that the monitored interfaces are up. Packets may still be lost.
 
 - **Overview** highlights an affected path. Online users count owners of known active keys. Key counts are separate. Traffic is summed across entries and can include service traffic when interface counters are used.
-- **Servers** shows services, resources and last readings. A real VPN connection from Master runs every five minutes with one retry after 30 seconds. This single vantage point cannot prove access from a particular customer network.
-- **Links** shows all exits under each entry. Strips cover 30 minutes. AWG measures packet loss inside a tunnel. VLESS measures failed HTTPS checks through a dedicated profile. Open a row for details and downtime. Missing reports leave path health unknown. A dash means no reading.
+- In **Серверы (Servers)** open an entry and check services, resources and the latest report time. **VPN с Master (VPN from Master)** shows whether the test server could connect. Customers on another network may see different results.
+- In **Каналы (Links)** select an entry and exit. The strip covers 30 minutes. AWG shows packet loss and VLESS shows the proportion of failed checks. Open a link to see its chart and downtime. A dash means no reading.
 - **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. All are initially off. Loss of the bot's own Telegram connection can prevent delivery.

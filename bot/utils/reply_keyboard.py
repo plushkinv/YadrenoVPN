@@ -6,6 +6,7 @@ import logging
 import re
 from typing import Any
 
+from bot.utils.button_labels import MAX_LABEL_LENGTH, prepare_label
 from bot.utils.extension_commands import get_extension_command_definitions
 from database.page_button_styles import require_emoji_id
 from database.requests import get_setting
@@ -15,7 +16,6 @@ SETTING_KEY = 'telegram_reply_keyboard'
 CORE_COMMANDS = ('/start', '/mykeys', '/help', '/id', '/buy', '/support', '/my_keys')
 ADMIN_COMMANDS = frozenset({'/custom_reset', '/update', '/cancel', '/yaa', '/yaan'})
 COMMAND_PATTERN = r'^/[a-z][a-z0-9_]{0,31}$'
-MAX_LABEL_LENGTH = 64
 BUTTON_FIELDS = ('label', 'command', 'icon_custom_emoji_id')
 
 
@@ -27,7 +27,8 @@ def available_commands() -> list[str]:
     return [*CORE_COMMANDS, *(command for command in extensions if command not in ADMIN_COMMANDS)]
 
 
-def parse_config(value: str, *, require_available: bool = False) -> dict[str, Any]:
+def parse_config(value: str, *, require_available: bool = False,
+                 warnings: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Validate persisted data; runtime retains unavailable extension bindings."""
     try:
         config = json.loads(value)
@@ -53,10 +54,10 @@ def parse_config(value: str, *, require_available: bool = False) -> dict[str, An
             if not isinstance(button, dict) or button.keys() - BUTTON_FIELDS:
                 raise ValueError('each button accepts only label, command and optional icon_custom_emoji_id')
             label, command = button.get('label'), button.get('command')
-            if (not isinstance(label, str) or not label.strip()
-                    or len(label.strip()) > MAX_LABEL_LENGTH or '\n' in label or '\r' in label):
-                raise ValueError('label must be a non-blank single line of at most 64 characters')
-            label = label.strip()
+            if not isinstance(label, str) or '\n' in label or '\r' in label:
+                raise ValueError('label must be a non-blank single line')
+            label = prepare_label(label.strip(), f'rows[{len(normalized_rows)}][{len(normalized_row)}].label',
+                                  warnings if warnings is not None else [])
             if label in labels:
                 raise ValueError('button labels must be unique after trimming')
             if not isinstance(command, str) or re.fullmatch(COMMAND_PATTERN, command) is None:

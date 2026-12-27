@@ -1,6 +1,7 @@
 """Installed typed-setting discovery and validation; no Hub-owned key catalog."""
 from __future__ import annotations
 
+import json
 from typing import Any
 from core.payment_provider_specs import BUILTIN_PROVIDER_IDS, admin_visibility_key
 
@@ -46,7 +47,8 @@ def setting_contract(key: str) -> dict[str, Any]:
                           'required_when_rows_nonempty': True},
             rows={'type': 'array', 'items': 'non_empty_button_array', 'empty_disables': True},
             button={'fields': list(reply_keyboard.BUTTON_FIELDS), 'label_max_length': reply_keyboard.MAX_LABEL_LENGTH,
-                    'label_single_line': True, 'label_normalization': 'strip', 'unique_labels': True,
+                    'label_single_line': True, 'label_normalization': 'strip', 'label_overflow': 'truncate',
+                    'unique_labels': True,
                     'command_pattern': reply_keyboard.COMMAND_PATTERN,
                     'slash_label_must_match_command': True,
                     'icon_custom_emoji_id': {'type': 'string', 'required': False, 'nullable': True,
@@ -70,7 +72,7 @@ def setting_contract(key: str) -> dict[str, Any]:
             'constraints': constraints}
 
 
-def validate_setting_value(key: str, value: Any) -> str:
+def validate_setting_value(key: str, value: Any, *, warnings: list[dict[str, Any]] | None = None) -> str:
     """Keep the existing string storage, supported keys and normalization."""
     if key not in CUSTOM_SETTING_KEYS:
         raise ValueError(f'setting is not allowlisted: {key}')
@@ -86,7 +88,12 @@ def validate_setting_value(key: str, value: Any) -> str:
     if len(value) > MAX_SETTING_LENGTH:
         raise ValueError('setting value is too large')
     if key == reply_keyboard.SETTING_KEY:
-        reply_keyboard.parse_config(value, require_available=True)
+        notices = []
+        parsed = reply_keyboard.parse_config(value, require_available=True, warnings=notices)
+        if notices:
+            if warnings is not None:
+                warnings.extend(notices)
+            return json.dumps(parsed, ensure_ascii=False, separators=(',', ':'))
     if key == 'account_name_pool':
         parse_account_name_pool(value)
     if key == 'key_name_prefix':

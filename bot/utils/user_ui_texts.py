@@ -8,6 +8,7 @@ from threading import RLock
 from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
+from bot.utils.button_labels import MAX_LABEL_LENGTH, clip_label, prepare_label
 from bot.utils.text import escape_html
 from database.requests import get_all_user_ui_texts, get_user_ui_text
 from database.user_ui_text_catalog import USER_UI_TEXT_CATALOG
@@ -127,6 +128,14 @@ def reload_user_ui_text_cache() -> int:
     return load_user_ui_text_cache()
 
 
+def prepare_ui_value(text_key: str, value: str | None, warnings: list[dict[str, Any]]) -> str | None:
+    """Apply the same button policy to direct saves and final bulk replacements."""
+    definition = USER_UI_TEXT_CATALOG.get(text_key)
+    if definition and definition.text_format == 'button' and isinstance(value, str):
+        return prepare_label(value, text_key, warnings, literal_length=len(_PLACEHOLDER_RE.sub('', value)))
+    return value
+
+
 def validate_user_ui_text_custom(text_key: str, text_custom: str | None) -> None:
     """Validate one proposed override against the stock catalog contract."""
     row = get_user_ui_text(text_key)
@@ -190,8 +199,19 @@ def render_ui_text(text_key: str, /, **values: Any) -> str:
     if entry.text_format == "button":
         if not rendered.strip() or "\n" in rendered or "\r" in rendered:
             raise ValueError(f"Rendered button {text_key!r} must be a non-empty single line")
-        if len(rendered) > 64:
-            raise ValueError(f"Rendered button {text_key!r} exceeds Telegram's 64-character limit")
+        if len(rendered) > MAX_LABEL_LENGTH and text_key == 'payment.invoice.pay_button':
+            # Never turn a truncated price into a different price.
+            amount = rendered_values['amount']
+            before, _, after = entry.text.partition('%amount%')
+            budget = MAX_LABEL_LENGTH - len(amount)
+            if budget < 0:
+                return clip_label((before + after.replace('%amount%', '')).strip()) or '…'
+            gap = ' ' if before.endswith(' ') and budget else ''
+            prefix = clip_label(before.rstrip(), budget - len(gap))
+            if prefix:
+                prefix += gap
+            return (prefix + amount + clip_label(after.replace('%amount%', ''), budget - len(prefix))).strip()
+        return clip_label(rendered) or '…'
     return rendered
 
 
