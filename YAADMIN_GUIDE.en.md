@@ -431,6 +431,8 @@ In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network moni
 
 YadrenoAdmin installs monitoring probes on the Master, entries and exits. These small programs check the network and report to your VPN bot.
 
+You can also ask for monitoring in a regular **YadrenoVPN** skill chat. When replacing a server, identify the node it takes over. For example, “Replace the Netherlands exit, keep its monitoring history and verify every entry that uses it.” Replacing a probe requires no access to the former machine. If interrupted, ask the agent to check fresh reports and finish the remaining hosts.
+
 You can also opt in when creating a network. If the website is disabled, the agent shows the proposed changes on the Master domain and asks before publishing the customer portal. When you expand a monitored network, the agent adds the new pairs. Administrator alerts start disabled.
 
 In your VPN bot’s private chat, open **Admin → Servers → Network monitoring**. The [administrator guide](ADMIN_GUIDE.en.md#network-monitoring) explains what each check measures.

@@ -40,13 +40,15 @@ def history_path() -> Path:
     return Path(connection.DB_PATH).with_name('monitoring.db')
 
 
-def open_incidents() -> dict[str, str]:
+def open_incidents() -> dict[str, tuple[str, int]]:
     """Read the partial index without creating a database or waiting for the writer."""
     path = history_path()
     if not path.is_file():
         return {}
     with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
-        return dict(db.execute('SELECT subject,state FROM incidents WHERE ended IS NULL'))
+        return {key: (state, revision) for key, state, revision in db.execute(
+            'SELECT i.subject,i.state,l.revision FROM incidents i JOIN latest l ON i.subject=l.subject '
+            'WHERE i.ended IS NULL')}
 
 
 @contextmanager
@@ -54,8 +56,16 @@ def history(*, write: bool = False) -> Iterator[sqlite3.Connection]:
     """Use short independent transactions, never the payments database or its connection."""
     with closing(sqlite3.connect(history_path(), timeout=5)) as db:
         db.row_factory = sqlite3.Row
-        if not db.execute('PRAGMA user_version').fetchone()[0]:
-            db.executescript('PRAGMA journal_mode=WAL;' + _SCHEMA + 'PRAGMA user_version=1;')
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        if not version:
+            db.executescript('PRAGMA journal_mode=WAL;' + _SCHEMA)
+        if version < 2:
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                if db.execute('PRAGMA user_version').fetchone()[0] < 2:
+                    db.execute('ALTER TABLE latest ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+                    db.execute('ALTER TABLE incidents ADD COLUMN interrupted INTEGER NOT NULL DEFAULT 0')
+                    db.execute('PRAGMA user_version=2')
         db.execute('PRAGMA synchronous=NORMAL')
         with db:
             if write:
@@ -70,9 +80,27 @@ def _transition(db: sqlite3.Connection, subject: str, state: str, reason: str, s
                    (subject, since, state, reason))
 
 
-def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int) -> None:
+def _retire(db: sqlite3.Connection, subject: str, now: int) -> None:
+    db.execute('DELETE FROM latest WHERE subject=?', (subject,))
+    db.execute('UPDATE incidents SET ended=MAX(started,?),notified=2,interrupted=1 '
+               'WHERE subject=? AND ended IS NULL', (now, subject))
+    db.execute('UPDATE incidents SET notified=2 WHERE subject=? AND notified<>2', (subject,))
+
+
+def reconcile(db: sqlite3.Connection, subjects: dict[str, int], now: int) -> None:
+    """Retire only superseded live state. Samples and incident ranges keep their logical ID."""
+    for row in db.execute('SELECT subject,revision FROM latest').fetchall():
+        revision = subjects.get(row['subject'])
+        if revision != row['revision']:
+            _retire(db, row['subject'], revision // 1000000 if revision else now)
+
+
+def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int, revision: int) -> None:
     """A delayed/duplicate sample can fill a chart but cannot revive a host or fire a live alert."""
     old = db.execute('SELECT * FROM latest WHERE subject=?', (subject,)).fetchone()
+    if old and old['revision'] != revision:
+        _retire(db, subject, revision // 1000000)
+        old = None
     timely = stamp > now - 3 * INTERVAL and (not old or stamp > old['stamp'])
     state = data['state']
     reason = data.get('reason', '')
@@ -98,28 +126,30 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             if previous == 'checking' and state == 'down':
                 since = old['since']
             _transition(db, subject, state, reason, since)
-        db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?)',
-                   (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data)))
+        db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data), revision))
     db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                (subject, stamp, state, *(data.get(k) for k in METRICS)))
 
 
-def maintain(subjects: dict[str, int], now: int, clean: bool) -> None:
+def maintain(subjects: dict[str, int] | None, now: int, clean: bool) -> None:
     with history(write=True) as db:
+        if subjects is None:
+            from database.db_monitoring import monitor_revisions, monitor_topology
+            subjects = monitor_revisions(monitor_topology())
+        reconcile(db, subjects, now)
         rows = {r['subject']: r for r in db.execute('SELECT * FROM latest')}
-        for subject, created in subjects.items():
+        for subject, revision in subjects.items():
+            created = revision // 1000000
             row = rows.get(subject)
             age = now - (row['stamp'] if row else created)
             deadline = 360 if subject.startswith('probe:') else 3 * INTERVAL
             if age < deadline or (row and row['state'] == 'missing'):
                 continue
             _transition(db, subject, 'missing', 'missing', now)
-            db.execute("INSERT INTO latest VALUES(?,?,'missing','missing',?,0,0,NULL,'{}') "
+            db.execute("INSERT INTO latest VALUES(?,?,'missing','missing',?,0,0,NULL,'{}',?) "
                        "ON CONFLICT(subject) DO UPDATE SET state='missing',reason='missing',since=excluded.since,"
-                       "successes=0,failures=0", (subject, created, now))
-        for subject in rows.keys() - subjects.keys():
-            db.execute('DELETE FROM latest WHERE subject=?', (subject,))
-            db.execute('UPDATE incidents SET ended=?,notified=2 WHERE subject=? AND ended IS NULL', (now, subject))
+                       "successes=0,failures=0", (subject, created, now, revision))
         if clean:
             db.execute('DELETE FROM samples WHERE stamp<?', (now - RETENTION,))
             db.execute('DELETE FROM incidents WHERE ended<?', (now - RETENTION,))
@@ -144,7 +174,7 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
     with history() as db:
         current = []
         for row in db.execute("SELECT * FROM latest"):
-            if row['subject'] not in subjects:
+            if subjects.get(row['subject']) != row['revision']:
                 continue
             item = {k: row[k] for k in ('subject', 'stamp', 'state', 'reason', 'since', 'last_ok')}
             deadline = 330 if row['subject'].startswith('probe:') else INTERVAL * 2
@@ -161,8 +191,8 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
                     strip[idx] = max(strip[idx], {'ok': '1', 'checking': '2', 'warn': '2', 'down': '3'}.get(value, '0'))
                 item['strip'] = ''.join(strip)
             current.append(item)
-        events = [dict(r) for r in db.execute(
-            "SELECT id,subject,started,ended,state,reason FROM incidents WHERE (ended IS NULL OR ended>=?) "
+        events = [dict(r, interrupted=bool(r['interrupted'])) for r in db.execute(
+            "SELECT id,subject,started,ended,state,reason,interrupted FROM incidents WHERE (ended IS NULL OR ended>=?) "
             "AND (?='' OR subject=?) ORDER BY ended IS NULL DESC,started DESC,id DESC LIMIT 101 OFFSET ?",
             (now - RETENTION, focus, focus, offset))]
         return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events) > 100}

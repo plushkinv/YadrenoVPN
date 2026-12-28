@@ -16,21 +16,7 @@ EXTRA = ('state', 'reason', 'uptime', 'handshake', 'xray', 'awg', 'internet', 'd
 FIELDS = (*METRICS, *EXTRA, 'version')
 
 
-def subjects(topology: dict) -> dict[str, int]:
-    nodes = {r['id']: r for r in topology['nodes']}
-    result = {'node:' + key: row['created_at'] for key, row in nodes.items()}
-    for link in topology['links']:
-        result['link:' + link['id']] = max(nodes[link[k]]['created_at'] for k in ('entry', 'target'))
-    for node in nodes.values():
-        if node['role'] == 'master':
-            result.update({'probe:' + key: max(entry['created_at'], node['created_at'])
-                           for key, entry in nodes.items() if entry['role'] == 'entry'})
-            if node['server_id'] is not None:
-                result['panel'] = node['created_at']
-                for entry in nodes.values():
-                    if entry['role'] == 'entry' and entry['guid']:
-                        result['online:' + entry['id']] = entry['created_at']
-    return result
+subjects = requests.monitor_revisions
 
 
 def incident_counts() -> tuple[int, int]:
@@ -43,7 +29,7 @@ def incident_counts() -> tuple[int, int]:
     except (OSError, sqlite3.Error) as exc:
         logging.getLogger(__name__).debug('Monitoring badge unavailable: %s', type(exc).__name__)
         return 0, 0
-    states = [state for key, state in active.items() if key in current]
+    states = [state for key, (state, revision) in active.items() if current.get(key) == revision]
     return states.count('down'), states.count('warn') + states.count('missing')
 
 
@@ -78,26 +64,36 @@ def _metrics(raw: dict) -> dict:
     return data
 
 
-def ingest(identity: dict, topology: dict, report: dict, now: int | None = None) -> None:
+def ingest(identity: dict, report: dict, now: int | None = None) -> None:
     now = now or int(time.time())
     node = identity['id']
-    allowed = {'node:' + node}
-    if identity['role'] == 'entry':
-        allowed.update('link:' + r['id'] for r in topology['links'] if r['entry'] == node)
-    if identity['role'] == 'master':
-        allowed.update('probe:' + r['id'] for r in topology['nodes'] if r['role'] == 'entry')
     if (type(report) is not dict or set(report) != {'at', 'version', 'node', 'links', 'checks'}
             or type(report['at']) is not int or not now - 86400 <= report['at'] <= now + 5
             or not isinstance(report['version'], str) or not re.fullmatch(r'\d{1,6}\.\d{1,6}\.\d{1,6}', report['version'])):
         raise ValueError('report')
-    values = {'node:' + node: dict(_metrics(report['node']), version=report['version'])}
-    for key, prefix in [('checks','probe:'), ('links','link:')]:
-        if not isinstance(report[key], dict):
-            raise ValueError('links')
+    values = {'node:' + node: report['node']}
+    for key, prefix, role in [('checks','probe:','master'), ('links','link:','entry')]:
+        if not isinstance(report[key], dict) or (report[key] and identity['role'] != role):
+            raise ValueError('wrong owner')
         for target, metrics in report[key].items():
-            if prefix + target not in allowed:
-                raise ValueError('wrong owner')
-            values[prefix + target] = _metrics(metrics)
+            if not isinstance(target, str) or not re.fullmatch('[a-zA-Z0-9_-]{1,63}', target):
+                raise ValueError('invalid route ID')
+            values[prefix + target] = metrics
     with history(write=True) as db:
-        for subject, value in values.items():
-            record(db, subject, report['at'], value, now)
+        # Authentication may have preceded an entire upload and a concurrent replacement.
+        topology = requests.monitor_topology()
+        current = subjects(topology)
+        if current.get('node:' + node) != identity['revision']:
+            return
+        owners = {'link:' + link['id']: link['entry'] for link in topology['links']}
+        for subject, raw in values.items():
+            if owners.get(subject, node) != node:
+                raise ValueError('wrong owner')
+            if not isinstance(raw, dict) or type(raw.get('revision')) is not int or raw['revision'] <= 0:
+                raise ValueError('revision')
+            if raw['revision'] != current.get(subject):
+                continue
+            value = _metrics({k:v for k,v in raw.items() if k != 'revision'})
+            if subject.startswith('node:'):
+                value['version'] = report['version']
+            record(db, subject, report['at'], value, now, raw['revision'])

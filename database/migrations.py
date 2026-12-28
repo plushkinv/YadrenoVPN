@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 141
+LATEST_VERSION = 142
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2329,9 +2329,32 @@ def migration_141(conn: sqlite3.Connection) -> None:
     )""")
 
 
+def migration_142(conn: sqlite3.Connection) -> None:
+    """Keep logical IDs while changing probe assignments. Retired routes release their selectors."""
+    if 'revision' not in {row[1] for row in conn.execute('PRAGMA table_info(monitor_nodes)')}:
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN check_revision INTEGER NOT NULL DEFAULT 0')
+        conn.execute('UPDATE monitor_nodes SET revision=created_at*1000000, check_revision=created_at*1000000')
+    if 'revision' not in {row[1] for row in conn.execute('PRAGMA table_info(monitor_links)')}:
+        conn.execute("""CREATE TABLE monitor_links_v142 (
+            id TEXT PRIMARY KEY NOT NULL,
+            entry TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+            target TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK(kind IN ('awg','vless')), selector TEXT NOT NULL,
+            revision INTEGER NOT NULL
+        )""")
+        conn.execute("""INSERT INTO monitor_links_v142
+            SELECT l.*, CASE WHEN a.token_hash IS NULL OR b.token_hash IS NULL THEN 0
+                             ELSE MAX(a.revision,b.revision) END
+            FROM monitor_links l JOIN monitor_nodes a ON a.id=l.entry JOIN monitor_nodes b ON b.id=l.target""")
+        conn.execute('DROP TABLE monitor_links')
+        conn.execute('ALTER TABLE monitor_links_v142 RENAME TO monitor_links')
+        conn.execute('CREATE UNIQUE INDEX monitor_selector ON monitor_links(entry,kind,selector) WHERE revision>0')
+
+
 MIGRATIONS = {
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
-    139: migration_139, 140: migration_140, 141: migration_141,
+    139: migration_139, 140: migration_140, 141: migration_141, 142: migration_142,
 }
 
 

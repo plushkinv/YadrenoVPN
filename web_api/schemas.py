@@ -191,7 +191,7 @@ route('GET', 'admin/monitoring', obj({
     'latest': array(obj({'subject': S, 'stamp': I, 'state': S, 'reason': S, 'since': I,
                          'last_ok': NI, 'metrics': monitor_measurement, 'strip': S},
                         ['subject','stamp','state','reason','since','last_ok','metrics'])),
-    'events': array(obj({'id': I, 'subject': S, 'started': I, 'ended': NI, 'state': S, 'reason': S})),
+    'events': array(obj({'id': I, 'subject': S, 'started': I, 'ended': NI, 'state': S, 'reason': S, 'interrupted': B})),
 }), query={'offset': {'type': 'integer', 'minimum': 0, 'maximum': 10000000}, 'focus': text_bound(80)})
 route('GET', 'admin/monitoring/history', obj({
     'now': I, 'start': I, 'step': I, 'gap': I, 'downtime': I,

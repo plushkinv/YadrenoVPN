@@ -15,6 +15,7 @@ import socket
 import ssl
 import subprocess
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 USER = 'yadreno-monitor'
@@ -148,46 +149,222 @@ def awg_interfaces(config: dict) -> list[str]:
     return names
 
 
-def extend(additions: dict) -> dict:
-    """Keep installed profiles local when a new channel or Master check is added."""
-    config = json.loads((ETC/'config.json').read_bytes())
-    profiles = {}
-    if (ETC/'proxy.json').is_file():
-        old = json.loads((ETC/'proxy.json').read_bytes())
-        profiles = {p['tag'].split('-',1)[1]:p for p in old['outbounds'] if p['protocol']=='vless'}
-    for k in ('Origin','Address','Xray'):
-        if k in additions and config.get(k, additions[k]) != additions[k]:
-            raise ValueError(f'conflicting {k}')
-        if k in additions:
-            config[k] = additions[k]
-    if 'AWGInterfaces' in additions:
-        config['AWGInterfaces'] = list(dict.fromkeys(awg_interfaces(config) + awg_interfaces(additions)))
-    for group in ('Links','Checks'):
-        routes = config.setdefault(group, [])
-        for item in additions.get(group, []):
+HOST = {'Origin','Address','Interface','Service','Listener','Xray','Stats','DNS','ExpectedIP',
+        'Inbounds','AWGInterfaces','Revision'}
+GROUPS = ('Links','Checks')
+SERVICE = USER + '.service'
+PROXY = USER + '-proxy.service'
+
+
+def revision(row: dict) -> int:
+    number = row.get('Revision')
+    if type(number) is not int or not 0 < number < 2**53:
+        raise ValueError('missing or invalid receiver revision')
+    return number
+
+
+def _profiles() -> dict:
+    if not (ETC/'proxy.json').is_file():
+        return {}
+    old = json.loads((ETC/'proxy.json').read_bytes())
+    return {p['tag'].split('-',1)[1]: {k:v for k,v in p.items() if k != 'tag'}
+            for p in old['outbounds'] if p['protocol']=='vless'}
+
+
+def _updated(old: dict, changes: dict) -> dict:
+    result = {k:v for k,v in {**old, **changes}.items() if v is not None}
+    if old and (revision(result) < revision(old) or
+                (result != old and revision(result) == revision(old))):
+        raise ValueError('changed settings require a fresh receiver revision')
+    return result
+
+
+def patch(changes: dict) -> dict:
+    """Merge only addressed fields on this host. Private outbound material never leaves it."""
+    if changes.keys() - HOST - {'Links','Checks','RemoveLinks','RemoveChecks','Profiles'}:
+        raise ValueError('unknown patch field')
+    old = json.loads((ETC/'config.json').read_bytes())
+    config = _updated({k:v for k,v in old.items() if k in HOST},
+                      {k:v for k,v in changes.items() if k in HOST})
+    profiles = _profiles()
+    supplied = changes.get('Profiles', {})
+    seen = set()
+    for group in GROUPS:
+        routes = {r['ID']: {k:v for k,v in r.items() if k!='Socket'} for r in old.get(group, [])}
+        removed = changes.get('Remove'+group, [])
+        if not isinstance(removed, list) or not all(isinstance(k,str) for k in removed):
+            raise ValueError('invalid route removals')
+        for key in removed:
+            if routes.pop(key, None) is not None:
+                profiles.pop(key, None)
+        for item in changes.get(group, []):
             key = item['ID']
-            existing = next((r for r in routes if r['ID']==key), None)
-            if existing is None:
-                routes.append(item)
-            elif any(existing.get(k) != v for k,v in item.items()):
-                raise ValueError('conflicting route')
-    for key, profile in additions.get('Profiles',{}).items():
-        if key in profiles and dict(profile, tag=profiles[key]['tag']) != profiles[key]:
-            raise ValueError('conflicting profile')
-        profiles[key] = profile
+            if key in seen or key in removed:
+                raise ValueError('duplicate or conflicting route')
+            seen.add(key)
+            saved = routes.get(key, {})
+            updated = _updated(saved, item)
+            if key in supplied:
+                profile = {k:v for k,v in supplied[key].items() if k != 'tag'}
+                if saved and revision(updated) == revision(saved) and profiles.get(key) != profile:
+                    raise ValueError('changed profile requires a fresh receiver revision')
+                profiles[key] = profile
+            routes[key] = updated
+        if routes:
+            config[group] = list(routes.values())
+    if supplied.keys() - seen:
+        raise ValueError('each profile requires its route')
     config['Profiles'] = profiles
     return config
+
+
+def _validate(config: dict, profiles: dict) -> None:
+    if config.keys() - HOST - {'Links','Checks'}:
+        raise ValueError('unknown configuration field')
+    if not {'Origin', 'Address'} <= config.keys():
+        raise ValueError('Origin and Address required')
+    revision(config)
+    awg_interfaces(config)
+    for k in HOST - {'AWGInterfaces','Inbounds','Revision'}:
+        if k in config and (not isinstance(config[k], str) or not config[k].strip()):
+            raise ValueError('invalid ' + k)
+    tags = config.get('Inbounds', [])
+    if not isinstance(tags, list) or not all(isinstance(v, str) and v for v in tags):
+        raise ValueError('invalid inbound tags')
+    if 'ExpectedIP' in config:
+        ipaddress.ip_address(config['ExpectedIP'])
+    if config.get('Checks') and config.get('Links'):
+        raise ValueError('only one probe role per host')
+    required = set()
+    for group in GROUPS:
+        for route in config.get(group, []):
+            revision(route)
+            fields = {'ID','Revision','ExpectedIP'}
+            if group == 'Links' and 'Interface' in route:
+                fields = {'ID','Revision','Interface','Gateway'}
+                ipaddress.IPv4Address(route['Gateway'])
+            else:
+                required.add(route['ID'])
+                if group == 'Links':
+                    fields.add('Outbound')
+                    if not route.get('Outbound'):
+                        raise ValueError('missing outbound')
+            if route.keys() - fields or any(not isinstance(v,str) or not v for k,v in route.items()
+                                             if k != 'Revision'):
+                raise ValueError('invalid route')
+    if required != profiles.keys():
+        raise ValueError('missing or unused VLESS profile')
+    if required and 'Xray' not in config:
+        raise ValueError('Xray required for VLESS')
+
+
+def _managed() -> tuple[Path, ...]:
+    return (ETC/'config.json', ETC/'proxy.json', ETC/'public.hex', BIN/'monitor', SYSTEMD/SERVICE, SYSTEMD/PROXY)
+
+
+def _systemctl(*args: str, check: bool = True) -> bool:
+    return subprocess.run(['systemctl', *args], check=check, stdout=subprocess.DEVNULL).returncode == 0
+
+
+def _running(service: str) -> bool:
+    return _systemctl('is-active', '--quiet', service, check=False)
+
+
+def _backup() -> None:
+    with tempfile.TemporaryDirectory(dir=ETC) as tmp:
+        folder = Path(tmp)
+        states = {}
+        for service in (PROXY, SERVICE):
+            if (SYSTEMD/service).is_file():
+                states[service] = [_systemctl('is-enabled', '--quiet', service, check=False), _running(service)]
+        (folder/'services.json').write_text(json.dumps(states))
+        for path in _managed():
+            if path.exists():
+                stat = path.stat()
+                put(folder/path.name, path.read_bytes(), stat.st_mode & 0o777, stat.st_gid)
+        folder.rename(ETC/'.applying')
+
+
+def _finish() -> None:
+    with tempfile.TemporaryDirectory(dir=ETC) as tmp:
+        (ETC/'.applying').rename(Path(tmp)/'done')
+
+
+def _recover() -> None:
+    saved = ETC/'.applying'
+    if not saved.exists():
+        return
+    states = json.loads((saved/'services.json').read_text())
+    for service in (SERVICE, PROXY):
+        if (SYSTEMD/service).is_file():
+            _systemctl('disable','--now',service,check=False)
+    for path in _managed():
+        source = saved/path.name
+        if source.is_file():
+            stat = source.stat()
+            put(path, source.read_bytes(), stat.st_mode & 0o777, stat.st_gid)
+        else:
+            path.unlink(missing_ok=True)
+    _systemctl('daemon-reload')
+    for service, (enabled, running) in states.items():
+        if enabled:
+            _systemctl('enable',service)
+        if running:
+            _systemctl('restart',service)
+            _systemctl('is-active','--quiet',service)
+    _finish()
+
+
+def _activate(files: dict[Path, tuple[bytes,int,int]], services: list[str]) -> None:
+    _backup()
+    try:
+        if PROXY not in services and (SYSTEMD/PROXY).exists():
+            _systemctl('disable','--now',PROXY)
+            (SYSTEMD/PROXY).unlink()
+        if PROXY not in services:
+            (ETC/'proxy.json').unlink(missing_ok=True)
+        for path, args in files.items():
+            put(path, *args)
+        _systemctl('daemon-reload')
+        _systemctl('enable',*services)
+        _systemctl('restart',*services)
+        # A failed exec can briefly appear active before systemd enters RestartSec.
+        time.sleep(1)
+        for service in services:
+            _systemctl('is-active','--quiet',service)
+    except (OSError, subprocess.SubprocessError):
+        _recover()
+        raise
+    _finish()
 
 
 def apply(config: dict, public: str) -> None:
     import pwd
 
-    awg_interfaces(config)
+    profiles = config.pop('Profiles', {})
+    _validate(config, profiles)
     config['Token'] = TOKEN.read_text().strip()
-    profiles = config.pop('Profiles',{})
+    if not re.fullmatch('[a-f0-9]{64}', config['Token']):
+        raise ValueError('invalid host token')
     proxy = proxy_config(config,profiles)
     raw = any(r.get('Interface') for r in config.get('Links',[]))
+    services = [PROXY, SERVICE] if proxy else [SERVICE]
+    previous = ETC/'config.json'
+    if (previous.exists() and json.loads(previous.read_bytes()) == config
+            and (ETC/'public.hex').read_text().strip() == public
+            and (json.loads((ETC/'proxy.json').read_bytes()) if (ETC/'proxy.json').exists() else None) == proxy
+            and all(_running(service) for service in services)):
+        return
     binary = verified_binary(config, public)
+    if proxy:
+        xray = Path(config['Xray']).resolve(strict=True)
+        if not re.fullmatch(r'/[a-zA-Z0-9/._-]+', str(xray)):
+            raise ValueError('invalid Xray executable path')
+        with tempfile.TemporaryDirectory() as work:
+            test = Path(work)/'proxy.json'
+            test.write_text(json.dumps(proxy))
+            subprocess.run([str(xray),'run','-test','-config',str(test)], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         account = pwd.getpwnam(USER)
     except KeyError:
@@ -198,49 +375,43 @@ def apply(config: dict, public: str) -> None:
     os.chown(ETC,0,gid)
     ETC.chmod(0o750)
     BIN.mkdir(mode=0o755,parents=True,exist_ok=True)
-    services = []
+    files = {
+        BIN/'monitor': (binary,0o755,0),
+        ETC/'public.hex': (public.encode(),0o600,0),
+        ETC/'config.json': (json.dumps(config).encode(),0o640,gid),
+        SYSTEMD/SERVICE: (unit(f'{BIN}/monitor {ETC}/config.json supervise', raw=raw),0o644,0),
+    }
     if proxy:
-        xray = Path(config['Xray']).resolve(strict=True)
-        if not re.fullmatch(r'/[a-zA-Z0-9/._-]+', str(xray)):
-            raise ValueError('invalid Xray executable path')
-        with tempfile.TemporaryDirectory() as work:
-            test = Path(work)/'proxy.json'
-            test.write_text(json.dumps(proxy))
-            subprocess.run([str(xray),'run','-test','-config',str(test)], check=True, stdout=subprocess.DEVNULL)
-        put(ETC/'proxy.json', json.dumps(proxy).encode(), gid=gid)
-        put(SYSTEMD/(USER+'-proxy.service'), unit(f'{xray} run -config {ETC}/proxy.json',proxy=True),0o644)
-        services.append(USER+'-proxy.service')
-    elif (SYSTEMD/(USER+'-proxy.service')).exists():
-        subprocess.run(['systemctl','disable','--now',USER+'-proxy.service'], check=True)
-    put(BIN/'monitor',binary,0o755)
-    put(ETC/'public.hex',public.encode(),0o600)
-    put(ETC/'config.json',json.dumps(config).encode(),gid=gid)
-    put(SYSTEMD/(USER+'.service'),unit(f'{BIN}/monitor {ETC}/config.json supervise', raw=raw),0o644)
-    services.append(USER+'.service')
-    subprocess.run(['systemctl','daemon-reload'],check=True)
-    subprocess.run(['systemctl','enable',*services],check=True)
-    subprocess.run(['systemctl','restart',*services],check=True)
-    subprocess.run(['systemctl','is-active',*services],check=True)
+        files[ETC/'proxy.json'] = (json.dumps(proxy).encode(),0o640,gid)
+        files[SYSTEMD/PROXY] = (unit(f'{xray} run -config {ETC}/proxy.json',proxy=True),0o644,0)
+    _activate(files, services)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('action',choices=['prepare','apply','extend'])
+    parser.add_argument('action',choices=['prepare','apply','patch'])
     parser.add_argument('--config',type=Path)
     parser.add_argument('--public')
     args=parser.parse_args()
     if os.getuid()!=0:
         parser.error('root required for systemd installation')
-    if args.action=='prepare':
-        ETC.mkdir(mode=0o700,parents=True,exist_ok=True)
-        if not TOKEN.exists():
-            put(TOKEN,secrets.token_hex(32).encode(),0o600)
-        print(sha256(TOKEN.read_bytes()).hexdigest())
-    elif not args.config or not args.public:
-        parser.error('apply requires --config and --public')
-    else:
-        config = json.loads(args.config.read_bytes())
-        apply(extend(config) if args.action == 'extend' else config,args.public)
+    import fcntl
+    ETC.mkdir(mode=0o700,parents=True,exist_ok=True)
+    lock = os.open(ETC, os.O_DIRECTORY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _recover()
+        if args.action=='prepare':
+            if not TOKEN.exists():
+                put(TOKEN,secrets.token_hex(32).encode(),0o600)
+            print(sha256(TOKEN.read_bytes()).hexdigest())
+        elif not args.config or not args.public:
+            parser.error('apply and patch require --config and --public')
+        else:
+            config = json.loads(args.config.read_bytes())
+            apply(patch(config) if args.action == 'patch' else config,args.public)
+    finally:
+        os.close(lock)
 
 
 if __name__ == '__main__':

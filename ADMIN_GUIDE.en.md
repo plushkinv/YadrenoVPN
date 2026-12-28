@@ -629,6 +629,8 @@ Open **Админ-панель → Серверы → Мониторинг се�
 
 When you open **Servers** or tap **Refresh**, the red badge shows the number of active outages. When there are no outages, orange counts quality warnings and missing reports. This works even with notifications off.
 
+Replacing a server under the same ID and role keeps seven days of charts on its card. A link retains its history while the entry, exit and protocol stay the same. A different pair or protocol starts a separate link. Wait for fresh readings after reconfiguration. An interrupted incident shows its start and end times without sending a recovery alert.
+
 If an AWG exit shows **В норме (Healthy)** but a customer reports problems, check packet loss on that link. The status shows that the monitored interfaces are up. Packets may still be lost.
 
 - **Overview** highlights an affected path. Online users count owners of known active keys. Key counts are separate. Traffic is summed across entries and can include service traffic when interface counters are used.

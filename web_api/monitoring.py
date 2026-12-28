@@ -46,6 +46,10 @@ async def overview(request: web.Request) -> web.Response:
         view = await asyncio.to_thread(snapshot, subjects(topology), now, int(request.query.get('offset', 0)),
                                        request.query.get('focus', ''))
     locale = language()
+    for group in topology.values():
+        for row in group:
+            row.pop('revision')
+            row.pop('check_revision', None)
     return web.json_response({**topology, **view, 'alerts': db.monitor_preferences(),
                               'locale': locale, 'direction': LANGUAGES[locale]['direction']})
 
@@ -85,7 +89,7 @@ async def report(request: web.Request) -> web.Response:
         raise web.HTTPUnsupportedMediaType()
     try:
         data = await request.json()
-        await asyncio.to_thread(ingest, owner, db.monitor_topology(), data)
+        await asyncio.to_thread(ingest, owner, data)
     except (ValueError, TypeError, RecursionError):
         raise web.HTTPBadRequest(headers=PRIVATE) from None
     manifest = RELEASE / 'manifest.json'

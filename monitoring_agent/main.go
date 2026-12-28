@@ -26,9 +26,11 @@ const interval = 15 * time.Second
 
 type Object = map[string]any
 type Route struct {
+	Revision                                             int64
 	ID, Interface, Gateway, Socket, Outbound, ExpectedIP string
 }
 type Config struct {
+	Revision                                                                           int64
 	Origin, Address, Token, Interface, Service, Listener, Xray, Stats, DNS, ExpectedIP string
 	Inbounds, AWGInterfaces                                                            []string
 	Links, Checks                                                                      []Route
@@ -49,8 +51,15 @@ func configure(filename string) error {
 		return err
 	}
 	u, err := url.Parse(cfg.Origin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || len(cfg.Token) != 64 || net.ParseIP(cfg.Address) == nil {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || len(cfg.Token) != 64 || net.ParseIP(cfg.Address) == nil || cfg.Revision <= 0 {
 		return errors.New("invalid monitor origin, address or credential")
+	}
+	for _, routes := range [][]Route{cfg.Links, cfg.Checks} {
+		for _, route := range routes {
+			if route.Revision <= 0 {
+				return errors.New("missing check revision")
+			}
+		}
 	}
 	tr := &http.Transport{DisableCompression: true}
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -162,6 +171,7 @@ func collect(t time.Time) Object {
 		go func(l Route) {
 			defer wg.Done()
 			data := checkLink(ctx, l, stats)
+			data["revision"] = l.Revision
 			lock.Lock()
 			links[l.ID] = data
 			lock.Unlock()
@@ -179,6 +189,7 @@ func collect(t time.Time) Object {
 		go func(r Route) {
 			defer wg.Done()
 			data := viaXray(ctx, r)
+			data["revision"] = r.Revision
 			lock.Lock()
 			defer lock.Unlock()
 			if data["state"] != "ok" && !failed[r.ID] {
@@ -195,6 +206,7 @@ func collect(t time.Time) Object {
 	}
 	lock.Unlock()
 	node := host(ctx, stats)
+	node["revision"] = cfg.Revision
 	wg.Wait()
 	return Object{"at": t.Unix(), "version": version, "node": node, "links": links, "checks": checks}
 }

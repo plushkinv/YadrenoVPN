@@ -82,9 +82,12 @@ def _tick(readings: dict, topology: dict, clean: bool) -> list:
     now = int(time.time())
     if readings:
         with history(write=True) as conn:
+            expected = subjects(topology)
+            current = subjects(db.monitor_topology())
             for subject, value in readings.items():
-                record(conn, subject, now, value, now)
-    maintain(subjects(topology), now, clean)
+                if subject in expected and current.get(subject) == expected[subject]:
+                    record(conn, subject, now, value, now, expected[subject])
+    maintain(None, now, clean)
     return notifications(db.monitor_preferences())
 
 

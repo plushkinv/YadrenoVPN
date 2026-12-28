@@ -61,8 +61,19 @@ async function api(url,body) {
     Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf||''},body:JSON.stringify(body)})
   }
   const r = await fetch(url,options)
+  if(r.status===422 && url.startsWith(base+'/history?')) throw new Error('invalidSubject')
   if(!r.ok) throw new Error([401,403].includes(r.status)?'denied':'offline')
   return r.json()
+}
+function present(view,key) {
+  const [kind,id]=key.split(':')
+  const master=view.nodes.find(n=>n.role==='master')
+  if(kind==='panel') return master?.server_id!=null
+  if(kind==='link') return view.links.some(l=>l.id===id)
+  const node=view.nodes.find(n=>n.id===id)
+  if(kind==='probe') return !!master && node?.role==='entry'
+  if(kind==='online') return master?.server_id!=null && !!node?.guid
+  return !!node
 }
 function heading() {
   const count = data.events.filter(e=>!e.ended).length
@@ -158,7 +169,7 @@ function group(r,rows) {
   return `<section class="card group"><button class="groupHead" data-key="${nodeKey(r)}">
     <span class="tile">${icon('entry')}</span><span><small>${t.entry}</small><b>${html(r.name)}</b></span>
     ${state(val(nodeKey(r)).state)}</button>
-    <button class="probe" data-key="${probe}">${icon('pulse',16)}${t.probe} ${state(val(probe).state)}
+    <button class="probe" data-key="${probe}" ${present(data,probe)?'':'disabled'}>${icon('pulse',16)}${t.probe} ${state(val(probe).state)}
     <small>${date(val(probe).stamp)}</small></button>
     ${sorted(rows,linkKey).map(linkRow).join('')}</section>`
 }
@@ -189,9 +200,9 @@ function incidents(events, paging=false) {
     const key=event.subject, target=links[key.split(':')[1]]?.target
     const grouped=key.startsWith('link:') && !event.ended && totals[target]>1
     return `<button class="event" data-key="${key}" ${!reading[key]?'disabled':''}><span class="row"><b>${title(key)}</b>
-      ${state(event.ended?'ok':event.state)}</span><span>${t[event.state]} · ${reason(event.reason)||t.service}
-      ${event.ended?' · '+t.recovery+' '+date(event.ended):''}</span>
-      <small>${date(event.started)} · ${duration((event.ended||data.now)-event.started)}
+      ${event.interrupted?'':state(event.ended?'ok':event.state)}</span><span>${t[event.state]} · ${reason(event.reason)||t.service}
+      ${event.ended&&!event.interrupted?' · '+t.recovery+' '+date(event.ended):''}</span>
+      <small>${date(event.started)}${event.interrupted?' – '+date(event.ended):''} · ${duration((event.ended||data.now)-event.started)}
       ${grouped?' · '+t.exit+' × '+totals[target]:''}</small></button>`
   }).join('')
   return `<div class="card events">${lines||empty(paging&&(filter!=='all'||search)?t.none:t.noEvents)}</div>${paging&&(offset||data.more)?`<div class="row paging">
@@ -282,11 +293,26 @@ function failure(e) {
 }
 async function refresh() {
   const id=++refreshId
-  const graphKey=detail || (page==='overview'?'network':'')
   try {
-    const [next,history]=await Promise.all([
-      api(base+'?offset='+(detail?0:offset)+(detail?'&focus='+encodeURIComponent(detail):'')),
-      graphKey?api(base+'/history?subject='+encodeURIComponent(graphKey)+'&seconds='+seconds):null])
+    const next=await api(base+'?offset='+(detail?0:offset)+(detail?'&focus='+encodeURIComponent(detail):''))
+    if(id!==refreshId) return
+    if(detail && !present(next,detail)){
+      detail=mode=''
+      chart=null
+      return refresh()
+    }
+    const graphKey=detail || (page==='overview'?'network':'')
+    let history=null
+    if(graphKey){
+      try {
+        history=await api(base+'/history?subject='+encodeURIComponent(graphKey)+'&seconds='+seconds)
+      } catch(e) {
+        if(e.message!=='invalidSubject' || !detail || id!==refreshId) throw e
+        detail=mode=''
+        chart=null
+        return refresh()
+      }
+    }
     if(id!==refreshId) return
     data=next; chart=history; offline=false
     locale=data.locale; t=packs[locale]||packs.en
@@ -330,7 +356,7 @@ document.addEventListener('click',e=>{
   const {tab,key,action,period,filter:f,step}=btn.dataset
   if(action==='retry') return start()
   if(!data) return
-  if(key && !reading[key] && !(key.startsWith('probe:')||key.startsWith('link:')||key.startsWith('node:'))) return
+  if(key && !present(data,key)) return
   if(action==='theme') {
     applyTheme(root.dataset.theme==='dark'?'light':'dark'); heading(); return
   }
