@@ -23,14 +23,14 @@ logger = logging.getLogger(__name__)
 
 
 async def online_readings(topology: dict) -> dict:
-    master = next((r for r in topology['nodes'] if r['role'] == 'master'), None)
+    master = next((r for r in topology['nodes'] if 'master' in r['roles']), None)
     if not master or master['server_id'] is None:
         return {}
     server = db.get_server_by_id(master['server_id'])
     if not server or not server['is_active']:
         return {'panel': {'state': 'unknown', 'reason': 'panel'}}
     ids = [r['id'] for r in db.get_all_servers() if panel_endpoint_key(server) == panel_endpoint_key(r)]
-    entries = [r for r in topology['nodes'] if r['role'] == 'entry' and r['guid']]
+    entries = [r for r in topology['nodes'] if 'entry' in r['roles'] and r['guid']]
     try:
         client = get_client_from_server_data(server)
         online = await client.get_monitor_online()
@@ -57,22 +57,47 @@ async def _send(bot: Any, *, recipient: int, message: str, origin: str) -> None:
                            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
 
 
-def dispatch(bot: Any, topology: dict, events: list[dict]) -> None:
-    if not events:
-        return
+def _lines(topology: dict, events: list[dict]) -> list[str]:
+    """Group simultaneous changes by destination without inferring their cause."""
     names = {r['id']: r['name'] for r in topology['nodes']}
-    links = {r['id']: f"{names[r['entry']]} → {names[r['target']]} · {r['kind'].upper()}"
-             for r in topology['links']}
-    lines = []
+    checks = {r['id']: r for r in topology['checks']}
+    grouped = {}
     for row in events:
         kind, _, key = row['subject'].partition(':')
-        label = links.get(key) if kind == 'link' else names.get(key)
-        if kind == 'probe':
-            label = 'Master → ' + (label or key)
-        lines.append(f"{text('monitor.' + row['event'])} · {escape_html(label or '3x-UI')}")
+        if kind in ('link','probe'):
+            check = checks.get(key)
+            if not check or check['purpose'] != kind:
+                continue
+            target = check['target']
+            label = ' · '.join(filter(None, (names[check['source']], check['protocol'].upper(),
+                                             check['transport'], check['selector'])))
+        else:
+            target, label = key, ''
+        grouped.setdefault((row['event'],kind,target), []).append(label)
+    lines = []
+    for (event,kind,target), routes in grouped.items():
+        name = escape_html(names.get(target, '3x-UI'))
+        line = f"{text('monitor.' + event)} · {name}"
+        if kind in ('link','probe'):
+            line += f' × {len(routes)}' if len(routes)>1 else ''
+            line += ''.join('\n  ← ' + escape_html(label) for label in routes)
+        lines.append(line)
+    return lines
+
+
+def dispatch(bot: Any, topology: dict, events: list[dict]) -> None:
+    lines = _lines(topology,events)
+    if not lines:
+        return
     message = '<b>' + text('monitor.title') + '</b>\n\n' + '\n'.join(lines)
     if len(message) > 3700:
-        message = '<b>' + text('monitor.title') + '</b>\n\n' + '\n'.join(lines[:5]) + f'\n+{len(lines)-5}'
+        message = '<b>' + text('monitor.title') + '</b>\n\n'
+        for i, line in enumerate(lines):
+            header = line.splitlines()[0]
+            if len(message)+len(header)>3650:
+                message += f'+{len(lines)-i}'
+                break
+            message += header + '\n'
     origin = db.get_setting('web_public_origin', '').rstrip('/')
     for recipient in set(ADMIN_IDS):
         delivery.dispatch(partial(_send, recipient=recipient, message=message, origin=origin), bot=bot)

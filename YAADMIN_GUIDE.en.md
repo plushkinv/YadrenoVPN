@@ -429,7 +429,7 @@ If the editor reports a technical error, give support the message and diagnostic
 
 In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network monitoring** on the plan that includes network expansion. Start with SSH access to the Master. The agent checks each entry and exit, asks about ambiguous links and requests access to the remaining servers. This works with existing YadrenoVPN and compatible 3x-UI deployments, including multiple exits per entry.
 
-YadrenoAdmin installs monitoring probes on the Master, entries and exits. These small programs check the network and report to your VPN bot.
+YadrenoAdmin installs one probe per machine, even when it combines Master, entry and exit roles. It checks each configured inbound and route separately and reports to your VPN bot. Supported protocols include AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. Client checks use dedicated monitoring credentials.
 
 You can also ask for monitoring in a regular **YadrenoVPN** skill chat. When replacing a server, identify the node it takes over. For example, “Replace the Netherlands exit, keep its monitoring history and verify every entry that uses it.” Replacing a probe requires no access to the former machine. If interrupted, ask the agent to check fresh reports and finish the remaining hosts.
 

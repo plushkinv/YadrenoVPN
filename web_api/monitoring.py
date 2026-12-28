@@ -49,7 +49,6 @@ async def overview(request: web.Request) -> web.Response:
     for group in topology.values():
         for row in group:
             row.pop('revision')
-            row.pop('check_revision', None)
     return web.json_response({**topology, **view, 'alerts': db.monitor_preferences(),
                               'locale': locale, 'direction': LANGUAGES[locale]['direction']})
 
@@ -62,7 +61,7 @@ async def chart(request: web.Request) -> web.Response:
     if period not in RANGES:
         raise CoreError('invalid_request')
     if key == 'network':
-        targets = ['node:' + r['id'] for r in topology['nodes'] if r['role'] == 'entry']
+        targets = ['node:' + r['id'] for r in topology['nodes'] if 'entry' in r['roles']]
     elif key in subjects(topology):
         targets = [key]
     else:

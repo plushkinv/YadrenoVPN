@@ -16,27 +16,24 @@ from web_api.settings import get_web_settings
 def affected(before: dict, after: dict) -> dict:
     """Group assignments by the machine that runs the measurement."""
     previous, current = subjects(before), subjects(after)
+    checks = {r['id']: r for t in (before,after) for r in t['checks']}
     result = {}
     for key in sorted(previous.keys() | current.keys()):
         if previous.get(key) == current.get(key):
             continue
         prefix, _, name = key.partition(':')
-        topology = after if key in current else before
         if prefix == 'node':
             result.setdefault(name, {}).update({'Revision': current[key]} if key in current else {'Retired': True})
         elif prefix in ('link','probe'):
+            row = checks[name]
+            host = result.setdefault(row['source'], {})
             if prefix == 'link':
-                link = next(row for row in topology['links'] if row['id'] == name)
-                host, group = link['entry'], 'Links'
-                result.setdefault(link['target'], {})['VerifyExit'] = True
-            else:
-                host = next(row['id'] for row in topology['nodes'] if row['role'] == 'master')
-                group = 'Checks'
-            target = result.setdefault(host, {})
+                result.setdefault(row['target'], {})['VerifyExit'] = True
             if key in current:
-                target.setdefault(group, []).append({'ID': name, 'Revision': current[key]})
+                host.setdefault('Checks', []).append(dict(ID=name, Revision=current[key],
+                    Purpose=prefix, Protocol=row['protocol']))
             else:
-                target.setdefault('Remove' + group, []).append(name)
+                host.setdefault('RemoveChecks', []).append(name)
     return result
 
 

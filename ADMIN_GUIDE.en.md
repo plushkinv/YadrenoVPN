@@ -631,9 +631,11 @@ When you open **Servers** or tap **Refresh**, the red badge shows the number of 
 
 Replacing a server under the same ID and role keeps seven days of charts on its card. A link retains its history while the entry, exit and protocol stay the same. A different pair or protocol starts a separate link. Wait for fresh readings after reconfiguration. An interrupted incident shows its start and end times without sending a recovery alert.
 
-If an AWG exit shows **В норме (Healthy)** but a customer reports problems, check packet loss on that link. The status shows that the monitored interfaces are up. Packets may still be lost.
+One server can combine Master, entry and exit roles. Each customer inbound and each route has its own check. If VLESS and Hysteria 2 share an address, you can see which one failed.
+
+For WireGuard and AmneziaWG, compare tunnel status, HTTPS and the exit IP. If the peer responds but HTTPS fails, check routing and access to the control endpoint. An IP mismatch means the request reached the endpoint from a different address. Interfaces shows whether the local devices are up.
 
 - **Overview** highlights an affected path. Online users count owners of known active keys. Key counts are separate. Traffic is summed across entries and can include service traffic when interface counters are used.
-- In **Серверы (Servers)** open an entry and check services, resources and the latest report time. **VPN с Master (VPN from Master)** shows whether the test server could connect. Customers on another network may see different results.
-- In **Каналы (Links)** select an entry and exit. The strip covers 30 minutes. AWG shows packet loss and VLESS shows the proportion of failed checks. Open a link to see its chart and downtime. A dash means no reading.
-- **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. All are initially off. Loss of the bot's own Telegram connection can prevent delivery.
+- In **Серверы (Servers)** open an entry and check services, resources and the latest report time. **VPN с Master (VPN from Master)** shows whether the test server could connect. A local check on a combined Master and entry leaves external access unverified. Customers on another network may see different results.
+- In **Проверки (Checks)** select a protocol and an inbound or route. The strip spans 30 minutes. Inter-server WireGuard and AmneziaWG tunnels show packet loss. VLESS, Hysteria 2, Trojan, Shadowsocks, VMess and client checks from Master show the failed request ratio. Open a row to inspect the chart, last success and downtime. A dash means no reading.
+- **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. Simultaneous failures on routes to a common exit arrive together. All alerts are initially off. Loss of the bot's own Telegram connection can prevent delivery.

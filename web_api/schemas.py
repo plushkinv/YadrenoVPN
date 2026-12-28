@@ -183,11 +183,12 @@ route('GET', 'ui/packages/{content_hash}', {'type': 'string', 'format': 'binary'
 route('GET', 'admin/ui/preview', ref('UiPreview'))
 monitor_alerts = obj({k: B for k in ('outage', 'missing', 'quality', 'recovery')})
 monitor_measurement = obj({**{k: N for k in MONITOR_METRICS}, 'uptime': I, 'handshake': I, 'tls_days': I,
-    'dns': B, 'internet': B, 'xray': B, 'awg': B, 'ip': S, 'state': S, 'reason': S, 'version': S}, [])
+    'dns': B, 'internet': B, 'service': B, 'interfaces': B, 'tunnel': B, 'egress': B,
+    'ip': S, 'state': S, 'reason': S, 'version': S}, [])
 route('GET', 'admin/monitoring', obj({
     'locale': S, 'direction': S, 'now': I, 'alerts': monitor_alerts, 'more': B,
-    'nodes': array(obj({'id': S, 'name': S, 'role': S, 'guid': NS, 'server_id': NI, 'created_at': I})),
-    'links': array(obj({'id': S, 'entry': S, 'target': S, 'kind': S, 'selector': S})),
+    'nodes': array(obj({'id': S, 'name': S, 'roles': array(S), 'guid': NS, 'server_id': NI, 'created_at': I})),
+    'checks': array(obj({'id': S, 'purpose': S, 'source': S, 'target': S, 'protocol': S, 'transport': S, 'selector': S})),
     'latest': array(obj({'subject': S, 'stamp': I, 'state': S, 'reason': S, 'since': I,
                          'last_ok': NI, 'metrics': monitor_measurement, 'strip': S},
                         ['subject','stamp','state','reason','since','last_ok','metrics'])),

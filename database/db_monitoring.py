@@ -38,12 +38,20 @@ def monitor_active() -> bool:
         return bool(conn.execute("SELECT 1 FROM monitor_nodes WHERE token_hash IS NOT NULL LIMIT 1").fetchone())
 
 
+ROLES = ('master', 'entry', 'exit')
+PROTOCOLS = ('awg', 'wireguard', 'vless', 'hysteria2', 'trojan', 'shadowsocks', 'vmess')
+
+
 def _topology(conn: sqlite3.Connection) -> dict:
-    nodes = [dict(row) for row in conn.execute(
-        'SELECT id,name,role,server_id,guid,created_at,revision,check_revision FROM monitor_nodes '
-        'WHERE token_hash IS NOT NULL ORDER BY id')]
-    links = [dict(row) for row in conn.execute('SELECT * FROM monitor_links WHERE revision>0 ORDER BY id')]
-    return {'nodes': nodes, 'links': links}
+    nodes = []
+    for row in conn.execute(
+            'SELECT id,name,master,entry,exit,server_id,guid,created_at,revision FROM monitor_nodes '
+            'WHERE token_hash IS NOT NULL ORDER BY id'):
+        node = dict(row)
+        node['roles'] = [role for role in ROLES if node.pop(role)]
+        nodes.append(node)
+    checks = [dict(row) for row in conn.execute('SELECT * FROM monitor_checks WHERE revision>0 ORDER BY id')]
+    return {'nodes': nodes, 'checks': checks}
 
 
 def monitor_topology() -> dict:
@@ -56,7 +64,7 @@ def monitor_identity(token: str) -> dict | None:
     if not re.fullmatch('[a-f0-9]{64}', token):
         return None
     with get_db() as conn:
-        node = conn.execute('SELECT id,role,revision FROM monitor_nodes WHERE token_hash=?',
+        node = conn.execute('SELECT id,revision FROM monitor_nodes WHERE token_hash=?',
                             (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
         return dict(node) if node else None
 
@@ -64,16 +72,13 @@ def monitor_identity(token: str) -> dict | None:
 def monitor_revisions(topology: dict) -> dict[str, int]:
     """The revision is also the receiver's activation time in Unix microseconds."""
     result = {'node:' + row['id']: row['revision'] for row in topology['nodes']}
-    result.update({'link:' + row['id']: row['revision'] for row in topology['links']})
-    master = next((r for r in topology['nodes'] if r['role'] == 'master'), None)
-    if master:
-        if master['server_id'] is not None:
-            result['panel'] = master['revision']
+    result.update({r['purpose'] + ':' + r['id']: r['revision'] for r in topology['checks']})
+    master = next((r for r in topology['nodes'] if 'master' in r['roles']), None)
+    if master and master['server_id'] is not None:
+        result['panel'] = master['revision']
         for row in topology['nodes']:
-            if row['role'] == 'entry':
-                result['probe:' + row['id']] = row['check_revision']
-                if 'panel' in result and row['guid']:
-                    result['online:' + row['id']] = max(row['revision'], master['revision'])
+            if 'entry' in row['roles'] and row['guid']:
+                result['online:' + row['id']] = max(row['revision'], master['revision'])
     return result
 
 
@@ -118,81 +123,84 @@ def _save_node(conn: sqlite3.Connection, key: str, row: dict, rev: int) -> bool:
     saved = conn.execute('SELECT * FROM monitor_nodes WHERE id=?', (key,)).fetchone()
     old = dict(saved) if saved else {}
     new = {**old, **row}
-    role = new.get('role')
+    roles = row.get('roles', [role for role in ROLES if old.get(role)])
+    if (not isinstance(roles, list) or not roles or any(r not in ROLES for r in roles)
+            or len(roles) != len(set(roles))):
+        raise ValueError('invalid node roles')
     digest = new.get('token_hash')
-    if role not in ('entry', 'exit', 'master') or old.get('role', role) != role:
-        raise ValueError('invalid node role')
     if not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest):
         raise ValueError('invalid node registration')
     server = new.get('server_id')
-    if server is not None and (type(server) is not int or server < 1 or role != 'master'):
+    if server is not None and (type(server) is not int or server < 1 or 'master' not in roles):
         raise ValueError('invalid server')
     guid = _label(new['guid']) if new.get('guid') is not None else None
-    if guid and role != 'entry':
+    if guid and 'entry' not in roles:
         raise ValueError('only entries have a guid')
-    values = (_label(new.get('name')), digest, server, guid)
+    flags = tuple(int(r in roles) for r in ROLES)
+    name = _label(new.get('name'))
+    rotated = digest != old.get('token_hash')
     if 'replace' in row:
         expected = row['replace']
         if ('token_hash' not in row or not old.get('token_hash') or type(expected) is not int
-                or not 0 < expected <= old['revision']
-                or (expected == old['revision'] and digest == old['token_hash'])):
+                or not 0 < expected <= old['revision'] or (expected == old['revision'] and not rotated)):
             raise ValueError('replacement requires current revision and a new credential')
-    if saved and values == (saved['name'], saved['token_hash'], saved['server_id'], saved['guid']):
+    fields = (*flags, server, guid)
+    unchanged = saved and fields == tuple(old[k] for k in (*ROLES, 'server_id', 'guid'))
+    if unchanged and not rotated and name == old['name']:
         return False
-    rotated = digest != old.get('token_hash')
     if (rotated and old.get('token_hash') or 'replace' in row) and row.get('replace') != old.get('revision'):
         raise ValueError('credential change requires replace with the current revision')
-    changed = rotated or guid != old.get('guid')
-    revision = rev if changed or server != old.get('server_id') else old['revision']
-    conn.execute('INSERT INTO monitor_nodes(id,role,name,token_hash,server_id,guid,created_at,revision,check_revision) '
-                 'VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,'
-                 'token_hash=excluded.token_hash, server_id=excluded.server_id,guid=excluded.guid,'
-                 'revision=excluded.revision,check_revision=excluded.check_revision',
-                 (key, role, *values, rev // 1000000, revision, rev if changed else old['check_revision']))
-    return changed
+    revision = rev if rotated or not unchanged else old['revision']
+    conn.execute('INSERT INTO monitor_nodes(id,name,token_hash,master,entry,exit,server_id,guid,created_at,revision) '
+                 'VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,'
+                 'master=excluded.master,entry=excluded.entry,exit=excluded.exit,token_hash=excluded.token_hash,'
+                 'server_id=excluded.server_id,guid=excluded.guid,revision=excluded.revision',
+                 (key, name, digest, *fields, rev // 1000000, revision))
+    return rotated or guid != old.get('guid')
 
 
 def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
-    if not isinstance(plan, dict) or plan.keys() - {'nodes','links','remove_nodes','remove_links','refresh'}:
+    if not isinstance(plan, dict) or plan.keys() - {'nodes','checks','remove_nodes','remove_checks','refresh'}:
         raise ValueError('invalid registration')
-    nodes = _rows(plan, 'nodes', {'id','role','name','token_hash','server_id','guid','replace'})
-    links = _rows(plan, 'links', {'id','entry','target','kind','selector'})
+    nodes = _rows(plan, 'nodes', {'id','roles','name','token_hash','server_id','guid','replace'})
+    checks = _rows(plan, 'checks', {'id','source','target','purpose','protocol','transport','selector'})
     removed = _remove(plan, 'remove_nodes', nodes)
-    drop = _remove(plan, 'remove_links', links)
+    drop = _remove(plan, 'remove_checks', checks)
     active = monitor_revisions(before)
     rev = max(time.time_ns() // 1000, max(active.values(), default=0) + 1)
     for key in removed:
         conn.execute('UPDATE monitor_nodes SET token_hash=NULL WHERE id=?', (key,))
-        conn.execute('UPDATE monitor_links SET revision=0 WHERE entry=? OR target=?', (key, key))
     changed = {key for key, row in nodes.items() if _save_node(conn, key, row, rev)}
-    roles = dict(conn.execute('SELECT id,role FROM monitor_nodes WHERE token_hash IS NOT NULL'))
-    if list(roles.values()).count('master') > 1:
+    hosts = {r['id']: r['roles'] for r in _topology(conn)['nodes']}
+    if sum('master' in roles for roles in hosts.values()) > 1:
         raise ValueError('only one probe master per installation')
-    if any(roles[key] == 'master' for key in changed):
-        conn.execute("UPDATE monitor_nodes SET check_revision=? WHERE role='entry' AND token_hash IS NOT NULL", (rev,))
-    for key in changed:
-        conn.execute('UPDATE monitor_links SET revision=? WHERE revision>0 AND (entry=? OR target=?)', (rev,key,key))
 
-    # Release the old selector set together so a swap is validated against the final topology.
-    old = {r['id']: r for r in before['links']}
-    for key in drop | links.keys():
-        conn.execute('UPDATE monitor_links SET revision=0 WHERE id=?', (key,))
-    for key, row in links.items():
-        new = {**old.get(key, {}), **row}
-        entry, target, kind = new.get('entry'), new.get('target'), new.get('kind')
-        selector = _label(new.get('selector'))
-        if roles.get(_identifier(entry)) != 'entry' or roles.get(_identifier(target)) != 'exit':
-            raise ValueError('invalid link endpoints')
-        revision = rev
-        if key in old and selector == old[key]['selector'] and not changed.intersection((entry, target)):
-            revision = old[key]['revision']
-        if not conn.execute('INSERT INTO monitor_links(id,entry,target,kind,selector,revision) VALUES(?,?,?,?,?,?) '
-                            'ON CONFLICT(id) DO UPDATE SET selector=excluded.selector,revision=excluded.revision '
-                            'WHERE entry=excluded.entry AND target=excluded.target AND kind=excluded.kind',
-                            (key, entry, target, kind, selector, revision)).rowcount:
-            raise ValueError('use a new link ID for another pair or protocol')
+    # Validate the final assignments, including unchanged checks on hosts whose roles changed.
+    old = {r['id']: r for r in before['checks']}
+    conn.execute('UPDATE monitor_checks SET revision=0 WHERE revision>0')
+    for key in sorted((old.keys() | checks.keys()) - drop):
+        prev = old.get(key, {})
+        row = {**prev, **checks.get(key, {})}
+        source, target = _identifier(row.get('source')), _identifier(row.get('target'))
+        if key not in checks and removed.intersection((source, target)):
+            continue
+        purpose, protocol = row.get('purpose'), row.get('protocol')
+        if purpose not in ('link','probe') or protocol not in PROTOCOLS:
+            raise ValueError('invalid check purpose or protocol')
+        origin, dest = ('entry','exit') if purpose=='link' else ('master','entry')
+        if origin not in hosts.get(source, ()) or dest not in hosts.get(target, ()):
+            raise ValueError('invalid check endpoints')
+        selector = _label(row.get('selector'))
+        transport = _label(row['transport']) if row.get('transport') else ''
+        same = prev and (selector,transport)==(prev['selector'],prev['transport'])
+        version = prev['revision'] if same and not changed.intersection((source,target)) else rev
+        if not conn.execute('INSERT INTO monitor_checks(id,purpose,source,target,protocol,transport,selector,revision) '
+                            'VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET selector=excluded.selector,'
+                            'transport=excluded.transport,revision=excluded.revision WHERE purpose=excluded.purpose '
+                            'AND source=excluded.source AND target=excluded.target AND protocol=excluded.protocol',
+                            (key,purpose,source,target,protocol,transport,selector,version)).rowcount:
+            raise ValueError('use a new check ID for another purpose, pair or protocol')
 
-    # Local-only changes (e.g. a new VLESS profile) have no public field to compare.
     refresh = plan.get('refresh', {})
     if not isinstance(refresh, dict):
         raise ValueError('invalid refresh')
@@ -201,14 +209,11 @@ def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
         if (prefix not in ('node','link','probe') or subject not in active
                 or type(expected) is not int or not 0 < expected <= active[subject]):
             raise ValueError('refresh requires the current subject revision')
-        if active[subject] != expected:
-            continue
-        if prefix == 'link':
-            conn.execute('UPDATE monitor_links SET revision=? WHERE id=? AND revision>0', (rev,key))
-        elif prefix == 'probe':
-            conn.execute('UPDATE monitor_nodes SET check_revision=? WHERE id=?', (rev,key))
-        else:
-            conn.execute('UPDATE monitor_nodes SET revision=? WHERE id=?', (rev,key))
+        if active[subject] == expected:
+            if prefix == 'node':
+                conn.execute('UPDATE monitor_nodes SET revision=? WHERE id=?', (rev,key))
+            else:
+                conn.execute('UPDATE monitor_checks SET revision=? WHERE id=? AND revision>0', (rev,key))
 
 
 def monitor_register(plan: dict) -> tuple[dict, dict]:

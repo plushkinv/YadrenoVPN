@@ -88,26 +88,25 @@ def verified_binary(config: dict, public: str) -> bytes:
 def proxy_config(config: dict, profiles: dict) -> dict | None:
     """One HTTP Unix socket per outbound. No public listener and no default egress."""
     inbounds, outbounds, rules = [], [{'protocol':'blackhole','tag':'block'}], []
-    for group in ('Links','Checks'):
-        seen = set()
-        for row in config.get(group, []):
-            key = row['ID']
-            if not re.fullmatch('[a-zA-Z0-9_-]{1,63}',key) or key in seen:
-                raise ValueError('duplicate or invalid route')
-            seen.add(key)
-            if row.get('Interface') and group == 'Links':
-                ipaddress.IPv4Address(row['Gateway'])
-                continue
-            profile = profiles.get(key)
-            if not profile or profile.get('protocol') != 'vless':
-                raise ValueError('missing VLESS profile')
-            tag = group + '-' + key
-            row['Socket'] = str(RUN / (tag+'.sock'))
-            if row.get('ExpectedIP'):
-                ipaddress.ip_address(row['ExpectedIP'])
-            inbounds.append(dict(listen=row['Socket']+',0600', protocol='http', tag=tag, settings={}))
-            outbounds.append(dict(profile, tag=tag))
-            rules.append(dict(type='field', inboundTag=[tag], outboundTag=tag))
+    for row in config.get('Checks', []):
+        key = row['ID']
+        protocol = row['Protocol']
+        if protocol in TUNNELS:
+            continue
+        profile = profiles.get(key)
+        expected = 'hysteria' if protocol == 'hysteria2' else protocol
+        if protocol not in PROXIES or not profile or profile.get('protocol') != expected:
+            raise ValueError('missing or mismatched proxy profile')
+        if protocol == 'hysteria2':
+            stream = profile.get('streamSettings', {})
+            if (profile.get('settings', {}).get('version') != 2 or stream.get('network') != 'hysteria'
+                    or stream.get('security') != 'tls' or stream.get('hysteriaSettings', {}).get('version') != 2):
+                raise ValueError('Hysteria 2 over QUIC/TLS required')
+        tag = 'Checks-' + key
+        row['Socket'] = str(RUN / (tag+'.sock'))
+        inbounds.append(dict(listen=row['Socket']+',0600', protocol='http', tag=tag, settings={}))
+        outbounds.append(dict(profile, tag=tag))
+        rules.append(dict(type='field', inboundTag=[tag], outboundTag=tag))
     if not rules:
         return None
     return dict(log={'loglevel':'warning','access':'none'},inbounds=inbounds,outbounds=outbounds,
@@ -142,16 +141,10 @@ WantedBy=multi-user.target
 """.encode()
 
 
-def awg_interfaces(config: dict) -> list[str]:
-    names = config.get('AWGInterfaces', [])
-    if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
-        raise ValueError('AWGInterfaces must be a list of interface names')
-    return names
-
-
-HOST = {'Origin','Address','Interface','Service','Listener','Xray','Stats','DNS','ExpectedIP',
-        'Inbounds','AWGInterfaces','Revision'}
-GROUPS = ('Links','Checks')
+TUNNELS = {'awg','wireguard'}
+PROXIES = {'vless','hysteria2','trojan','shadowsocks','vmess'}
+LISTS = {'Inbounds','Interfaces','Services','Listeners'}
+HOST = {'Origin','Address','Interface','Xray','Stats','DNS','ExpectedIP','Revision'} | LISTS
 SERVICE = USER + '.service'
 PROXY = USER + '-proxy.service'
 
@@ -168,7 +161,7 @@ def _profiles() -> dict:
         return {}
     old = json.loads((ETC/'proxy.json').read_bytes())
     return {p['tag'].split('-',1)[1]: {k:v for k,v in p.items() if k != 'tag'}
-            for p in old['outbounds'] if p['protocol']=='vless'}
+            for p in old['outbounds'] if p['tag'].startswith('Checks-')}
 
 
 def _updated(old: dict, changes: dict) -> dict:
@@ -181,7 +174,7 @@ def _updated(old: dict, changes: dict) -> dict:
 
 def patch(changes: dict) -> dict:
     """Merge only addressed fields on this host. Private outbound material never leaves it."""
-    if changes.keys() - HOST - {'Links','Checks','RemoveLinks','RemoveChecks','Profiles'}:
+    if changes.keys() - HOST - {'Checks','RemoveChecks','Profiles'}:
         raise ValueError('unknown patch field')
     old = json.loads((ETC/'config.json').read_bytes())
     config = _updated({k:v for k,v in old.items() if k in HOST},
@@ -189,29 +182,30 @@ def patch(changes: dict) -> dict:
     profiles = _profiles()
     supplied = changes.get('Profiles', {})
     seen = set()
-    for group in GROUPS:
-        routes = {r['ID']: {k:v for k,v in r.items() if k!='Socket'} for r in old.get(group, [])}
-        removed = changes.get('Remove'+group, [])
-        if not isinstance(removed, list) or not all(isinstance(k,str) for k in removed):
-            raise ValueError('invalid route removals')
-        for key in removed:
-            if routes.pop(key, None) is not None:
-                profiles.pop(key, None)
-        for item in changes.get(group, []):
-            key = item['ID']
-            if key in seen or key in removed:
-                raise ValueError('duplicate or conflicting route')
-            seen.add(key)
-            saved = routes.get(key, {})
-            updated = _updated(saved, item)
-            if key in supplied:
-                profile = {k:v for k,v in supplied[key].items() if k != 'tag'}
-                if saved and revision(updated) == revision(saved) and profiles.get(key) != profile:
-                    raise ValueError('changed profile requires a fresh receiver revision')
-                profiles[key] = profile
-            routes[key] = updated
-        if routes:
-            config[group] = list(routes.values())
+    routes = {r['ID']: {k:v for k,v in r.items() if k!='Socket'} for r in old.get('Checks', [])}
+    removed = changes.get('RemoveChecks', [])
+    if not isinstance(removed, list) or not all(isinstance(k,str) for k in removed):
+        raise ValueError('invalid route removals')
+    for key in removed:
+        if routes.pop(key, None) is not None:
+            profiles.pop(key, None)
+    for item in changes.get('Checks', []):
+        key = item['ID']
+        if key in seen or key in removed:
+            raise ValueError('duplicate or conflicting route')
+        seen.add(key)
+        saved = routes.get(key, {})
+        updated = _updated(saved, item)
+        if saved and any(saved[k] != updated.get(k) for k in ('Purpose','Protocol')):
+            raise ValueError('use a new check ID for another purpose or protocol')
+        if key in supplied:
+            profile = {k:v for k,v in supplied[key].items() if k != 'tag'}
+            if saved and revision(updated) == revision(saved) and profiles.get(key) != profile:
+                raise ValueError('changed profile requires a fresh receiver revision')
+            profiles[key] = profile
+        routes[key] = updated
+    if routes:
+        config['Checks'] = list(routes.values())
     if supplied.keys() - seen:
         raise ValueError('each profile requires its route')
     config['Profiles'] = profiles
@@ -219,43 +213,62 @@ def patch(changes: dict) -> dict:
 
 
 def _validate(config: dict, profiles: dict) -> None:
-    if config.keys() - HOST - {'Links','Checks'}:
+    if config.keys() - HOST - {'Checks'}:
         raise ValueError('unknown configuration field')
     if not {'Origin', 'Address'} <= config.keys():
         raise ValueError('Origin and Address required')
     revision(config)
-    awg_interfaces(config)
-    for k in HOST - {'AWGInterfaces','Inbounds','Revision'}:
+    for k in HOST - LISTS - {'Revision'}:
         if k in config and (not isinstance(config[k], str) or not config[k].strip()):
             raise ValueError('invalid ' + k)
-    tags = config.get('Inbounds', [])
-    if not isinstance(tags, list) or not all(isinstance(v, str) and v for v in tags):
-        raise ValueError('invalid inbound tags')
+    for k in LISTS:
+        values = config.get(k, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) and v.strip() for v in values):
+            raise ValueError('invalid ' + k)
     if 'ExpectedIP' in config:
         ipaddress.ip_address(config['ExpectedIP'])
-    if config.get('Checks') and config.get('Links'):
-        raise ValueError('only one probe role per host')
-    required = set()
-    for group in GROUPS:
-        for route in config.get(group, []):
-            revision(route)
-            fields = {'ID','Revision','ExpectedIP'}
-            if group == 'Links' and 'Interface' in route:
-                fields = {'ID','Revision','Interface','Gateway'}
-                ipaddress.IPv4Address(route['Gateway'])
+    seen, required, interfaces = set(), set(), {}
+    for route in config.get('Checks', []):
+        revision(route)
+        key = route['ID']
+        if not re.fullmatch('[a-zA-Z0-9_-]{1,63}',key) or key in seen:
+            raise ValueError('duplicate or invalid check ID')
+        seen.add(key)
+        protocol, purpose = route['Protocol'], route['Purpose']
+        if purpose not in ('link','probe') or protocol not in TUNNELS | PROXIES:
+            raise ValueError('invalid check type')
+        fields = {'ID','Revision','Purpose','Protocol','ExpectedIP'}
+        if 'ExpectedIP' in route:
+            ipaddress.ip_address(route['ExpectedIP'])
+        if protocol in TUNNELS:
+            if purpose == 'probe':
+                fields.add('Tunnel')
+                tunnel = route.get('Tunnel')
+                if not isinstance(tunnel, dict) or tunnel.keys() - {
+                    'Address','Endpoint','PrivateKey','PublicKey','PresharedKey','MTU','Options'
+                } or not {'Address','Endpoint','PrivateKey','PublicKey'} <= tunnel.keys():
+                    raise ValueError('missing or invalid client tunnel')
             else:
-                required.add(route['ID'])
-                if group == 'Links':
-                    fields.add('Outbound')
-                    if not route.get('Outbound'):
-                        raise ValueError('missing outbound')
-            if route.keys() - fields or any(not isinstance(v,str) or not v for k,v in route.items()
-                                             if k != 'Revision'):
-                raise ValueError('invalid route')
+                fields.update(('Interface','Gateway','Peer'))
+                ipaddress.IPv4Address(route['Gateway'])
+                peers = interfaces.setdefault(route['Interface'],set())
+                peer = route.get('Peer')
+                if peers and (not peer or None in peers or peer in peers):
+                    raise ValueError('distinct peer keys required on shared interface')
+                peers.add(peer)
+        else:
+            required.add(key)
+            if purpose == 'link':
+                fields.add('Outbound')
+                if not route.get('Outbound'):
+                    raise ValueError('missing outbound')
+        if route.keys() - fields or any(not isinstance(v,str) or not v.strip() for k,v in route.items()
+                                        if k not in ('Revision','Tunnel')):
+            raise ValueError('invalid check')
     if required != profiles.keys():
-        raise ValueError('missing or unused VLESS profile')
+        raise ValueError('missing or unused proxy profile')
     if required and 'Xray' not in config:
-        raise ValueError('Xray required for VLESS')
+        raise ValueError('Xray required for proxy checks')
 
 
 def _managed() -> tuple[Path, ...]:
@@ -347,7 +360,7 @@ def apply(config: dict, public: str) -> None:
     if not re.fullmatch('[a-f0-9]{64}', config['Token']):
         raise ValueError('invalid host token')
     proxy = proxy_config(config,profiles)
-    raw = any(r.get('Interface') for r in config.get('Links',[]))
+    raw = any(r.get('Interface') for r in config.get('Checks',[]))
     services = [PROXY, SERVICE] if proxy else [SERVICE]
     previous = ETC/'config.json'
     if (previous.exists() and json.loads(previous.read_bytes()) == config
@@ -356,6 +369,14 @@ def apply(config: dict, public: str) -> None:
             and all(_running(service) for service in services)):
         return
     binary = verified_binary(config, public)
+    BIN.mkdir(mode=0o755,parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=BIN) as work:
+        candidate = Path(work)/'monitor'
+        test = Path(work)/'config.json'
+        put(candidate,binary,0o700)
+        put(test,json.dumps(config).encode(),0o600)
+        subprocess.run([str(candidate),str(test),'validate'], check=True,
+                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     if proxy:
         xray = Path(config['Xray']).resolve(strict=True)
         if not re.fullmatch(r'/[a-zA-Z0-9/._-]+', str(xray)):
@@ -374,7 +395,6 @@ def apply(config: dict, public: str) -> None:
     gid = account.pw_gid
     os.chown(ETC,0,gid)
     ETC.chmod(0o750)
-    BIN.mkdir(mode=0o755,parents=True,exist_ok=True)
     files = {
         BIN/'monitor': (binary,0o755,0),
         ETC/'public.hex': (public.encode(),0o600,0),

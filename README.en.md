@@ -27,7 +27,7 @@
 
 ## ✨ Features
 
-The [separate admin Mini App](ADMIN_GUIDE.en.md#network-monitoring) shows entry checks, AWG and VLESS links, traffic and a week of incidents. It requires the HTTPS site and monitoring probes on the hosts.
+The [separate admin Mini App](ADMIN_GUIDE.en.md#network-monitoring) shows each inbound and route, traffic and a week of incidents. It supports AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. It requires the HTTPS site and one monitoring probe per host.
 
 | 🛡 Bot features | 💳 Payments and finance |
 | :--- | :--- |

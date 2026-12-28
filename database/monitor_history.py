@@ -20,16 +20,17 @@ CREATE TABLE IF NOT EXISTS samples (
  subject TEXT NOT NULL, stamp INTEGER NOT NULL, state TEXT NOT NULL,
  rx REAL, tx REAL, down INTEGER, up INTEGER, delay REAL, sent INTEGER, lost INTEGER,
  jitter REAL, cpu REAL, ram REAL, disk REAL, users INTEGER, keys_online INTEGER,
- PRIMARY KEY(subject,stamp)
+ revision INTEGER NOT NULL, PRIMARY KEY(subject,stamp)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS sample_expiry ON samples(stamp);
 CREATE TABLE IF NOT EXISTS latest (
  subject TEXT PRIMARY KEY, stamp INTEGER, state TEXT, reason TEXT, since INTEGER, failures INTEGER,
- successes INTEGER, last_ok INTEGER, data TEXT NOT NULL
+ successes INTEGER, last_ok INTEGER, data TEXT NOT NULL, revision INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS incidents (
  id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, started INTEGER NOT NULL,
- ended INTEGER, state TEXT NOT NULL, reason TEXT NOT NULL, notified INTEGER NOT NULL DEFAULT 0
+ ended INTEGER, state TEXT NOT NULL, reason TEXT NOT NULL, notified INTEGER NOT NULL DEFAULT 0,
+ interrupted INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_open ON incidents(subject) WHERE ended IS NULL;
 CREATE INDEX IF NOT EXISTS incident_start ON incidents(started);
@@ -57,15 +58,18 @@ def history(*, write: bool = False) -> Iterator[sqlite3.Connection]:
     with closing(sqlite3.connect(history_path(), timeout=5)) as db:
         db.row_factory = sqlite3.Row
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if not version:
-            db.executescript('PRAGMA journal_mode=WAL;' + _SCHEMA)
-        if version < 2:
+        if version < 3:
+            db.execute('PRAGMA journal_mode=WAL')
             with db:
                 db.execute('BEGIN IMMEDIATE')
-                if db.execute('PRAGMA user_version').fetchone()[0] < 2:
-                    db.execute('ALTER TABLE latest ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
-                    db.execute('ALTER TABLE incidents ADD COLUMN interrupted INTEGER NOT NULL DEFAULT 0')
-                    db.execute('PRAGMA user_version=2')
+                if db.execute('PRAGMA user_version').fetchone()[0] < 3:
+                    # Only the disposable, unreleased observation store changes format.
+                    for name in ('samples','latest','incidents'):
+                        db.execute('DROP TABLE IF EXISTS ' + name)
+                    for statement in _SCHEMA.split(';'):
+                        if statement.strip():
+                            db.execute(statement)
+                    db.execute('PRAGMA user_version=3')
         db.execute('PRAGMA synchronous=NORMAL')
         with db:
             if write:
@@ -95,6 +99,24 @@ def reconcile(db: sqlite3.Connection, subjects: dict[str, int], now: int) -> Non
             _retire(db, row['subject'], revision // 1000000 if revision else now)
 
 
+def _quality(db: sqlite3.Connection, subject: str, stamp: int, data: dict, revision: int) -> str:
+    """Only packet probes contribute to the loss threshold. Proxy failures have their own semantics."""
+    sent, lost = data.get('sent', 0), data.get('lost', 0)
+    packets = sent > 1
+    delays = [data['delay']] if 'delay' in data else []
+    for row in db.execute('SELECT sent,lost,delay FROM samples WHERE subject=? AND revision=? '
+                          "AND state IN ('ok','warn') AND stamp>? AND stamp<?", (subject,revision,stamp-120,stamp)):
+        sent += row['sent'] or 0
+        lost += row['lost'] or 0
+        if row['delay'] is not None:
+            delays.append(row['delay'])
+    if packets and sent >= 25 and lost / sent >= .05:
+        return 'loss'
+    if len(delays) >= 5 and sum(delays) / len(delays) >= 500:
+        return 'latency'
+    return ''
+
+
 def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int, revision: int) -> None:
     """A delayed/duplicate sample can fill a chart but cannot revive a host or fire a live alert."""
     old = db.execute('SELECT * FROM latest WHERE subject=?', (subject,)).fetchone()
@@ -121,6 +143,10 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             successes = (old['successes'] if continuous else 0) + 1
             if previous == 'down' and not probe and successes < 2:
                 state, reason = previous, old['reason']
+        if state == 'ok' and subject.startswith('link:') and data.get('sent'):
+            quality = _quality(db, subject, stamp, data, revision)
+            if quality:
+                state, reason = 'warn', quality
         since = old['since'] if old and previous == state else stamp
         if state != previous:
             if previous == 'checking' and state == 'down':
@@ -128,8 +154,8 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             _transition(db, subject, state, reason, since)
         db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?,?)',
                    (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data), revision))
-    db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-               (subject, stamp, state, *(data.get(k) for k in METRICS)))
+    db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               (subject, stamp, state, *(data.get(k) for k in METRICS), revision))
 
 
 def maintain(subjects: dict[str, int] | None, now: int, clean: bool) -> None:
@@ -182,7 +208,7 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
                     and row['state'] != 'missing'):
                 item['state'] = 'stale'
             item['metrics'] = json.loads(row['data']) if now-row['stamp'] < RETENTION else {}
-            if row['subject'].startswith('link:'):
+            if row['subject'].startswith(('link:', 'probe:')):
                 strip = ['0'] * 30
                 for stamp, value in db.execute(
                         "SELECT stamp, state FROM samples WHERE subject=? AND stamp BETWEEN ? AND ?",

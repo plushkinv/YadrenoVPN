@@ -28,23 +28,30 @@ const duration = s => {
 const val = key => reading[key] || {subject:key,state:'unknown',metrics:{}}
 const bad = key => ['down','missing','warn','stale'].includes(val(key).state)
 const sorted = (list,key) => list.slice().sort((a,b)=>priorities.indexOf(val(key(a)).state)-priorities.indexOf(val(key(b)).state))
-const nodeKey = row => 'node:'+row.id, linkKey = row => 'link:'+row.id
+const nodeKey = row => 'node:'+row.id, linkKey = row => row.purpose+':'+row.id
 const iconBtn = (action,name,title=name) => `<button type="button" class="iconBtn" data-action="${action}" aria-label="${t[title]}">${icon(name)}</button>`
 const state = s => `<span class="state ${s}"><i></i>${t[s]}</span>`
 const metric = (label,value) => `<div class="metric"><span>${label}</span><b>${value}</b></div>`
-const reason = r => t[{latency:'delay',outbound:'errors',tunnel:'channel'}[r] || r] || ''
+const reason = r => t[{latency:'delay',outbound:'errors',tunnel:'tunnel',egress:'mismatch'}[r] || r] || ''
 const bool = v => v==null?'—':state(v?'ok':'down')
 const pct = m => m.sent ? num(100*(m.lost||0)/m.sent,'%') : '—'
 const title = key => {
   const [type,id] = key.split(':')
   if(type==='panel') return '3x-UI'
   const l = links[id]
-  if(type==='link' && l) return html(nodes[l.entry].name)+' → '+html(nodes[l.target].name)
-  return (type==='probe'?t.probe+' · ':'')+html(nodes[id]?.name || id)
+  if((type==='link' || type==='probe') && l) {
+    const path = l.source===l.target ? html(nodes[l.target].name)+' · '+t.local :
+      html(nodes[l.source].name)+' → '+html(nodes[l.target].name)
+    return path+' · '+profile(l)
+  }
+  return html(nodes[id]?.name || id)
 }
-const inGroup = row => data.links.filter(l=>l.entry===row.id)
-const entries = () => data.nodes.filter(n=>n.role==='entry')
-const protocol = l => l.kind==='awg'?'AWG':'VLESS'
+const inGroup = row => data.checks.filter(l=>(l.purpose==='link'?l.source:l.target)===row.id)
+const entries = () => data.nodes.filter(n=>n.roles.includes('entry'))
+const names = {awg:'AWG',wireguard:'WireGuard',vless:'VLESS',hysteria2:'Hysteria 2',trojan:'Trojan',shadowsocks:'Shadowsocks',vmess:'VMess'}
+const packets = l => l?.purpose==='link' && ['awg','wireguard'].includes(l.protocol)
+const profile = l => [names[l.protocol],html(l.transport),html(l.selector)].filter(Boolean).join(' · ')
+const roles = n => n.roles.map(role=>t[role]).join(' · ')
 const empty = text => `<div class="blank">${text}</div>`
 const period = s => s<=21600 ? s/3600+' '+t.hour : s/86400+' '+t.day
 function applyTheme(mode) {
@@ -67,11 +74,10 @@ async function api(url,body) {
 }
 function present(view,key) {
   const [kind,id]=key.split(':')
-  const master=view.nodes.find(n=>n.role==='master')
+  const master=view.nodes.find(n=>n.roles.includes('master'))
   if(kind==='panel') return master?.server_id!=null
-  if(kind==='link') return view.links.some(l=>l.id===id)
+  if(kind==='link'||kind==='probe') return view.checks.some(l=>linkKey(l)===key)
   const node=view.nodes.find(n=>n.id===id)
-  if(kind==='probe') return !!master && node?.role==='entry'
   if(kind==='online') return master?.server_id!=null && !!node?.guid
   return !!node
 }
@@ -85,7 +91,7 @@ function heading() {
     ${icon(k,22)}<span>${t[k]}</span>${k==='incidents'&&count&&!offset?'<em>'+count+'</em>':''}</button>`).join('')
 }
 function summary() {
-  const items = data.nodes.map(nodeKey).concat(data.links.map(linkKey),entries().map(r=>'probe:'+r.id))
+  const items = data.nodes.map(nodeKey).concat(data.checks.map(linkKey))
   if(reading.panel) items.push('panel')
   const problems = items.filter(bad)
   const problem = sorted(problems,k=>k)[0]
@@ -93,7 +99,7 @@ function summary() {
   const live = items.every(k=>val(k).state==='ok')
   const online = val('panel')
   const users = online.state==='ok'?online.metrics:{}
-  const up = data.links.filter(l=>val(linkKey(l)).state==='ok').length
+  const up = data.checks.filter(l=>val(linkKey(l)).state==='ok').length
   const label = problems.length?t.problem:live?t.normal:t.checking
   const tone = problems.length?val(problem).state:live?'ok':'checking'
   return `<section class="summary ${tone}"><div class="summaryTop"><div>
@@ -102,14 +108,14 @@ function summary() {
     <div class="totals">
     <button data-key="panel" ${reading.panel?'':'disabled'}>${icon('users',17)} ${t.users}<strong>${num(users.users)}</strong></button>
     <button data-key="panel" ${reading.panel?'':'disabled'}>${t.keys_online}<strong>${num(users.keys_online)}</strong></button>
-    <button data-tab="links">${t.links}<strong>${up}<small> / ${data.links.length}</small></strong></button>
+    <button data-tab="links">${t.links}<strong>${up}<small> / ${data.checks.length}</small></strong></button>
     </div></section>${problem?`<button class="attention ${tone}" data-key="${problem}">
     ${icon('incidents')}<span><b>${title(problem)}</b><small>${t[tone]}
     · ${duration(data.now-val(problem).since)}</small></span><em>${problems.length}</em>${icon('next')}</button>`:''}`
 }
 function graphInfo() {
   const [type,id] = detail.split(':')
-  const errs = links[id]?.kind==='awg' ? 'loss' : 'errors'
+  const errs = packets(links[id]) ? 'loss' : 'errors'
   const modes = type==='link' ? ['delay',errs,'traffic'] : type==='probe'?['delay','errors']:
     type==='node'?['traffic','resources']:type==='panel'?['users']:['traffic']
   const active = modes.includes(mode)?mode:modes[0]
@@ -157,21 +163,20 @@ function strip(r) {
 function linkRow(l) {
   const key = linkKey(l), r=val(key), m=r.metrics
   const networkTime = data.now
-  const sample = ['missing','stale','unknown'].includes(r.state)?{}:m
+  const sample = ['missing','stale'].includes(r.state)?{}:m
   return `<button data-key="${key}" class="linkRow ${r.state}">
-    <span class="row"><b>${html(nodes[l.target].name)}</b><span class="proto">${protocol(l)}</span>${state(r.state)}${icon('next',16)}</span>
+    <span class="row"><b>${l.purpose==='probe'?l.source===l.target?t.local:t.probe:html(nodes[l.target].name)}</b>
+      <span class="proto">${names[l.protocol]}</span>${state(r.state)}${icon('next',16)}</span>
+    <small>${[html(l.transport),html(l.selector),l.purpose==='probe'?date(r.stamp):''].filter(Boolean).join(' · ')}</small>
     <span class="row stats"><span>${r.state==='down'?t.downtime+' '+duration(networkTime-r.since):
-      num(sample.delay,'ms')+' · '+(l.kind==='awg'?t.loss:t.errors)+' '+pct(sample)}</span>${strip(r)}</span>
+      num(sample.delay,'ms')+' · '+(packets(l)?t.loss:t.errors)+' '+pct(sample)}</span>${strip(r)}</span>
     </button>`
 }
 function group(r,rows) {
-  const probe = 'probe:'+r.id
   return `<section class="card group"><button class="groupHead" data-key="${nodeKey(r)}">
-    <span class="tile">${icon('entry')}</span><span><small>${t.entry}</small><b>${html(r.name)}</b></span>
+    <span class="tile">${icon('entry')}</span><span><small>${roles(r)}</small><b>${html(r.name)}</b></span>
     ${state(val(nodeKey(r)).state)}</button>
-    <button class="probe" data-key="${probe}" ${present(data,probe)?'':'disabled'}>${icon('pulse',16)}${t.probe} ${state(val(probe).state)}
-    <small>${date(val(probe).stamp)}</small></button>
-    ${sorted(rows,linkKey).map(linkRow).join('')}</section>`
+    ${['probe','link'].map(p=>sorted(rows.filter(l=>l.purpose===p),linkKey).map(linkRow).join('')).join('')}</section>`
 }
 function groups(list) {
   return `<div class="sectionLine">${page==='overview'?`<h2>${t.links}</h2>`:''}<small>${t.availability} · 30 ${t.minute}</small></div>
@@ -179,7 +184,7 @@ function groups(list) {
 }
 function overview() {
   const targets = entries().map(r=>[r,inGroup(r)])
-  const score = ([r,list])=>Number(bad(nodeKey(r))||bad('probe:'+r.id)||list.some(l=>bad(linkKey(l))))
+  const score = ([r,list])=>Number(bad(nodeKey(r))||list.some(l=>bad(linkKey(l))))
   targets.sort((a,b)=>score(b)-score(a))
   return `<div class="split"><div>${summary()}${graph()}</div><div>${groups(targets)}</div></div>`
 }
@@ -187,7 +192,7 @@ function nodeRow(n) {
   const key=nodeKey(n), r=val(key), m=r.metrics
   const metrics=['cpu','ram','disk'].map(k=>`<span>${t[k]} <b>${num(m[k],'%')}</b></span>`).join('')
   return `<button data-key="${key}" class="card server">
-    <span class="groupHead"><span class="tile">${icon(n.role)}</span><span><small>${t[n.role]}</small><b>${html(n.name)}</b></span>${state(r.state)}</span>
+    <span class="groupHead"><span class="tile">${icon(n.roles[0])}</span><span><small>${roles(n)}</small><b>${html(n.name)}</b></span>${state(r.state)}</span>
     <span class="row stats">${r.state==='missing'?date(r.stamp):metrics}</span></button>`
 }
 function incidents(events, paging=false) {
@@ -211,49 +216,48 @@ function incidents(events, paging=false) {
 function listing() {
   const match = name=>name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   if(page==='servers') return `<div class="grid">${sorted(data.nodes,nodeKey)
-    .filter(n=>match(n.name) && (filter==='all'||(filter==='issues'&&bad(nodeKey(n)))||filter===n.role))
+    .filter(n=>match(n.name) && (filter==='all'||(filter==='issues'&&bad(nodeKey(n)))||n.roles.includes(filter)))
     .map(nodeRow).join('') || empty(t.none)}</div>`
   if(page==='links') {
-    const targets=entries().map(r=>[r,inGroup(r).filter(l=>(match(r.name)||match(nodes[l.target].name)||match(l.selector))&&
-      (filter==='all'||filter===l.kind||(filter==='issues'&&bad(linkKey(l)))))])
+    const targets=entries().map(r=>[r,inGroup(r).filter(l=>(match(r.name)||match(nodes[l.target].name)||match(nodes[l.source].name)||match(l.selector)||match(l.transport)||match(names[l.protocol]))&&
+      (filter==='all'||filter===l.protocol||(filter==='issues'&&bad(linkKey(l)))))])
     return groups(targets.filter(([,rows])=>rows.length))
   }
   return incidents(data.events.filter(e=>match(title(e.subject)) && (filter==='all'||(filter==='issues'?!e.ended:e.state===filter))),true)
 }
 function browse() {
-  const filters=page==='links'?['awg','vless']:page==='servers'?['master','entry','exit']:['down','missing','warn']
+  const filters=page==='links'?Object.keys(names).filter(k=>data.checks.some(c=>c.protocol===k)):page==='servers'?['master','entry','exit']:['down','missing','warn']
   return `<div class="search">${icon('search')}<input type="search" aria-label="${t.search}" placeholder="${t.search}" value="${html(search)}"></div>
-    <div class="filters">${['all','issues',...filters].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t[k]||k.toUpperCase()}</button>`).join('')}</div>
+    <div class="filters">${['all','issues',...filters].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t[k]||names[k]}</button>`).join('')}</div>
     <div id="list">${listing()}</div>`
 }
 function details() {
   const [type,id]=detail.split(':'), r=val(detail), m=r.metrics
   const n=nodes[id], l=links[id], isLink=type==='link'
   let fields='', related=''
+  const fresh = !['missing','stale'].includes(r.state)
+  const flag = k => m[k]==null?'':metric(t[k],bool(fresh?m[k]:null))
   if(isLink||type==='probe'){
-    fields=metric(t.delay,num(m.delay,'ms'))+metric(t.jitter,num(m.jitter,'ms'))+
-      metric(isLink&&l.kind==='awg'?t.loss:t.errors,pct(m))+metric(t.egress,html(m.ip||'—'))
-    if(isLink) {
-      fields+=metric(t.channel,protocol(l)+' · '+html(l.selector))
-      if(l.kind==='awg') fields+=metric(t.handshake,date(m.handshake))
-      fields+=metric(t.rx,num(m.rx,'Mbit/s'))+metric(t.tx,num(m.tx,'Mbit/s'))
-      related=[nodes[l.entry],nodes[l.target]].map(nodeRow).join('')
-    } else related=nodeRow(n)
+    fields=metric(t.delay,num(m.delay,'ms'))+metric(packets(l)?t.loss:t.errors,pct(m))
+    if(packets(l)) fields+=metric(t.jitter,num(m.jitter,'ms'))
+    if(l.source===l.target) fields+=metric(t.local,t.localHint)
+    if(['awg','wireguard'].includes(l.protocol)) fields+=flag('tunnel')+metric(t.handshake,date(m.handshake))
+    fields+=flag('internet')+metric(t.egress,html(m.ip||'—'))
+    if(m.egress!=null) fields+=metric(t.match,bool(fresh?m.egress:null))
+    if(isLink) fields+=metric(t.rx,num(m.rx,'Mbit/s'))+metric(t.tx,num(m.tx,'Mbit/s'))
+    related=[...new Set([l.source,l.target])].map(k=>nodeRow(nodes[k])).join('')
   } else if(type==='node'){
-    const routes = n.role==='exit' ? data.links.filter(v=>v.target===id) : []
-    const fresh = !['missing','stale','unknown'].includes(r.state)
-    const hasAWG = m.awg!=null || routes.some(v=>v.kind==='awg')
-    const hasVLESS = routes.some(v=>v.kind==='vless')
+    const routes = data.checks.filter(v=>v.target===id && v.purpose==='link' && v.source!==id)
     fields=['cpu','ram','disk'].map(k=>metric(t[k],num(m[k],'%'))).join('')+metric(t.uptime,duration(m.uptime))+
-      (hasAWG?metric('AWG',bool(fresh?m.awg:null)):'')+
-      (m.xray!=null||hasVLESS?metric(hasVLESS?'Xray':t.service,bool(fresh?m.xray:null)):'')+
-      metric(t.dns,bool(fresh?m.dns:null))+metric(t.internet,bool(fresh?m.internet:null))+
+      flag('interfaces')+flag('service')+flag('dns')+flag('internet')+
       metric(t.version,html(m.version||'—'))+metric(t.egress,html(m.ip||'—'))+metric(t.certificate,num(m.tls_days,t.day))
-    if(n.role==='entry'){
+    if(n.roles.includes('entry')){
       fields+=metric(t.keys_online,num(val('online:'+n.id).metrics.keys_online))
       related=group(n,inGroup(n))
-    } else if(n.role==='exit') related=routes.map(v=>group(nodes[v.entry],[v])).join('')
-    else if(reading.panel) related=`<button class="card row" data-key="panel">3x-UI ${state(val('panel').state)} ${icon('next')}</button>`
+    }
+    if(n.roles.includes('exit')) related+=entries().filter(v=>routes.some(l=>l.source===v.id))
+      .map(v=>group(v,routes.filter(l=>l.source===v.id))).join('')
+    if(n.roles.includes('master') && reading.panel) related+=`<button class="card row" data-key="panel">3x-UI ${state(val('panel').state)} ${icon('next')}</button>`
   }
   const events=data.events.filter(e=>e.subject===detail)
   return `<div class="split"><div><section class="card info"><div class="row"><h2>${title(detail)}</h2>${state(r.state)}</div>
@@ -319,7 +323,7 @@ async function refresh() {
     root.lang=locale; root.dir=data.direction; document.title=t.title
     reading=Object.fromEntries(data.latest.map(v=>[v.subject,v]))
     nodes=Object.fromEntries(data.nodes.map(v=>[v.id,v]))
-    links=Object.fromEntries(data.links.map(v=>[v.id,v]))
+    links=Object.fromEntries(data.checks.map(v=>[v.id,v]))
     render()
   } catch(e) {if(id===refreshId) failure(e)}
 }

@@ -26,14 +26,16 @@ const interval = 15 * time.Second
 
 type Object = map[string]any
 type Route struct {
-	Revision                                             int64
-	ID, Interface, Gateway, Socket, Outbound, ExpectedIP string
+	Revision                                               int64
+	ID, Purpose, Protocol                                  string
+	Interface, Gateway, Peer, Socket, Outbound, ExpectedIP string
+	Tunnel                                                 *TunnelProfile
 }
 type Config struct {
-	Revision                                                                           int64
-	Origin, Address, Token, Interface, Service, Listener, Xray, Stats, DNS, ExpectedIP string
-	Inbounds, AWGInterfaces                                                            []string
-	Links, Checks                                                                      []Route
+	Revision                                                        int64
+	Origin, Address, Token, Interface, Xray, Stats, DNS, ExpectedIP string
+	Inbounds, Interfaces, Services, Listeners                       []string
+	Checks                                                          []Route
 }
 
 var cfg Config
@@ -54,11 +56,21 @@ func configure(filename string) error {
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || len(cfg.Token) != 64 || net.ParseIP(cfg.Address) == nil || cfg.Revision <= 0 {
 		return errors.New("invalid monitor origin, address or credential")
 	}
-	for _, routes := range [][]Route{cfg.Links, cfg.Checks} {
-		for _, route := range routes {
-			if route.Revision <= 0 {
-				return errors.New("missing check revision")
+	for _, r := range cfg.Checks {
+		if r.Revision <= 0 || r.ID == "" || (r.Purpose != "link" && r.Purpose != "probe") {
+			return errors.New("invalid check")
+		}
+		tunnel := r.Protocol == "wireguard" || r.Protocol == "awg"
+		if tunnel && r.Purpose == "probe" {
+			if err := validateTunnel(r); err != nil {
+				return err
 			}
+		} else if tunnel {
+			if r.Interface == "" || net.ParseIP(r.Gateway).To4() == nil {
+				return errors.New("invalid tunnel interface")
+			}
+		} else if !filepath.IsAbs(r.Socket) {
+			return errors.New("missing proxy socket")
 		}
 	}
 	tr := &http.Transport{DisableCompression: true}
@@ -160,46 +172,47 @@ var failed = map[string]bool{}
 func collect(t time.Time) Object {
 	// Ticker delivery can vary by microseconds. Compare the scheduled whole seconds.
 	scheduled := t.Round(time.Second)
-	links, checks := Object{}, Object{}
+	checks := Object{}
 	var lock sync.Mutex
 	var wg sync.WaitGroup
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	stats := counters(ctx)
-	for _, link := range cfg.Links {
-		wg.Add(1)
-		go func(l Route) {
-			defer wg.Done()
-			data := checkLink(ctx, l, stats)
-			data["revision"] = l.Revision
-			lock.Lock()
-			links[l.ID] = data
-			lock.Unlock()
-		}(link)
-	}
-	lock.Lock()
-	for i, route := range cfg.Checks {
-		if _, ok := nextChecks[route.ID]; !ok {
-			nextChecks[route.ID] = scheduled.Add(time.Duration(i) * 5 * time.Minute / time.Duration(len(cfg.Checks)))
+	probes := 0
+	for _, r := range cfg.Checks {
+		if r.Purpose == "probe" {
+			probes++
 		}
-		if scheduled.Before(nextChecks[route.ID]) {
-			continue
+	}
+	pos := 0
+	lock.Lock()
+	for _, route := range cfg.Checks {
+		if route.Purpose == "probe" {
+			if _, ok := nextChecks[route.ID]; !ok {
+				nextChecks[route.ID] = scheduled.Add(time.Duration(pos) * 5 * time.Minute / time.Duration(probes))
+			}
+			pos++
+			if scheduled.Before(nextChecks[route.ID]) {
+				continue
+			}
 		}
 		wg.Add(1)
 		go func(r Route) {
 			defer wg.Done()
-			data := viaXray(ctx, r)
+			data := checkRoute(ctx, r, stats)
 			data["revision"] = r.Revision
 			lock.Lock()
 			defer lock.Unlock()
-			if data["state"] != "ok" && !failed[r.ID] {
-				failed[r.ID] = true
-				nextChecks[r.ID] = scheduled.Add(30 * time.Second)
-				data["state"] = "unknown"
-				data["reason"] = "probe"
-			} else {
-				failed[r.ID] = false
-				nextChecks[r.ID] = scheduled.Add(5 * time.Minute)
+			if r.Purpose == "probe" {
+				if data["state"] != "ok" && !failed[r.ID] {
+					failed[r.ID] = true
+					nextChecks[r.ID] = scheduled.Add(30 * time.Second)
+					data["state"] = "unknown"
+					data["reason"] = "probe"
+				} else {
+					failed[r.ID] = false
+					nextChecks[r.ID] = scheduled.Add(5 * time.Minute)
+				}
 			}
 			checks[r.ID] = data
 		}(route)
@@ -208,7 +221,7 @@ func collect(t time.Time) Object {
 	node := host(ctx, stats)
 	node["revision"] = cfg.Revision
 	wg.Wait()
-	return Object{"at": t.Unix(), "version": version, "node": node, "links": links, "checks": checks}
+	return Object{"at": t.Unix(), "version": version, "node": node, "checks": checks}
 }
 
 func main() {
@@ -218,6 +231,12 @@ func main() {
 	}
 	if len(os.Args) < 2 {
 		log.Fatal("configuration file required")
+	}
+	if len(os.Args) == 3 && os.Args[2] == "validate" {
+		if configure(os.Args[1]) != nil {
+			log.Fatal("invalid configuration")
+		}
+		return
 	}
 	if len(os.Args) == 3 && os.Args[2] == "supervise" {
 		supervise(os.Args[1])

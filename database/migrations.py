@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 142
+LATEST_VERSION = 143
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2352,9 +2352,31 @@ def migration_142(conn: sqlite3.Connection) -> None:
         conn.execute('CREATE UNIQUE INDEX monitor_selector ON monitor_links(entry,kind,selector) WHERE revision>0')
 
 
+def migration_143(conn: sqlite3.Connection) -> None:
+    """Replace the unused beta topology. Keep all product and panel records intact."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monitor_checks'").fetchone():
+        return
+    conn.execute('DROP TABLE monitor_links')
+    conn.execute('DROP TABLE monitor_nodes')
+    conn.execute("""CREATE TABLE monitor_nodes (
+        id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+        master INTEGER NOT NULL, entry INTEGER NOT NULL, exit INTEGER NOT NULL,
+        token_hash TEXT UNIQUE, server_id INTEGER REFERENCES servers(id) ON DELETE SET NULL,
+        guid TEXT, created_at INTEGER NOT NULL, revision INTEGER NOT NULL,
+        CHECK(master OR entry OR exit)
+    )""")
+    conn.execute("""CREATE TABLE monitor_checks (
+        id TEXT PRIMARY KEY NOT NULL, purpose TEXT NOT NULL CHECK(purpose IN ('probe','link')),
+        source TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+        target TEXT NOT NULL REFERENCES monitor_nodes(id) ON DELETE CASCADE,
+        protocol TEXT NOT NULL, transport TEXT NOT NULL, selector TEXT NOT NULL, revision INTEGER NOT NULL
+    )""")
+    conn.execute('CREATE UNIQUE INDEX monitor_selector ON monitor_checks(source,target,purpose,protocol,transport,selector) WHERE revision>0')
+
+
 MIGRATIONS = {
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
-    139: migration_139, 140: migration_140, 141: migration_141, 142: migration_142,
+    139: migration_139, 140: migration_140, 141: migration_141, 142: migration_142, 143: migration_143,
 }
 
 

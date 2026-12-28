@@ -34,7 +34,7 @@ em{display:grid;place-items:center;min-width:21px;height:21px;border-radius:12px
 .cyan{color:var(--cyan)}.orange{color:var(--orange)}.green{color:var(--green)}
 .legend{flex-wrap:wrap}
 header,nav,main{max-width:780px;margin:auto}
-header,.brand,.pageHead,.tools,.row,.groupHead,.legend,.probe,.attention,.sectionLine,.search,dialog label{display:flex;align-items:center;gap:10px}
+header,.brand,.pageHead,.tools,.row,.groupHead,.legend,.attention,.sectionLine,.search,dialog label{display:flex;align-items:center;gap:10px}
 header,.row,.sectionLine,dialog label{justify-content:space-between}
 header{padding:calc(14px + var(--top)) var(--g) 10px}
 .logo,.tile,.iconBtn,.radar{display:grid;place-items:center;flex:none}
@@ -101,13 +101,14 @@ output{position:absolute;pointer-events:none;padding:9px;border-radius:10px;box-
 .foot b,.stats b{color:var(--fg)}
 .sectionLine{margin-top:9px;gap:6px;flex-wrap:wrap}
 .group,.events{padding:0;overflow:hidden}
-.group button,.event,.groupHead,.probe{display:flex;width:100%;padding:14px var(--g);border-radius:0}
+.group button,.event,.groupHead{display:flex;width:100%;padding:14px var(--g);border-radius:0}
 .tile{border-radius:13px;background:var(--layer);color:var(--cyan);width:40px;height:40px}
 .groupHead b{display:block;font-size:1rem}
 .state{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:710;color:var(--tone)}
-.groupHead .state,.linkRow .state,.probe small{margin-inline-start:auto}
-.group .probe{font-size:.75rem;background:color-mix(in srgb,var(--bg) 37%,transparent);padding-block:8px;flex-wrap:wrap;gap:6px}
-.probe small{font-size:.7rem}
+.groupHead .state,.linkRow .state{margin-inline-start:auto}
+.linkRow>small{margin-top:4px;overflow-wrap:anywhere}
+.linkRow>.stats{padding-top:7px}
+.row h2,.row b,.attention span,.groupHead span,.metric b{min-width:0;overflow-wrap:anywhere}
 .linkRow,.event{flex-direction:column;border-top:1px solid var(--line)}
 .linkRow .row,.event .row{width:100%;gap:7px;flex-wrap:wrap}
 .proto{font:700 .65rem/1.65 Manrope,sans-serif;color:var(--muted);border:1px solid var(--line);padding:0 6px;border-radius:6px}

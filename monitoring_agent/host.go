@@ -152,7 +152,7 @@ func resources(d Object) {
 }
 
 // A local interface being up says nothing about reachability of the remote peer.
-func checkAWG(d Object, names []string) {
+func checkInterfaces(d Object, names []string) {
 	if len(names) == 0 {
 		return
 	}
@@ -166,39 +166,43 @@ func checkAWG(d Object, names []string) {
 	}
 	for _, name := range names {
 		if !up[name] {
-			d["awg"] = false
+			d["interfaces"] = false
 			d["state"] = "down"
 			d["reason"] = "service"
 			return
 		}
 	}
-	d["awg"] = true
+	d["interfaces"] = true
 }
 
 func host(ctx context.Context, stats map[string]uint64) Object {
 	d := Object{"state": "ok"}
 	resources(d)
-	checkAWG(d, cfg.AWGInterfaces)
+	checkInterfaces(d, cfg.Interfaces)
 	if len(cfg.Inbounds) > 0 {
 		rates(d, "inbound", cfg.Inbounds, stats)
 	} else if cfg.Interface != "" {
 		deviceRates(d, cfg.Interface)
 	}
-	if cfg.Service != "" {
-		live := exec.CommandContext(ctx, "systemctl", "is-active", "--quiet", cfg.Service).Run() == nil
-		d["xray"] = live
+	if len(cfg.Services)+len(cfg.Listeners) > 0 {
+		live := true
+		for _, name := range cfg.Services {
+			if exec.CommandContext(ctx, "systemctl", "is-active", "--quiet", "--", name).Run() != nil {
+				live = false
+			}
+		}
+		for _, address := range cfg.Listeners {
+			c, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", address)
+			if err != nil {
+				live = false
+			} else {
+				c.Close()
+			}
+		}
+		d["service"] = live
 		if !live {
 			d["state"] = "down"
 			d["reason"] = "service"
-		}
-	}
-	if cfg.Listener != "" {
-		conn, e := net.DialTimeout("tcp", cfg.Listener, time.Second)
-		if e != nil {
-			d["state"] = "down"
-			d["reason"] = "service"
-		} else {
-			conn.Close()
 		}
 	}
 	if cfg.DNS != "" {
