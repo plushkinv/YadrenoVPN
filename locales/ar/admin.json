@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 الإحصائيات",
   "monitor.title": "📡 مراقبة الشبكة",
   "monitor.button_outages": "🔴 مراقبة الشبكة · أعطال {count}",
   "monitor.button_warnings": "🟠 مراقبة الشبكة · تحذيرات {count}",

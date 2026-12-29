@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Statistik",
   "monitor.title": "📡 Pemantauan jaringan",
   "monitor.button_outages": "🔴 Pemantauan jaringan · {count} gangguan",
   "monitor.button_warnings": "🟠 Pemantauan jaringan · {count} peringatan",

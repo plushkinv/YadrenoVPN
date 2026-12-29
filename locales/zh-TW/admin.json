@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 統計",
   "monitor.title": "📡 網路監控",
   "monitor.button_outages": "🔴 網路監控 · {count} 個故障",
   "monitor.button_warnings": "🟠 網路監控 · {count} 則警告",

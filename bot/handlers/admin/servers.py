@@ -69,6 +69,7 @@ logger = logging.getLogger(__name__)
 
 from bot.utils.text import escape_html, get_message_text_for_storage, safe_edit_or_send
 from bot.utils.admin_monitoring_view import monitoring_turn, show_monitoring_screen
+from bot.utils.web_app_buttons import supports_web_app
 
 router = Router()
 
@@ -94,8 +95,7 @@ async def render_servers_list(message: Message, state: FSMContext, *, turn=None,
     await show_monitoring_screen(
         message, turn, AdminMonitoringRead(),
         _with_notice(lambda snapshot: (build_servers_monitoring_text(snapshot), servers_list_kb(
-            snapshot['records'], private=getattr(getattr(message, 'chat', None), 'type', None) == 'private'
-            and not getattr(message, 'business_connection_id', None))), notice),
+            snapshot['records'], private=supports_web_app(message))), notice),
         deliver=safe_edit_or_send,
     )
 

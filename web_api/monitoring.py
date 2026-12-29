@@ -15,15 +15,12 @@ from database import requests as db
 from database.monitor_history import RANGES, snapshot, switch_history, timeline
 from localization import LANGUAGES, language
 from monitoring.observations import ingest, subjects
+from web_api.admin_assets import PRIVATE, admin_asset
 from web_api.auth import SESSION_KEY, client_ip
 
 BASE = Path(__file__).resolve().parents[1]
 ASSETS = BASE / 'monitoring_web'
 RELEASE = BASE / 'monitoring_agent' / 'release'
-PRIVATE = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'}
-CSP = ("default-src 'none'; script-src 'self' https://telegram.org; style-src 'self'; "
-       "font-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors https://web.telegram.org; "
-       "base-uri 'none'; form-action 'none'")
 
 
 async def asset(request: web.Request) -> web.StreamResponse:
@@ -34,7 +31,7 @@ async def asset(request: web.Request) -> web.StreamResponse:
         path = BASE / 'web' / 'sdk' / 'files' / name
     else:
         raise web.HTTPNotFound()
-    return web.FileResponse(path, headers={**PRIVATE, 'Content-Security-Policy': CSP})
+    return admin_asset(path)
 
 
 async def overview(request: web.Request) -> web.Response:

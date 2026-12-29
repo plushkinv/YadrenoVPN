@@ -58,6 +58,8 @@ def create_app(settings: WebSettings | None = None, *, ui_runtime=None) -> web.A
     add_ui_routes(app)
     from web_api.monitoring import add_routes as add_monitoring_routes
     add_monitoring_routes(app)
+    from web_api.statistics import add_routes as add_statistics_routes
+    add_statistics_routes(app)
     from web_api.editor import add_routes as add_editor_routes
     add_editor_routes(app)
     from web_api.ui_publications import add_routes as add_ui_publication_routes

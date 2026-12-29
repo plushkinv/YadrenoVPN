@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 İstatistikler",
   "monitor.title": "📡 Ağ izleme",
   "monitor.button_outages": "🔴 Ağ izleme · {count} kesinti",
   "monitor.button_warnings": "🟠 Ağ izleme · {count} uyarı",

@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Štatistiky",
   "monitor.title": "📡 Monitor siete",
   "monitor.button_outages": {
     "one": "🔴 Monitor siete · {count} výpadok",

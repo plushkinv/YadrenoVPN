@@ -1,10 +1,11 @@
 
 from localization import text as _tr
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from typing import List, Dict, Any, Optional
 
 from bot.utils.telegram_links import build_telegram_link
+from bot.utils.web_app_buttons import public_web_app_url
 
 def state_pair_buttons(
     is_left_active: bool,
@@ -87,9 +88,15 @@ def admin_main_menu_kb() -> InlineKeyboardMarkup:
     builder.row(home_button())
     return builder.as_markup()
 
-def marketing_menu_kb() -> InlineKeyboardMarkup:
+def marketing_menu_kb(*, private: bool = False, bot_username: str | None = None) -> InlineKeyboardMarkup:
     """Menu of marketing tools."""
     builder = InlineKeyboardBuilder()
+    # Limit the Statistics button to the pilot bot during testing.
+    pilot = (bot_username or '').removeprefix('@').lower() == 'yadreno_vpnbot'
+    origin = public_web_app_url() if private and pilot else ''
+    if origin:
+        builder.row(InlineKeyboardButton(text=_tr('statistics.title'),
+                                         web_app=WebAppInfo(url=origin + '/statistics/')))
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.marketing_menu_kb.1'), callback_data='admin_broadcast'))
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.marketing_menu_kb.2'), callback_data='admin_referral'))
     builder.row(InlineKeyboardButton(text=_tr('admin_misc.marketing_menu_kb.3'), callback_data='admin_promocodes'))

@@ -19,6 +19,7 @@ from bot.states.admin_states import AdminStates
 from bot.keyboards.admin import admin_main_menu_kb, author_support_kb, marketing_menu_kb
 from bot.utils.admin import is_admin
 from bot.utils.telegram_links import build_telegram_link
+from bot.utils.web_app_buttons import supports_web_app
 from bot.utils.text import safe_edit_or_send
 from bot.utils.admin_monitoring_view import monitoring_turn, show_monitoring_screen
 
@@ -103,7 +104,10 @@ async def show_marketing_menu(callback: CallbackQuery, state: FSMContext):
     await safe_edit_or_send(
         callback.message,
         text,
-        reply_markup=marketing_menu_kb()
+        reply_markup=marketing_menu_kb(
+            private=supports_web_app(callback.message),
+            bot_username=getattr(callback.bot, 'my_username', None),
+        )
     )
     await callback.answer()
 

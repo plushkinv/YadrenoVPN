@@ -19,7 +19,7 @@ button,input{font:inherit;color:inherit;min-height:46px;background:none;border:0
 button{text-align:start;cursor:pointer;border-radius:12px;transition:background .15s,transform .15s}
 button:active{transform:scale(.982)}
 button:disabled{opacity:.42;cursor:default}
-button:focus-visible,input:focus-visible,.plot:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+button:focus-visible,input:focus-visible,a:focus-visible,.plot:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 svg{flex:none;vertical-align:middle}
 h1,h2,p{margin:0}
 h1{font-size:1.55rem;font-weight:800;letter-spacing:-.04em}
@@ -148,6 +148,7 @@ output{position:absolute;pointer-events:none;padding:9px;border-radius:10px;box-
 .blank,.center{text-align:center;color:var(--muted);padding:28px 8px}
 .center{max-width:370px;margin:12vh auto 0}
 .center h2{color:var(--fg);margin:18px auto 10px}
+.center a{color:var(--cyan);font-weight:750;text-underline-offset:.18em}
 .center svg{color:var(--cyan)}
 .primary{width:100%;text-align:center;min-height:48px;background:var(--cyan);color:var(--bg);font-weight:800;margin-top:18px}
 dialog{background:var(--card);border:1px solid var(--line);border-radius:var(--round);color:var(--muted);padding:var(--g);width:min(92%,420px)}

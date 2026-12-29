@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 آمار",
   "monitor.title": "📡 پایش شبکه",
   "monitor.button_outages": "🔴 پایش شبکه · {count} قطعی",
   "monitor.button_warnings": "🟠 پایش شبکه · {count} هشدار",

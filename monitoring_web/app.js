@@ -7,6 +7,7 @@ let balancerID='', moves=null
 const priorities = ['down','missing','warn','stale','checking','unknown','ok']
 const periods = [3600,21600,86400,604800]
 const base = '/api/v1/admin/monitoring'
+const setupUrl = 'https://t.me/YadrenoAdmin_Bot?start=scenario-yadreno_vpn-deploy_vpn_monitoring'
 const packs = await fetch('./strings.json').then(r=>r.json())
 let locale = navigator.language, t = packs[locale] || packs[locale.split('-')[0]] || packs.en
 let mode='', page='overview', filter='all', search='', detail='', seconds=3600, offset=0
@@ -328,6 +329,10 @@ function details() {
     ${metric(t.lastUpdate,date(r.stamp))+metric(t.last_ok,date(r.last_ok))+fields}</div></section>${type==='node' && n.passive?'':graph()}</div>
     <div>${related}<div class="sectionLine"><h2>${t.incidents}</h2><small>${t.seven}</small></div>${incidents(events)}</div></div>`
 }
+function setupPrompt() {
+  const link=`<a data-action="setup" href="${setupUrl}" rel="noreferrer">${html(t.scenario)}</a>`
+  return `<div class="center">${icon('network',44)}<h2>${t.empty}</h2><p>${html(t.setup).replace('{scenario}',link)}</p></div>`
+}
 function render() {
   const old=document.activeElement, key=old?.dataset
   const focus=old?.matches('input[type=search]')?'.search input':old?.matches('.plot')?'.plot':
@@ -335,7 +340,7 @@ function render() {
   const cursor=old?.selectionStart
   heading()
   const back=detail?iconBtn('back','back'):''
-  const body=!data.nodes.length?`<div class="center">${icon('network',44)}<h2>${t.empty}</h2><p>${t.setup}</p></div>`:
+  const body=!data.nodes.length?setupPrompt():
     detail?details():page==='overview'?overview():page==='balancers'?balancers():browse()
   main.innerHTML=`<div class="pageHead">${back}<h1>${detail?t.details:t[page]}</h1>
     ${page==='incidents'&&!detail?'<small>'+t.seven+'</small>':''}${iconBtn('reload','reload')}</div>
@@ -429,6 +434,11 @@ document.addEventListener('input',e=>{
   if(e.target.type==='search') {search=e.target.value; $('#list').innerHTML=listing()}
 })
 document.addEventListener('click',e=>{
+  const setup=e.target.closest('a[data-action="setup"]')
+  if(setup && !e.defaultPrevented && tg?.openTelegramLink) {
+    e.preventDefault()
+    return tg.openTelegramLink(setup.href)
+  }
   const btn=e.target.closest('button')
   if(!btn) return
   const {tab,key,action,period,filter:f,step}=btn.dataset

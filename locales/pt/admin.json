@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Estatísticas",
   "monitor.title": "📡 Monitor de rede",
   "monitor.button_outages": {
     "one": "🔴 Monitor de rede · {count} falha",

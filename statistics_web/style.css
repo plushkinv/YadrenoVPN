@@ -1,0 +1,137 @@
+/* Typography, theme tokens, safe areas and the operator shell come from monitoring. */
+nav{grid-template-columns:1fr 1.26fr 1fr}
+main{transition:opacity .16s}
+main[aria-busy=true]{opacity:.64;cursor:progress}
+header .tools{gap:7px}
+.brand b{white-space:nowrap;font-size:clamp(16px,5vw,1.15rem)}
+.heading{margin-top:8px;flex-wrap:wrap;gap:6px}
+.heading h1{font-size:clamp(1.25rem,5.9vw,1.68rem)}
+.pager,.period,.currency,.choices,.choices button,.expand,.keys,.keys span,.card h2,.option{
+  display:flex;align-items:center;justify-content:center;gap:6px}
+.pager{gap:0;max-width:100%;margin-inline-start:auto;border-radius:15px;background:var(--card);border:1px solid var(--line)}
+.pager button{color:var(--fg);min-height:44px;font-weight:760;font-size:.81rem}
+.pager .iconBtn{width:44px;color:var(--cyan)}
+.period{padding-inline:7px;line-height:1.25;text-align:center}
+.period:only-child{padding-inline:15px}
+.dates{justify-content:start;gap:7px;color:var(--muted);font-size:.82rem;margin:6px 0 16px}
+.currency{font-size:.79rem;min-height:44px;font-weight:800;color:var(--cyan);margin:-9px 0;margin-inline-start:auto;padding:0 6px;
+  white-space:nowrap;flex-shrink:0}
+.choices{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:4px;gap:3px;margin-bottom:14px}
+.choices button{min-height:44px;flex:1;padding:5px 6px;line-height:1.25;color:var(--muted);
+  font-size:.84rem;text-align:center;font-weight:750}
+.choices button[aria-pressed=true]{background:var(--layer);color:var(--cyan);box-shadow:0 2px 6px #0001}
+.choices button+button:last-child:nth-child(2){flex:1.25}
+.visual{--accent:var(--cyan);padding-block:clamp(14px,4vw,24px)}
+.visual:is(.average,.trials,.coupon_uses,.referral_buyers){--accent:var(--orange)}
+.visual:is(.sales,.buyers,.issued,.visits){--accent:var(--green)}
+.visual:is(.orders,.first_buyers){--accent:var(--yellow)}
+.visual>*{position:relative}
+.lead{display:grid;grid-template-columns:1fr auto;gap:0}
+.keyFigure{display:contents}
+.lead .tools{grid-area:1/2;margin-block:-11px;margin-inline-end:-7px;gap:0}
+.lead .iconBtn{background:none;border:none;color:var(--muted);width:44px;min-height:44px}
+.caption{font-size:.89rem;font-weight:700;color:var(--muted)}
+.caption:first-letter{text-transform:uppercase}
+.keyFigure strong{grid-column:1/-1;color:var(--fg);font-size:clamp(1.75rem,8vw,2.38rem);white-space:nowrap;
+  font-weight:800;line-height:1.28;letter-spacing:-.043em;margin-top:3px}
+.plot{height:clamp(158px,24vh,222px);font-size:.71rem;font-weight:620;cursor:crosshair;margin-block:14px 16px;
+  color:var(--muted);border-radius:5px;user-select:none;outline-offset:4px}
+.guide{stroke:var(--muted);stroke-opacity:.19;stroke-dasharray:3 4}
+.spot{fill:var(--accent);stroke:var(--card);stroke-width:2}
+.plot output{color:var(--fg);font-weight:750;box-shadow:0 5px 16px #041e3022}
+.nothing{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;
+  color:var(--muted);min-height:146px;margin-bottom:12px}
+.nothing svg{color:var(--cyan)}
+.metrics,.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(7.5rem,50% - 4px)),1fr));gap:8px}
+.metrics.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))}
+.metrics button{display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--line);
+  padding:11px 12px;border-radius:14px;gap:6px;background:color-mix(in srgb,var(--bg) 35%,transparent)}
+.metrics button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 74%,var(--card));
+  background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.metrics span{display:flex;align-items:center;gap:6px;font-size:.77rem;line-height:1.35;color:var(--muted);font-weight:670}
+.metrics [aria-pressed=true] span{color:var(--accent)}
+.metrics b,.parts b{font-size:1.13rem;letter-spacing:-.024em;max-width:100%;line-height:1.3}
+.income .plot{cursor:pointer;margin-bottom:9px}
+.bar{fill:var(--cyan);opacity:.62}
+.bar.future{fill:url(#prepaid);opacity:.8}
+.bar.selected{opacity:1;stroke:var(--fg);stroke-width:1.8}
+.tick.selected{fill:var(--fg);font-weight:800}
+.keys{gap:6px 14px;flex-wrap:wrap;justify-content:start;color:var(--muted);font-size:.73rem}
+.keys i{color:var(--cyan);width:9px;height:9px;border-radius:3px}
+.keys .prepaid i{background:repeating-linear-gradient(120deg,var(--orange) 0 2px,transparent 2px 4px)}
+.parts{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.parts>div{display:grid;align-content:space-between;gap:6px}
+.parts>div+div{padding-inline-start:12px;border-inline-start:1px solid var(--line)}
+.card h2{justify-content:start;gap:9px;margin-bottom:5px}
+.card h2 svg,.example svg{color:var(--cyan)}
+.card h2 svg{width:19px}
+.rank{padding-block:13px 10px}
+.rank .row,.datum{align-items:baseline;flex-wrap:wrap;row-gap:5px}
+.rank b,.rank strong,.datum b{overflow-wrap:anywhere;line-height:1.45}
+.rank strong,.datum b{text-align:end;flex:none;max-width:100%;margin-inline-start:auto}
+.rank small{margin-top:4px}
+.planMeta{display:flex;flex-wrap:wrap;gap:4px 12px}
+.planMeta span:last-child{margin-inline-start:auto}
+.rank:last-child,.datum:last-child{padding-bottom:0}
+.rank+.rank,.datum+.datum{border-top:1px solid var(--line)}
+progress{appearance:none;display:block;width:100%;height:6px;border:none;border-radius:8px;background:var(--layer);
+  overflow:hidden;margin-top:11px;--fill:var(--cyan)}
+progress::-webkit-progress-bar{background:var(--layer)}
+progress::-webkit-progress-value{background:var(--fill);border-radius:7px}
+progress::-moz-progress-bar{background:var(--fill);border-radius:7px}
+.rank:nth-of-type(4n+2) progress{--fill:var(--orange)}
+.rank:nth-of-type(4n+3) progress{--fill:var(--green)}
+.rank:nth-of-type(4n) progress{--fill:var(--yellow)}
+.expand{width:100%;margin-top:10px;color:var(--cyan);font-weight:750}
+.expand[aria-expanded=true] svg{transform:rotate(180deg)}
+.ratio{display:block;font-size:2rem;color:var(--cyan);letter-spacing:-.04em;margin-block:12px 0}
+.ratio+progress{height:9px;margin-bottom:8px}
+.datum{padding-block:12px;line-height:1.4}
+.datum span{color:var(--muted);font-size:.85rem}
+.example{display:flex;gap:10px;color:var(--muted);font-size:.85rem;line-height:1.55}
+footer{color:var(--muted);text-align:center;font-size:.74rem;margin:20px auto}
+dialog{max-height:min(82dvh,720px);padding-top:10px;overscroll-behavior:contain}
+dialog .row{position:sticky;top:-11px;background:var(--card);padding:4px 0}
+dialog p{color:var(--fg);line-height:1.65}
+.option{width:100%;justify-content:space-between;min-height:48px;padding-inline:12px;color:var(--fg);font-weight:690}
+.option[aria-pressed=true]{color:var(--cyan);background:var(--layer)}
+dialog h3{margin:8px 0;color:var(--cyan);font-size:1rem}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:9px 0;border-bottom:1px solid var(--line);font-size:.83rem;font-weight:630}
+td{text-align:end;color:var(--fg);font-weight:750}
+@media(min-width:700px){
+  .choices{max-width:520px}
+  .plot{height:245px}
+  .heading{margin-top:14px}
+  .dates{margin-top:0}
+}
+@media(min-width:1024px){
+  .split{grid-template-columns:1.4fr 1fr}
+  .choices{margin-bottom:20px;max-width:calc((100% - 22px)*.5833)}
+  .dates{margin-block:-3px 20px}
+  .plot{height:clamp(200px,24vw,290px)}
+  .heading{margin-top:10px}
+  .pager{gap:5px}
+  .pager button{font-size:.89rem}
+  .metrics button{padding:14px 16px}
+  .metrics b,.parts b{font-size:1.25rem}
+  .metrics span{font-size:.84rem}
+}
+@media(max-width:385px){
+  .metrics button{padding:10px 9px}
+  .metrics span{font-size:.74rem}
+  .metrics b{font-size:1.05rem}
+  .choices button{font-size:.78rem;padding-inline:4px}
+  .pager button{font-size:.76rem}
+  .heading h1{font-size:1.2rem}
+  .period{padding-inline:3px}
+}
+@media(max-width:355px){
+  .metrics span svg,.choices svg{display:none}
+  .heading h1{font-size:1.1rem}
+  .choices button{font-size:.74rem}
+  .metrics b{font-size:1rem}
+}
+@media(hover:hover){
+  .metrics button:hover,.choices button:hover,.option:hover{border-color:var(--cyan);color:var(--cyan)}
+}

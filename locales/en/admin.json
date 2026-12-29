@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Statistics",
   "monitor.title": "📡 Network monitoring",
   "monitor.button_outages": {
     "one": "🔴 Network monitoring · {count} outage",

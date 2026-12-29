@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Статистика",
   "monitor.title": "📡 Мониторинг сети",
   "monitor.button_outages": {
     "one": "🔴 Мониторинг сети · {count} авария",

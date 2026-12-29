@@ -4,7 +4,7 @@
 - **Network** · [Servers and nodes](#servers-and-nodes) · [Device limits](#ip-address-or-device-limits) · [Monitoring](#network-monitoring) · [Synchronization](#panel-synchronization)
 - **Customers** · [Users and keys](#users-and-keys) · [Support](#user-messages-and-support) · [Traffic](#traffic-accounting) · [Deleting keys](#deleting-keys)
 - **Sales** · [Plans](#plans) · [Groups and subscriptions](#plan-and-server-groups) · [Trials](#trial-subscription) · [Payments](#payments) · [Balance](#user-balance)
-- **Marketing** · [Broadcasts](#broadcasts-and-notifications) · [Promo codes and coupons](#promo-codes-and-coupons) · [Referrals](#referral-program)
+- **Marketing** · [Statistics](#statistics) · [Broadcasts](#broadcasts-and-notifications) · [Promo codes and coupons](#promo-codes-and-coupons) · [Referrals](#referral-program)
 - **Interface** · [Text and placeholders](#editing-text) · [Bottom buttons](#telegram-bottom-buttons) · [Website and Mini App](#web-and-mini-app-everyday-settings) · [YaAdmin](YAADMIN_GUIDE.en.md)
 - **Maintenance** · [Backups](#backups) · [Updates and rollback](#updates) · [Logs](#logs) · [Extensions](#extensions) · [Reset](#resetting-customization) · [Support the author](#supporting-the-author)
 
@@ -300,6 +300,17 @@ On the user card, next to **💰 Баланс (Balance)** select **➕ Попо�
 **To enable balance payments**, open **Маркетинг → 🔗 Реферальная система (Marketing → Referral program)**. Check that the program is enabled and the mode button reads **💰 Режим: На баланс (Mode: To balance)**. Customers can use their balance for purchases or renewals and pay any remainder with another available method. There is no separate partial payment switch.
 
 In this mode, ask the Customizer to add **💰 Пополнить (Top up)** for customers. The customer enters an amount and chooses an external payment method. Even with a discount, the full requested amount is credited.
+
+## Statistics
+
+During testing, only administrators of `@Yadreno_VPNbot` see this button. Other bots hide it even with the website enabled. If you administer this bot, enable the [HTTPS website](#connect-the-website) and open **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → Statistics)** in a private chat. The first button opens the reports in a separate Mini App.
+
+Tap the period name to choose a day, week, month, quarter, year or all time. Use the arrows to move between periods. Dates use the bot's time zone and weeks start on Monday. Select a metric below the chart and tap a point to inspect it. The table button lists exact values. Tap ⓘ for the calculation.
+
+- **Оплаты → Обзор (Payments → Overview).** Cash received includes external plan payments and balance top-ups. Plan sales include purchases and renewals after discounts, including any balance used. Spending balance never counts as a second cash receipt. Plans are ranked by sales value. Tap **Покупки (Purchases)** to compare order counts. If the history includes multiple currencies, select one next to the dates.
+- **Оплаты → Доход по месяцам (Payments → Monthly revenue).** Tap a bar to see how much comes from earlier payments and that month's payments, broken down by plan. A three-month plan paid for in December at ₽300 contributes ₽100 each to December, January and February. Stripes mark future portions of plans already paid for. Terms are rounded to the nearest whole month. Short or unknown terms count as one month. Expenses are not deducted.
+- **Пользователи (Users).** Each buyer counts once per period even with several orders. First-time buyers can include people who registered earlier. New user conversion measures the share of new users who bought a plan in the same period.
+- **Маркетинг (Marketing).** Select referrals, promo codes or coupons to see referred buyers and rewards by level, link visits and code redemptions, or coupons issued and redeemed by source. A coupon can be issued in one month and redeemed in another.
 
 ## Broadcasts and notifications
 
@@ -625,7 +636,7 @@ Happ is suggested by default. Choose a device and another client such as INCY in
 
 ## Network monitoring
 
-Open **Админ-панель → Серверы → Мониторинг сети (Admin panel → Servers → Network monitoring)** in a private bot chat with the HTTPS site enabled. To collect data for an existing 3X-UI network, run the **Мониторинг VPN-сети (VPN network monitoring)** scenario in Yadreno Admin. Monitoring runs independently after setup.
+Open **Админ-панель → Серверы → Мониторинг сети (Admin panel → Servers → Network monitoring)** in a private bot chat with the HTTPS site enabled. If the network is not connected yet, tap **Мониторинг VPN-сети (VPN network monitoring)** in the **Подключите сеть (Connect your network)** prompt. Yadreno Admin opens the scenario preview. Start it there for your existing 3X-UI network. Monitoring runs independently after setup.
 
 When you open **Servers** or tap **Refresh**, the red badge shows the number of active outages. When there are no outages, orange counts quality warnings and missing reports. This works even with notifications off.
 

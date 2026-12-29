@@ -46,6 +46,8 @@ The built-in agent has four separate tools:
 
 Open **🤖 Yadreno Admin** for a Russian-language video that shows the four agent modes and helps you choose one for your task.
 
+During testing, only administrators of `@Yadreno_VPNbot` see **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → [Statistics](ADMIN_GUIDE.en.md#statistics))** in a private chat with the HTTPS site enabled. Customer site themes do not affect these reports.
+
 To stop the current request in either the Admin or Customizer chat, send `/cancel`.
 
 ### Core editing
@@ -427,7 +429,7 @@ If the editor reports a technical error, give support the message and diagnostic
 
 ## Network monitoring
 
-In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network monitoring** on the plan that includes network expansion. Start with SSH access to the Master. The agent checks each entry and exit, asks about ambiguous links and requests access to the remaining servers. This works with existing YadrenoVPN and compatible 3x-UI deployments, including multiple exits per entry.
+In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network monitoring**. You can also tap the scenario name in the VPN bot’s **Подключите сеть (Connect your network)** prompt to open the same preview. To start, you need a plan that includes network expansion and SSH access to the Master. The agent checks each entry and exit, asks about ambiguous links and requests access to the remaining servers. This works with existing YadrenoVPN and compatible 3x-UI deployments, including multiple exits per entry.
 
 YadrenoAdmin installs one probe per machine, even when it combines Master, entry and exit roles. It checks each configured inbound and route separately and reports to your VPN bot. Supported protocols include AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. Client checks use dedicated monitoring credentials.
 

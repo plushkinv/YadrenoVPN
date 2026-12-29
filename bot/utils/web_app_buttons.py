@@ -3,6 +3,12 @@ import re
 from urllib.parse import urlsplit
 
 
+def supports_web_app(message) -> bool:
+    """Telegram accepts inline Mini App buttons only in private non-business chats."""
+    return (getattr(getattr(message, 'chat', None), 'type', None) == 'private'
+            and not getattr(message, 'business_connection_id', None))
+
+
 def validate_web_app_url(value, *, template=False):
     if not isinstance(value, str) or not value or len(value) > 2048 or any(char.isspace() or ord(char) < 32 for char in value):
         raise ValueError('web_app requires an HTTPS URL')

@@ -6,6 +6,7 @@ import re
 
 from core.results import CoreError
 from core.client_import import CLIENTS, MAX_TOKEN_LENGTH
+from core import statistics
 from database.monitor_history import METRICS as MONITOR_METRICS
 from database.db_monitoring import POLICY
 
@@ -209,6 +210,28 @@ route('POST', 'admin/monitoring/policy', monitor_policy, obj({'node':text_bound(
 route('GET', 'admin/monitoring/switches', obj({'switches':array(obj({
     'stamp':I, 'src':S, 'dest':S, 'reason':S, 'count':I})), 'more':B}),
     query={'node':text_bound(63),'offset':{'type':'integer','minimum':0,'maximum':10000000}})
+stats_period = {'type': 'string', 'enum': list(statistics.PERIODS)}
+stats_query = {'period': stats_period, 'date': text_bound(10)}
+stats_axis = {'locale': S, 'direction': S, 'timezone': S, 'labels': array(S), 'previous': NS, 'next': NS}
+stats_range = {**stats_axis, 'period': stats_period, 'start': S, 'end': S, 'unit': S}
+stats_tariffs = array(obj({'name': S, 'days': NI, 'orders': I, 'amount': I}))
+stats_sales = obj(dict.fromkeys(statistics.SALES, I))
+stats_users = dict.fromkeys(statistics.USERS, I)
+stats_marketing = obj(dict.fromkeys(statistics.MARKETING, I))
+route('GET', 'admin/statistics/payments', obj({**stats_range, 'currencies': array(obj({
+    'currency': S, 'points': array(stats_sales), 'totals': stats_sales, 'tariffs': stats_tariffs,
+}))}), query=stats_query)
+route('GET', 'admin/statistics/income', obj({**stats_axis, 'current': S, 'focus': S, 'currencies': array(obj({
+    'currency': S, 'points': array(obj({'amount': I, 'earlier': I, 'orders': I, 'tariffs': stats_tariffs})),
+}))}), query={'date': stats_query['date']})
+route('GET', 'admin/statistics/users', obj({**stats_range,
+    'points': array(obj(stats_users)), 'totals': obj({**stats_users, 'converted': I})}), query=stats_query)
+route('GET', 'admin/statistics/marketing', obj({**stats_range,
+    'points': array(stats_marketing), 'totals': stats_marketing,
+    'rewards': array(obj({'level': I, 'currency': S, 'orders': I, 'amount': I, 'days': I})),
+    'promos': array(obj({'name': S, 'visits': I, 'conversions': I, 'uses': I, 'free': I})),
+    'coupons': array(obj({'name': S, 'issued': I, 'uses': I, 'free': I})),
+}), query=stats_query)
 route('POST', 'admin/ui/preset', ref('UiSettings'), obj({'preset': text_bound(32)}))
 route('GET', 'admin/ui/editor', ref('EditorState'))
 route('GET', 'admin/ui/editor/requests/{request_id}/files/{file_id}', {'type': 'string', 'format': 'binary'},

@@ -1,4 +1,5 @@
 {
+  "statistics.title": "📊 Thống kê",
   "monitor.title": "📡 Giám sát mạng",
   "monitor.button_outages": "🔴 Giám sát mạng · {count} sự cố",
   "monitor.button_warnings": "🟠 Giám sát mạng · {count} cảnh báo",

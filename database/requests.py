@@ -20,6 +20,7 @@ from database.db_servers import *
 from database.db_monitoring import *
 from database.db_tariffs import *
 from database.db_stats import *
+from database.db_statistics import *
 from database.db_groups import *
 from database.db_settings import *
 from database.db_payment_settings import *
