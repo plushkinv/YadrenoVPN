@@ -216,6 +216,10 @@ func checkInterface(ctx context.Context, r Route) Object {
 		}
 	}
 	if internet["internet"] == true {
+		if cfg.Balancer != nil {
+			// Compare the same end-to-end delay for tunnel and proxy candidates.
+			data["delay"] = internet["delay"]
+		}
 		// HTTPS through the selected peer proves reachability even when echo replies are filtered.
 		if data["state"] != "ok" {
 			// A filtered gateway cannot supply a packet-loss estimate.

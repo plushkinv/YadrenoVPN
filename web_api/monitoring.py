@@ -12,7 +12,7 @@ from aiohttp import web
 from core.results import CoreError
 from core.web_ui import require_preview_administrator
 from database import requests as db
-from database.monitor_history import RANGES, snapshot, timeline
+from database.monitor_history import RANGES, snapshot, switch_history, timeline
 from localization import LANGUAGES, language
 from monitoring.observations import ingest, subjects
 from web_api.auth import SESSION_KEY, client_ip
@@ -74,6 +74,23 @@ async def alerts(request: web.Request) -> web.Response:
     return web.json_response(db.monitor_save_preferences(await request.json()))
 
 
+async def policy(request: web.Request) -> web.Response:
+    require_preview_administrator(request[SESSION_KEY])
+    data = await request.json()
+    try:
+        return web.json_response(db.monitor_save_policy(data['node'],data['policy']))
+    except (ValueError, KeyError, TypeError):
+        raise CoreError('invalid_request') from None
+
+
+async def switches(request: web.Request) -> web.Response:
+    require_preview_administrator(request[SESSION_KEY])
+    node = request.query.get('node')
+    if not any(n['id']==node and 'policy' in n for n in db.monitor_topology()['nodes']):
+        raise CoreError('invalid_request')
+    return web.json_response(await asyncio.to_thread(switch_history,node,int(request.query.get('offset',0))))
+
+
 def _identity(request: web.Request) -> dict:
     header = request.headers.get('Authorization', '')
     node = db.monitor_identity(header[7:]) if header.startswith('Bearer ') else None
@@ -88,7 +105,7 @@ async def report(request: web.Request) -> web.Response:
         raise web.HTTPUnsupportedMediaType()
     try:
         data = await request.json()
-        await asyncio.to_thread(ingest, owner, data)
+        desired = await asyncio.to_thread(ingest, owner, data)
     except (ValueError, TypeError, RecursionError):
         raise web.HTTPBadRequest(headers=PRIVATE) from None
     manifest = RELEASE / 'manifest.json'
@@ -98,6 +115,8 @@ async def report(request: web.Request) -> web.Response:
             result = json.loads(manifest.read_bytes())
         except (OSError, ValueError):
             result = {}
+    if desired:
+        result['policy'] = desired
     return web.json_response(result, headers=PRIVATE)
 
 
@@ -137,3 +156,5 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get('/api/v1/admin/monitoring', overview)
     app.router.add_get('/api/v1/admin/monitoring/history', chart)
     app.router.add_post('/api/v1/admin/monitoring/alerts', alerts)
+    app.router.add_post('/api/v1/admin/monitoring/policy', policy)
+    app.router.add_get('/api/v1/admin/monitoring/switches', switches)

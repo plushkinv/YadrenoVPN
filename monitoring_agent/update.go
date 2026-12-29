@@ -20,6 +20,7 @@ import (
 
 type Artifact struct{ Digest, Signature string }
 type Manifest struct {
+	Policy  *Policy `json:"policy,omitempty"`
 	Version string
 	Files   map[string]Artifact
 }

@@ -13,6 +13,7 @@ from database.db_settings import get_setting, set_setting
 from database.monitor_history import history, history_path, reconcile
 
 __all__ = ['monitor_topology', 'monitor_register', 'monitor_revoke', 'monitor_identity','monitor_revisions',
+           'monitor_save_policy',
            'monitor_preferences', 'monitor_save_preferences', 'monitor_online', 'monitor_active']
 
 FLAGS = ('outage', 'missing', 'quality', 'recovery')
@@ -41,14 +42,40 @@ def monitor_active() -> bool:
 ROLES = ('master', 'entry', 'exit')
 PROTOCOLS = ('awg', 'wireguard', 'vless', 'hysteria2', 'trojan', 'shadowsocks', 'vmess')
 
+POLICY = dict(interval=(10,5,60), failures=(3,1,20), latency=(400,50,5000),
+              window=(300,60,3600), loss=(20,1,100), recovery=(180,10,3600),
+              idle=(1800,60,86400), top=(3,1,100))
+
+
+def monitor_save_policy(node: str, values: dict) -> dict:
+    """A settings edit must never invalidate a probe credential or its active checks."""
+    if (type(values) is not dict or set(values) != {*POLICY, 'revision'}
+            or type(values['revision']) is not int or any(
+                type(values[k]) is not int or not lo <= values[k] <= hi for k,(_,lo,hi) in POLICY.items())):
+        raise ValueError('invalid policy')
+    with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        row = conn.execute('SELECT policy FROM monitor_nodes WHERE id=? AND token_hash IS NOT NULL',
+                           (_identifier(node),)).fetchone()
+        if not row or not row[0] or json.loads(row[0])['revision'] != values['revision']:
+            raise ValueError('stale policy')
+        saved = dict(values, revision=values['revision'] + 1)
+        conn.execute('UPDATE monitor_nodes SET policy=? WHERE id=?', (json.dumps(saved), node))
+        return saved
+
 
 def _topology(conn: sqlite3.Connection) -> dict:
     nodes = []
     for row in conn.execute(
-            'SELECT id,name,master,entry,exit,server_id,guid,created_at,revision FROM monitor_nodes '
-            'WHERE token_hash IS NOT NULL ORDER BY id'):
+            'SELECT id,name,master,entry,exit,server_id,guid,created_at,revision,policy,passive FROM monitor_nodes '
+            'WHERE token_hash IS NOT NULL OR passive=1 ORDER BY id'):
         node = dict(row)
         node['roles'] = [role for role in ROLES if node.pop(role)]
+        if raw := node.pop('policy'):
+            node['policy'] = json.loads(raw)
+            node['roles'].append('balancer')
+        if node.pop('passive'):
+            node['passive'] = True
         nodes.append(node)
     checks = [dict(row) for row in conn.execute('SELECT * FROM monitor_checks WHERE revision>0 ORDER BY id')]
     return {'nodes': nodes, 'checks': checks}
@@ -71,7 +98,7 @@ def monitor_identity(token: str) -> dict | None:
 
 def monitor_revisions(topology: dict) -> dict[str, int]:
     """The revision is also the receiver's activation time in Unix microseconds."""
-    result = {'node:' + row['id']: row['revision'] for row in topology['nodes']}
+    result = {'node:' + row['id']: row['revision'] for row in topology['nodes'] if not row.get('passive')}
     result.update({r['purpose'] + ':' + r['id']: r['revision'] for r in topology['checks']})
     master = next((r for r in topology['nodes'] if 'master' in r['roles']), None)
     if master and master['server_id'] is not None:
@@ -123,12 +150,20 @@ def _save_node(conn: sqlite3.Connection, key: str, row: dict, rev: int) -> bool:
     saved = conn.execute('SELECT * FROM monitor_nodes WHERE id=?', (key,)).fetchone()
     old = dict(saved) if saved else {}
     new = {**old, **row}
-    roles = row.get('roles', [role for role in ROLES if old.get(role)])
-    if (not isinstance(roles, list) or not roles or any(r not in ROLES for r in roles)
+    roles = row.get('roles', [role for role in ROLES if old.get(role)] + (['balancer'] if old.get('policy') else []))
+    if (not isinstance(roles, list) or not roles or any(r not in (*ROLES,'balancer') for r in roles)
             or len(roles) != len(set(roles))):
         raise ValueError('invalid node roles')
     digest = new.get('token_hash')
-    if not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest):
+    passive = row.get('passive', bool(old.get('passive')) and not digest)
+    if type(passive) is not bool or passive and (roles != ['exit'] or digest is not None or old.get('token_hash')):
+        raise ValueError('only uninstrumented exits can be passive')
+    policy = None
+    if 'balancer' in roles:
+        if set(roles) != {'entry', 'balancer'}:
+            raise ValueError('dedicated balancer Entry required')
+        policy = old.get('policy') or json.dumps(dict(revision=1, **{k:v[0] for k,v in POLICY.items()}))
+    if not passive and (not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest)):
         raise ValueError('invalid node registration')
     server = new.get('server_id')
     if server is not None and (type(server) is not int or server < 1 or 'master' not in roles):
@@ -138,14 +173,14 @@ def _save_node(conn: sqlite3.Connection, key: str, row: dict, rev: int) -> bool:
         raise ValueError('only entries have a guid')
     flags = tuple(int(r in roles) for r in ROLES)
     name = _label(new.get('name'))
-    rotated = digest != old.get('token_hash')
+    rotated = digest != old.get('token_hash') or int(passive) != old.get('passive', 0)
     if 'replace' in row:
         expected = row['replace']
         if ('token_hash' not in row or not old.get('token_hash') or type(expected) is not int
                 or not 0 < expected <= old['revision'] or (expected == old['revision'] and not rotated)):
             raise ValueError('replacement requires current revision and a new credential')
     fields = (*flags, server, guid)
-    unchanged = saved and fields == tuple(old[k] for k in (*ROLES, 'server_id', 'guid'))
+    unchanged = saved and fields == tuple(old[k] for k in (*ROLES, 'server_id', 'guid')) and policy == old.get('policy')
     if unchanged and not rotated and name == old['name']:
         return False
     if (rotated and old.get('token_hash') or 'replace' in row) and row.get('replace') != old.get('revision'):
@@ -156,20 +191,21 @@ def _save_node(conn: sqlite3.Connection, key: str, row: dict, rev: int) -> bool:
                  'master=excluded.master,entry=excluded.entry,exit=excluded.exit,token_hash=excluded.token_hash,'
                  'server_id=excluded.server_id,guid=excluded.guid,revision=excluded.revision',
                  (key, name, digest, *fields, rev // 1000000, revision))
-    return rotated or guid != old.get('guid')
+    conn.execute('UPDATE monitor_nodes SET policy=?,passive=? WHERE id=?', (policy,int(passive),key))
+    return rotated or guid != old.get('guid') or policy != old.get('policy')
 
 
 def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
     if not isinstance(plan, dict) or plan.keys() - {'nodes','checks','remove_nodes','remove_checks','refresh'}:
         raise ValueError('invalid registration')
-    nodes = _rows(plan, 'nodes', {'id','roles','name','token_hash','server_id','guid','replace'})
+    nodes = _rows(plan, 'nodes', {'id','roles','name','token_hash','server_id','guid','replace','passive'})
     checks = _rows(plan, 'checks', {'id','source','target','purpose','protocol','transport','selector'})
     removed = _remove(plan, 'remove_nodes', nodes)
     drop = _remove(plan, 'remove_checks', checks)
     active = monitor_revisions(before)
     rev = max(time.time_ns() // 1000, max(active.values(), default=0) + 1)
     for key in removed:
-        conn.execute('UPDATE monitor_nodes SET token_hash=NULL WHERE id=?', (key,))
+        conn.execute('UPDATE monitor_nodes SET token_hash=NULL, passive=0 WHERE id=?', (key,))
     changed = {key for key, row in nodes.items() if _save_node(conn, key, row, rev)}
     hosts = {r['id']: r['roles'] for r in _topology(conn)['nodes']}
     if sum('master' in roles for roles in hosts.values()) > 1:
@@ -178,6 +214,7 @@ def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
     # Validate the final assignments, including unchanged checks on hosts whose roles changed.
     old = {r['id']: r for r in before['checks']}
     conn.execute('UPDATE monitor_checks SET revision=0 WHERE revision>0')
+    paths = set()
     for key in sorted((old.keys() | checks.keys()) - drop):
         prev = old.get(key, {})
         row = {**prev, **checks.get(key, {})}
@@ -190,6 +227,10 @@ def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
         origin, dest = ('entry','exit') if purpose=='link' else ('master','entry')
         if origin not in hosts.get(source, ()) or dest not in hosts.get(target, ()):
             raise ValueError('invalid check endpoints')
+        if 'balancer' in hosts[source]:
+            if (source,target) in paths:
+                raise ValueError('only one route per exit')
+            paths.add((source,target))
         selector = _label(row.get('selector'))
         transport = _label(row['transport']) if row.get('transport') else ''
         same = prev and (selector,transport)==(prev['selector'],prev['transport'])

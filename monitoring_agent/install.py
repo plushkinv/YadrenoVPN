@@ -1,9 +1,10 @@
-"""Linux host enrolment, run over the owner's SSH connection. No listening TCP ports."""
+"""Linux host enrolment. Only a dedicated balancer accepts local client traffic."""
 from __future__ import annotations
 
 import argparse
 from hashlib import sha256
 import http.client
+import hmac
 import ipaddress
 import json
 import os
@@ -16,6 +17,7 @@ import ssl
 import subprocess
 import tempfile
 import time
+import uuid
 from urllib.parse import urlsplit
 
 USER = 'yadreno-monitor'
@@ -105,6 +107,12 @@ def proxy_config(config: dict, profiles: dict) -> dict | None:
         tag = 'Checks-' + key
         row['Socket'] = str(RUN / (tag+'.sock'))
         inbounds.append(dict(listen=row['Socket']+',0600', protocol='http', tag=tag, settings={}))
+        if config.get('Balancer'):
+            identity = hmac.digest(config['Token'].encode(), ('route:'+key).encode(), 'sha256')[:16]
+            inbound = 'Auto-' + key
+            inbounds.append(dict(listen=row['Socket']+'.auto,0600', protocol='vless', tag=inbound,
+                                 settings={'decryption':'none','clients':[{'id':str(uuid.UUID(bytes=identity))}]}))
+            rules.append(dict(type='field', inboundTag=[inbound], outboundTag=tag))
         outbounds.append(dict(profile, tag=tag))
         rules.append(dict(type='field', inboundTag=[tag], outboundTag=tag))
     if not rules:
@@ -144,7 +152,7 @@ WantedBy=multi-user.target
 TUNNELS = {'awg','wireguard'}
 PROXIES = {'vless','hysteria2','trojan','shadowsocks','vmess'}
 LISTS = {'Inbounds','Interfaces','Services','Listeners'}
-HOST = {'Origin','Address','Interface','Xray','Stats','DNS','ExpectedIP','Revision'} | LISTS
+HOST = {'Origin','Address','Interface','Xray','Stats','DNS','ExpectedIP','Revision','Balancer'} | LISTS
 SERVICE = USER + '.service'
 PROXY = USER + '-proxy.service'
 
@@ -218,7 +226,7 @@ def _validate(config: dict, profiles: dict) -> None:
     if not {'Origin', 'Address'} <= config.keys():
         raise ValueError('Origin and Address required')
     revision(config)
-    for k in HOST - LISTS - {'Revision'}:
+    for k in HOST - LISTS - {'Revision','Balancer'}:
         if k in config and (not isinstance(config[k], str) or not config[k].strip()):
             raise ValueError('invalid ' + k)
     for k in LISTS:
@@ -269,6 +277,26 @@ def _validate(config: dict, profiles: dict) -> None:
         raise ValueError('missing or unused proxy profile')
     if required and 'Xray' not in config:
         raise ValueError('Xray required for proxy checks')
+    if 'Balancer' in config:
+        b = config['Balancer']
+        if (type(b) is not dict or set(b) != {'Port','Health','Resolver'}
+                or type(b['Port']) is not int or not 1024 <= b['Port'] <= 65535
+                or not seen or len(config.get('Inbounds', [])) != 1
+                or not config.get('Stats') or not os.path.isabs(config.get('Xray',''))
+                or any(len(peers) > 1 for peers in interfaces.values())
+                or any(r['Purpose'] != 'link' or not r.get('ExpectedIP') for r in config['Checks'])):
+            raise ValueError('invalid balancer settings')
+        for route in config['Checks']:
+            ipaddress.IPv4Address(route['ExpectedIP'])
+        host, sep, port = config['Stats'].rpartition(':')
+        if (not sep or not ipaddress.ip_address(host.strip('[]')).is_loopback
+                or not port.isdecimal() or not 1 <= int(port) <= 65535 or int(port) == b['Port']):
+            raise ValueError('dedicated loopback API required')
+        for value in (b['Health'], b['Resolver']):
+            if not isinstance(value, str) or not ipaddress.IPv4Address(value).is_global:
+                raise ValueError('public IPv4 control and resolver required')
+        if b['Health'] == config['Address']:
+            raise ValueError('independent health target required')
 
 
 def _managed() -> tuple[Path, ...]:

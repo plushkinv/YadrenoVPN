@@ -3,7 +3,7 @@ import {plot} from './charts.js'
 
 const $ = s => document.querySelector(s)
 const root = document.documentElement, dialog = $('dialog')
-const tabs = ['overview','servers','links','incidents']
+let balancerID='', moves=null
 const priorities = ['down','missing','warn','stale','checking','unknown','ok']
 const periods = [3600,21600,86400,604800]
 const base = '/api/v1/admin/monitoring'
@@ -82,6 +82,7 @@ function present(view,key) {
   return !!node
 }
 function heading() {
+  const tabs=['overview','servers','links',...(data.nodes.some(n=>n.policy)?['balancers']:[]),'incidents']
   const count = data.events.filter(e=>!e.ended).length
   $('#head').innerHTML = `<div class="brand"><div class="logo">${icon('pulse',26)}</div>
     <div><b>Yadreno<span>VPN</span></b><small>${t.title}</small></div></div>
@@ -91,7 +92,7 @@ function heading() {
     ${icon(k,22)}<span>${t[k]}</span>${k==='incidents'&&count&&!offset?'<em>'+count+'</em>':''}</button>`).join('')
 }
 function summary() {
-  const items = data.nodes.map(nodeKey).concat(data.checks.map(linkKey))
+  const items = data.nodes.filter(n=>!n.passive).map(nodeKey).concat(data.checks.map(linkKey))
   if(reading.panel) items.push('panel')
   const problems = items.filter(bad)
   const problem = sorted(problems,k=>k)[0]
@@ -116,10 +117,12 @@ function summary() {
 function graphInfo() {
   const [type,id] = detail.split(':')
   const errs = packets(links[id]) ? 'loss' : 'errors'
-  const modes = type==='link' ? ['delay',errs,'traffic'] : type==='probe'?['delay','errors']:
+  const modes = type==='link' ? ['delay',errs,'traffic',...(nodes[links[id]?.source]?.policy?['allocation','score']:[])] : type==='probe'?['delay','errors']:
     type==='node'?['traffic','resources']:type==='panel'?['users']:['traffic']
   const active = modes.includes(mode)?mode:modes[0]
   const [unit,series] = {
+    allocation:['%',[['key_share',t.keys_online,'cyan'],['traffic_share',t.share,'orange']]],
+    score:['',[['score',t.score,'cyan'],['active',t.keys_online,'orange']]],
     users:['',[['users',t.users,'cyan'],['keys_online',t.keys_online,'orange']]],
     delay:['ms',type==='probe'||errs==='errors'?[['delay',t.delay,'cyan']]:
       [['delay',t.delay,'cyan'],['jitter',t.jitter,'orange']]],
@@ -225,6 +228,66 @@ function listing() {
   }
   return incidents(data.events.filter(e=>match(title(e.subject)) && (filter==='all'||(filter==='issues'?!e.ended:e.state===filter))),true)
 }
+function balancers() {
+  const list=data.nodes.filter(n=>n.policy)
+  const n=list.find(n=>n.id===balancerID)||list[0]
+  if(!n) return empty(t.none)
+  const r=val(nodeKey(n)), m=r.metrics
+  const live=['ok','warn','down'].includes(r.state) && !offline
+  const status=!live?t.unknown:m.policy_error||m.synced===false?t.rejected:
+    m.applied===n.policy.revision?t.applied:t.waiting
+  const rows=inGroup(n).filter(l=>l.purpose==='link')
+  const label=id=>links[id]?html(nodes[links[id].target].name):html(id||t.noRoute)
+  const percent=v=>num(v,'%')
+  const routes=rows.map(l=>{
+    const reading=val(linkKey(l)), a=live&&!['missing','stale'].includes(reading.state)?reading.metrics:{}
+    return `<button class="card info allocation" data-key="${linkKey(l)}">
+      <div class="row"><b>${label(l.id)}</b>${state(a.ready===false&&reading.state==='ok'?'checking':reading.state)}</div>
+      <small>${profile(l)} · ${num(a.delay,'ms')} · ${t.score} ${num(a.score)}</small>
+      <div class="row"><span>${t.keys_online} · ${num(a.active)}</span><b>${percent(a.key_share)}</b></div>
+      <progress max="100" value="${a.key_share||0}"></progress>
+      <div class="row"><span>${t.share} · ${a.volume<1e6?num(a.volume,'B'):volume(a.volume)}</span><b>${percent(a.traffic_share)}</b></div>
+      <progress class="bytes" max="100" value="${a.traffic_share||0}"></progress>
+      </button>`
+  }).join('')
+  const events=moves?.switches.map(e=>`<div class="move"><b>${label(e.src)} → ${label(e.dest)} × ${num(e.count)}</b>
+    <small>${date(e.stamp)} · ${e.reason==='down'?t.down:reason(e.reason)}</small></div>`).join('')
+  return `<div class="filters">${list.length>1?list.map(v=>`<button data-balancer="${v.id}" aria-pressed="${v===n}">${html(v.name)}</button>`).join(''):''}</div>
+    <div class="split"><div><section class="card info">
+    <div class="row"><button data-key="${nodeKey(n)}"><b>${html(n.name)}</b> ${icon('next')}</button>${state(r.state)}</div>
+    <div class="row"><small>${status} · ${num(m.applied)} / ${num(n.policy.revision)}</small>
+    <button class="primary" data-policy="${n.id}">${t.policy}</button></div></section>
+    <div class="sectionLine"><h2>${t.allocation}</h2><small>${date(r.stamp)}</small></div>${routes||empty(t.noData)}</div>
+    <div><div class="sectionLine"><h2>${t.switches}</h2><small>${t.seven}</small></div>
+    <div class="card">${events||empty(moves?t.noSwitch:t.checking)}</div>
+    ${offset||moves?.more?`<div class="row paging"><button data-step="-100" ${!offset?'disabled':''}>${t.back}</button>
+      <button data-step="100" ${moves?.more?'':'disabled'}>${t.prev}</button></div>`:''}</div></div>`
+}
+function editPolicy(id) {
+  const current=nodes[id].policy
+  const fields={interval:[5,60,t.second],failures:[1,20],latency:[50,5000,'ms'],window:[60,3600,t.second],
+    loss:[1,100,'%'],recovery:[10,3600,t.second],idle:[60,86400,t.second],top:[1,100]}
+  dialog.innerHTML=`<form><div class="row"><h2>${t.policy} · ${html(nodes[id].name)}</h2>${iconBtn('close','close')}</div>
+    ${Object.entries(fields).map(([k,[lo,hi,unit]])=>`<label>${t[k==='loss'?'lossLimit':k]}${unit?' · '+unit:''}
+      <input type="number" required name="${k}" min="${lo}" max="${hi}" value="${current[k]}"></label>`).join('')}
+    <p role="alert"></p><button class="primary">${t.save}</button></form>`
+  dialog.showModal()
+  const form=dialog.querySelector('form')
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const policy={revision:current.revision}
+    for(const [k,v] of new FormData(form)) policy[k]=Number(v)
+    form.querySelector('.primary').disabled=true
+    try {
+      await api(base+'/policy',{node:id,policy})
+      dialog.close()
+      await refresh()
+    }catch(error){
+      if(error.message==='denied') failure(error)
+      else {form.querySelector('p').textContent=t.rejected;form.querySelector('.primary').disabled=false}
+    }
+  }
+}
 function browse() {
   const filters=page==='links'?Object.keys(names).filter(k=>data.checks.some(c=>c.protocol===k)):page==='servers'?['master','entry','exit']:['down','missing','warn']
   return `<div class="search">${icon('search')}<input type="search" aria-label="${t.search}" placeholder="${t.search}" value="${html(search)}"></div>
@@ -262,7 +325,7 @@ function details() {
   const events=data.events.filter(e=>e.subject===detail)
   return `<div class="split"><div><section class="card info"><div class="row"><h2>${title(detail)}</h2>${state(r.state)}</div>
     ${r.reason?`<p>${reason(r.reason)} · ${duration(data.now-r.since)}</p>`:''}<div class="fields">
-    ${metric(t.lastUpdate,date(r.stamp))+metric(t.last_ok,date(r.last_ok))+fields}</div></section>${graph()}</div>
+    ${metric(t.lastUpdate,date(r.stamp))+metric(t.last_ok,date(r.last_ok))+fields}</div></section>${type==='node' && n.passive?'':graph()}</div>
     <div>${related}<div class="sectionLine"><h2>${t.incidents}</h2><small>${t.seven}</small></div>${incidents(events)}</div></div>`
 }
 function render() {
@@ -273,7 +336,7 @@ function render() {
   heading()
   const back=detail?iconBtn('back','back'):''
   const body=!data.nodes.length?`<div class="center">${icon('network',44)}<h2>${t.empty}</h2><p>${t.setup}</p></div>`:
-    detail?details():page==='overview'?overview():browse()
+    detail?details():page==='overview'?overview():page==='balancers'?balancers():browse()
   main.innerHTML=`<div class="pageHead">${back}<h1>${detail?t.details:t[page]}</h1>
     ${page==='incidents'&&!detail?'<small>'+t.seven+'</small>':''}${iconBtn('reload','reload')}</div>
     ${offline?`<p class="offline" role="alert">${t.offline}</p>`:''}${body}`
@@ -305,7 +368,18 @@ async function refresh() {
       chart=null
       return refresh()
     }
-    const graphKey=detail || (page==='overview'?'network':'')
+    if(!detail && page==='balancers'){
+      const list=next.nodes.filter(n=>n.policy)
+      if(!list.length){page='overview';offset=0;moves=null}
+      else {
+        if(!list.some(n=>n.id===balancerID)){balancerID=list[0].id;offset=0}
+        const history=await api(base+'/switches?node='+encodeURIComponent(balancerID)+'&offset='+offset)
+        if(id!==refreshId) return
+        moves=history
+      }
+    }
+    const passive=next.nodes.some(n=>n.passive && nodeKey(n)===detail)
+    const graphKey=passive?'':detail || (page==='overview'?'network':'')
     let history=null
     if(graphKey){
       try {
@@ -365,6 +439,8 @@ document.addEventListener('click',e=>{
     applyTheme(root.dataset.theme==='dark'?'light':'dark'); heading(); return
   }
   if(action==='alerts') return settings()
+  if(btn.dataset.policy) return editPolicy(btn.dataset.policy)
+  if(btn.dataset.balancer){balancerID=btn.dataset.balancer;offset=0;moves=null;render();return refresh()}
   if(action==='close') return dialog.close()
   if(action==='back') return back()
   if(f) {filter=f; render();return}

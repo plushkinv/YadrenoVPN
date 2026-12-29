@@ -1,4 +1,5 @@
 const paths = {
+  balancers: 'M12 3v6m-8 5v-4h16v4M12 9v5M1 15h6v6H1z M9 15h6v6H9z M17 15h6v6h-6z',
   overview: 'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
   servers: 'M3 4h18v6H3z M3 14h18v6H3z M7 7h.2 M7 17h.2',
   links: 'M7 6h10m-3-3 3 3-3 3M17 18H7l3-3m-3 3 3 3M3 4v4m18 8v4',

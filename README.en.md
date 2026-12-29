@@ -27,7 +27,9 @@
 
 ## ✨ Features
 
-The [separate admin Mini App](ADMIN_GUIDE.en.md#network-monitoring) shows each inbound and route, traffic and a week of incidents. It supports AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. It requires the HTTPS site and one monitoring probe per host.
+The [separate admin Mini App](ADMIN_GUIDE.en.md#network-monitoring) shows each inbound and route, traffic and a week of incidents. It supports AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. It requires the HTTPS site and one probe per reporting host.
+
+The [Auto-select VPN balancer](YAADMIN_GUIDE.en.md#auto-select-vpn-balancer) adds one connection to the existing subscription. A dedicated Russian server chooses one foreign exit per key. Network monitoring shows traffic shares, load and switch history.
 
 | 🛡 Bot features | 💳 Payments and finance |
 | :--- | :--- |

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 143
+LATEST_VERSION = 144
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2374,7 +2374,17 @@ def migration_143(conn: sqlite3.Connection) -> None:
     conn.execute('CREATE UNIQUE INDEX monitor_selector ON monitor_checks(source,target,purpose,protocol,transport,selector) WHERE revision>0')
 
 
+def migration_144(conn: sqlite3.Connection) -> None:
+    """Entry policy and optional uninstrumented Exit. Preserve enrolled identities."""
+    columns = {r[1] for r in conn.execute('PRAGMA table_info(monitor_nodes)')}
+    if 'policy' not in columns:
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN policy TEXT')
+    if 'passive' not in columns:
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN passive INTEGER NOT NULL DEFAULT 0')
+
+
 MIGRATIONS = {
+    144: migration_144,
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
     139: migration_139, 140: migration_140, 141: migration_141, 142: migration_142, 143: migration_143,
 }

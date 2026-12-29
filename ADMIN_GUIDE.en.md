@@ -639,3 +639,11 @@ For WireGuard and AmneziaWG, compare tunnel status, HTTPS and the exit IP. If th
 - In **Серверы (Servers)** open an entry and check services, resources and the latest report time. **VPN с Master (VPN from Master)** shows whether the test server could connect. A local check on a combined Master and entry leaves external access unverified. Customers on another network may see different results.
 - In **Проверки (Checks)** select a protocol and an inbound or route. The strip spans 30 minutes. Inter-server WireGuard and AmneziaWG tunnels show packet loss. VLESS, Hysteria 2, Trojan, Shadowsocks, VMess and client checks from Master show the failed request ratio. Open a row to inspect the chart, last success and downtime. A dash means no reading.
 - **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. Simultaneous failures on routes to a common exit arrive together. All alerts are initially off. Loss of the bot's own Telegram connection can prevent delivery.
+
+### Balancers
+
+Once Auto-select is enrolled, open **Servers → Network monitoring → Balancers** and select an entry. Each exit shows active keys, its share of keys and traffic over the latest reporting interval, and its score. Tap an exit to view charts. The seven-day switch history lists the paths, causes and number of affected keys. An exit without its own probe can show link statistics while its server load remains unknown.
+
+Use **Settings** to adjust the check interval, consecutive failures, latency and failed check thresholds, observation window, recovery period, idle timeout and number of top candidates. The probe receives changes in its next report response and confirms them on a subsequent report. Compare the requested and applied revisions while a change is pending.
+
+By default a key keeps its exit for 30 minutes after its last connection closes. A recovered server does not displace active clients. Confirmed failure or prolonged poor service closes existing flows before switching exits. Clients may need to reconnect. If every exit is down, Auto-select connections are temporarily unavailable.

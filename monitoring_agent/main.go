@@ -1,4 +1,4 @@
-// The monitor only initiates connections. It never accepts commands or hosts a listener.
+// The optional balancer accepts only authenticated local traffic from Xray.
 package main
 
 import (
@@ -32,6 +32,7 @@ type Route struct {
 	Tunnel                                                 *TunnelProfile
 }
 type Config struct {
+	Balancer                                                        *BalanceConfig
 	Revision                                                        int64
 	Origin, Address, Token, Interface, Xray, Stats, DNS, ExpectedIP string
 	Inbounds, Interfaces, Services, Listeners                       []string
@@ -82,7 +83,7 @@ func configure(filename string) error {
 		return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(cfg.Address, port))
 	}
 	transport = &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: noRedirect}
-	return nil
+	return validateBalancer()
 }
 
 func request(ctx context.Context, path string, body []byte) (*http.Response, error) {
@@ -153,6 +154,9 @@ func drain() {
 		}
 		os.Remove(p)
 		if i == 0 && sample.At >= time.Now().Unix()-30 {
+			if engine != nil && release.Policy != nil {
+				engine.apply(*release.Policy)
+			}
 			if os.Getenv("YVPN_VERIFY_START") == "1" {
 				_ = atomicWrite("healthy", []byte(version), 0600)
 			}
@@ -187,6 +191,9 @@ func collect(t time.Time) Object {
 	pos := 0
 	lock.Lock()
 	for _, route := range cfg.Checks {
+		if engine != nil {
+			break
+		}
 		if route.Purpose == "probe" {
 			if _, ok := nextChecks[route.ID]; !ok {
 				nextChecks[route.ID] = scheduled.Add(time.Duration(pos) * 5 * time.Minute / time.Duration(probes))
@@ -221,7 +228,11 @@ func collect(t time.Time) Object {
 	node := host(ctx, stats)
 	node["revision"] = cfg.Revision
 	wg.Wait()
-	return Object{"at": t.Unix(), "version": version, "node": node, "checks": checks}
+	report := Object{"at": t.Unix(), "version": version, "node": node, "checks": checks}
+	if engine != nil {
+		report["balance"] = engine.snapshot(checks)
+	}
+	return report
 }
 
 func main() {
@@ -247,6 +258,17 @@ func main() {
 	}
 	if err := os.MkdirAll("spool", 0700); err != nil {
 		log.Fatal("cannot create queue")
+	}
+	if cfg.Balancer != nil {
+		listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", cfg.Balancer.Port))
+		if err != nil {
+			log.Fatal("balancer listener unavailable")
+		}
+		engine = newSelector(cfg.Checks)
+		engine.restore()
+		go engine.reconcile()
+		go engine.probe()
+		go func() { log.Fatal(engine.listen(listener)) }()
 	}
 	start := now()
 	tick := time.NewTicker(interval)

@@ -436,3 +436,11 @@ You can also ask for monitoring in a regular **YadrenoVPN** skill chat. When rep
 You can also opt in when creating a network. If the website is disabled, the agent shows the proposed changes on the Master domain and asks before publishing the customer portal. When you expand a monitored network, the agent adds the new pairs. Administrator alerts start disabled.
 
 In your VPN bot’s private chat, open **Admin → Servers → Network monitoring**. The [administrator guide](ADMIN_GUIDE.en.md#network-monitoring) explains what each check measures.
+
+## Auto-select VPN balancer
+
+In a compatible version of YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → Auto-select VPN balancer**. You need an existing 3x-UI Master, YadrenoVPN Web over HTTPS, foreign exits and a dedicated Russian VPS with its own IP and domain. Prepare SSH access to the Master, the new VPS and any nodes that need connecting. If the VPS is already in use, the agent lists affected services and asks for separate approval.
+
+Enter the domain, complete the SSH form and describe any preferred servers or protocols. The agent selects one route per exit using its existing tunnel or cascade. You can opt in standalone foreign VPN nodes without a Russian entry. Network-wide monitoring is optional.
+
+After verification the existing subscription gains an Auto-select connection alongside the fixed locations. Each key uses one exit until idle or failover. See [network monitoring](ADMIN_GUIDE.en.md#balancers) for settings and charts.

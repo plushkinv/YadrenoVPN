@@ -7,6 +7,7 @@ import re
 from core.results import CoreError
 from core.client_import import CLIENTS, MAX_TOKEN_LENGTH
 from database.monitor_history import METRICS as MONITOR_METRICS
+from database.db_monitoring import POLICY
 
 S, B, I, N = {'type': 'string'}, {'type': 'boolean'}, {'type': 'integer'}, {'type': 'number'}
 
@@ -182,12 +183,16 @@ route('GET', 'ui/manifest', obj({'manifest': {'anyOf': [
 route('GET', 'ui/packages/{content_hash}', {'type': 'string', 'format': 'binary'}, anonymous=True)
 route('GET', 'admin/ui/preview', ref('UiPreview'))
 monitor_alerts = obj({k: B for k in ('outage', 'missing', 'quality', 'recovery')})
+monitor_policy = obj({'revision':I, **{k:{'type':'integer', 'minimum':lo, 'maximum':hi}
+                                     for k,(_,lo,hi) in POLICY.items()}})
 monitor_measurement = obj({**{k: N for k in MONITOR_METRICS}, 'uptime': I, 'handshake': I, 'tls_days': I,
+    'ready': B, 'applied': I, 'synced':B, 'policy_error':B,
     'dns': B, 'internet': B, 'service': B, 'interfaces': B, 'tunnel': B, 'egress': B,
     'ip': S, 'state': S, 'reason': S, 'version': S}, [])
 route('GET', 'admin/monitoring', obj({
     'locale': S, 'direction': S, 'now': I, 'alerts': monitor_alerts, 'more': B,
-    'nodes': array(obj({'id': S, 'name': S, 'roles': array(S), 'guid': NS, 'server_id': NI, 'created_at': I})),
+    'nodes': array(obj({'id': S, 'name': S, 'roles': array(S), 'guid': NS, 'server_id': NI, 'created_at': I,
+                        'policy':monitor_policy, 'passive':B},['id','name','roles','guid','server_id','created_at'])),
     'checks': array(obj({'id': S, 'purpose': S, 'source': S, 'target': S, 'protocol': S, 'transport': S, 'selector': S})),
     'latest': array(obj({'subject': S, 'stamp': I, 'state': S, 'reason': S, 'since': I,
                          'last_ok': NI, 'metrics': monitor_measurement, 'strip': S},
@@ -200,6 +205,10 @@ route('GET', 'admin/monitoring/history', obj({
                           **{k: nullable(N) for k in MONITOR_METRICS}}))
 }), query={'subject': text_bound(80), 'seconds': I})
 route('POST', 'admin/monitoring/alerts', monitor_alerts, monitor_alerts)
+route('POST', 'admin/monitoring/policy', monitor_policy, obj({'node':text_bound(63),'policy':monitor_policy}))
+route('GET', 'admin/monitoring/switches', obj({'switches':array(obj({
+    'stamp':I, 'src':S, 'dest':S, 'reason':S, 'count':I})), 'more':B}),
+    query={'node':text_bound(63),'offset':{'type':'integer','minimum':0,'maximum':10000000}})
 route('POST', 'admin/ui/preset', ref('UiSettings'), obj({'preset': text_bound(32)}))
 route('GET', 'admin/ui/editor', ref('EditorState'))
 route('GET', 'admin/ui/editor/requests/{request_id}/files/{file_id}', {'type': 'string', 'format': 'binary'},

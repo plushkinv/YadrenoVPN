@@ -13,8 +13,9 @@ from database import connection
 RETENTION = 7 * 86400
 INTERVAL = 15
 RANGES = {3600: 30, 21600: 180, 86400: 600, RETENTION: 3600}
+BALANCE_METRICS = ('active', 'volume', 'score', 'key_share', 'traffic_share')
 METRICS = ('rx', 'tx', 'down', 'up', 'delay', 'sent', 'lost', 'jitter', 'cpu', 'ram', 'disk',
-           'users', 'keys_online')
+           'users', 'keys_online', *BALANCE_METRICS)
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS samples (
  subject TEXT NOT NULL, stamp INTEGER NOT NULL, state TEXT NOT NULL,
@@ -70,6 +71,17 @@ def history(*, write: bool = False) -> Iterator[sqlite3.Connection]:
                         if statement.strip():
                             db.execute(statement)
                     db.execute('PRAGMA user_version=3')
+        if version < 4:
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                if db.execute('PRAGMA user_version').fetchone()[0] < 4:
+                    for column in BALANCE_METRICS:
+                        db.execute('ALTER TABLE samples ADD COLUMN ' + column + ' REAL')
+                    db.execute("""CREATE TABLE switches (
+                        node TEXT, stamp INTEGER, src TEXT, dest TEXT, reason TEXT, count INTEGER,
+                        PRIMARY KEY(node,stamp,src,dest,reason)) WITHOUT ROWID""")
+                    db.execute('CREATE INDEX switch_expiry ON switches(stamp)')
+                    db.execute('PRAGMA user_version=4')
         db.execute('PRAGMA synchronous=NORMAL')
         with db:
             if write:
@@ -154,7 +166,8 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             _transition(db, subject, state, reason, since)
         db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?,?)',
                    (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data), revision))
-    db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    columns = 'subject,stamp,state,' + ','.join(METRICS) + ',revision'
+    db.execute(f"INSERT OR IGNORE INTO samples ({columns}) VALUES ({','.join('?' for _ in range(len(METRICS)+4))})",
                (subject, stamp, state, *(data.get(k) for k in METRICS), revision))
 
 
@@ -179,6 +192,15 @@ def maintain(subjects: dict[str, int] | None, now: int, clean: bool) -> None:
         if clean:
             db.execute('DELETE FROM samples WHERE stamp<?', (now - RETENTION,))
             db.execute('DELETE FROM incidents WHERE ended<?', (now - RETENTION,))
+            db.execute('DELETE FROM switches WHERE stamp<?', (now - RETENTION,))
+
+
+def switch_history(node: str, offset: int) -> dict:
+    with history() as db:
+        rows = [dict(row) for row in db.execute(
+            'SELECT stamp,src,dest,reason,count FROM switches WHERE node=? AND stamp>=? '
+            'ORDER BY stamp DESC,src,dest,reason LIMIT 101 OFFSET ?', (node,int(time.time())-RETENTION,offset))]
+    return {'switches':rows[:100], 'more':len(rows)>100}
 
 
 def notifications(flags: dict) -> list[dict]:
@@ -229,9 +251,9 @@ def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:
     now = now or int(time.time())
     step = RANGES[seconds]
     start = now - seconds
-    combine = ','.join(('SUM' if k in ('rx','tx','up','down','sent','lost') else 'AVG') + f'({k}) AS {k}'
+    combine = ','.join(('SUM' if k in ('rx','tx','up','down','sent','lost','volume') else 'AVG') + f'({k}) AS {k}'
                        for k in METRICS)
-    outer = ','.join(('SUM' if k in ('down','up','sent','lost') else 'AVG') + f'({k}) AS {k}' for k in METRICS)
+    outer = ','.join(('SUM' if k in ('down','up','sent','lost','volume') else 'AVG') + f'({k}) AS {k}' for k in METRICS)
     slots = ','.join('?' for _ in subjects)
     with history() as db:
         data = db.execute(f"""WITH ticks AS (

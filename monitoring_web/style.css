@@ -55,6 +55,19 @@ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bo
   background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);
   border-top:1px solid var(--line);padding:7px 5px calc(7px + var(--bottom))}
 nav:empty{display:none}
+nav:has([data-tab=balancers]){grid-template-columns:1fr 1.15fr 1.15fr 1.8fr 1fr}
+@media(max-width:420px){nav:has([data-tab=balancers]) button{font-size:.67rem}}
+.info .primary[data-policy]{width:auto;margin:0;padding:0 12px}
+nav button span,.allocation,.move,dialog h2{overflow-wrap:anywhere;min-width:0;max-width:100%}
+.allocation{display:block;width:100%;text-align:start;margin-bottom:12px}
+.allocation .row,.move{padding-block:8px}
+.allocation progress{display:block;appearance:none;width:100%;height:7px;border-radius:6px;overflow:hidden}
+.allocation progress::-webkit-progress-bar{background:var(--layer)}
+.allocation progress::-webkit-progress-value{background:var(--cyan)}
+.allocation progress.bytes::-webkit-progress-value{background:var(--orange)}
+.move+.move{border-top:1px solid var(--line)}
+dialog input[type=number]{position:static;appearance:auto;width:6rem;flex-shrink:0;min-height:42px;padding:6px;color:var(--fg);border-radius:8px}
+dialog input[type=number]::before{display:none}
 nav button{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;
   text-align:center;gap:4px;padding:6px 0;font-size:.75rem;font-weight:700;color:var(--muted)}
 nav em{position:absolute;inset-inline-start:54%;top:0}
