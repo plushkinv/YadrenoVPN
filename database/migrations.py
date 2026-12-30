@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 144
+LATEST_VERSION = 145
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2383,7 +2383,22 @@ def migration_144(conn: sqlite3.Connection) -> None:
         conn.execute('ALTER TABLE monitor_nodes ADD COLUMN passive INTEGER NOT NULL DEFAULT 0')
 
 
+def migration_145(conn: sqlite3.Connection) -> None:
+    """Keep the original panel history key on its owner, including after retirement."""
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(monitor_nodes)')}
+    if 'master_id' not in columns:
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN master_id TEXT REFERENCES monitor_nodes(id)')
+    if 'legacy_panel' not in columns:
+        conn.execute('ALTER TABLE monitor_nodes ADD COLUMN legacy_panel INTEGER NOT NULL DEFAULT 0')
+        masters = conn.execute('SELECT id FROM monitor_nodes WHERE master=1 AND token_hash IS NOT NULL').fetchall()
+        if len(masters) == 1:
+            conn.execute('UPDATE monitor_nodes SET legacy_panel=1 WHERE id=?', masters[0])
+            conn.execute('UPDATE monitor_nodes SET master_id=? WHERE entry=1 AND token_hash IS NOT NULL '
+                         'AND master_id IS NULL', masters[0])
+
+
 MIGRATIONS = {
+    145: migration_145,
     144: migration_144,
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,
     139: migration_139, 140: migration_140, 141: migration_141, 142: migration_142, 143: migration_143,

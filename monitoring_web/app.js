@@ -3,7 +3,7 @@ import {plot} from './charts.js'
 
 const $ = s => document.querySelector(s)
 const root = document.documentElement, dialog = $('dialog')
-let balancerID='', moves=null, traffic={}, trafficPeriod=3600, detailOffset=0
+let masterID='', balancerID='', moves=null, traffic={}, trafficPeriod=3600, detailOffset=0
 let selectedAt=null, pickWarning=false, searchTimer
 const timezone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const priorities = ['down','missing','warn','stale','checking','unknown','ok']
@@ -32,6 +32,9 @@ const val = key => reading[key] || {subject:key,state:'unknown',metrics:{}}
 const bad = key => ['down','missing','warn','stale'].includes(val(key).state)
 const sorted = (list,key) => list.slice().sort((a,b)=>priorities.indexOf(val(key(a)).state)-priorities.indexOf(val(key(b)).state))
 const nodeKey = row => 'node:'+row.id, linkKey = row => row.purpose+':'+row.id
+const allNetworks = (view,master=masterID) => !master && view.networks.length>1
+const selectedNetwork = view => view.networks.length===1?view.networks[0]:view.networks.find(n=>n.id===masterID)
+const networkName = n => html(n.name)+(data.networks.some(v=>v.name===n.name && v.id!==n.id)?' · '+html(n.id):'')
 const iconBtn = (action,name,title=name) => `<button type="button" class="iconBtn" data-action="${action}" aria-label="${t[title]}">${icon(name)}</button>`
 const state = s => `<span class="state ${s}"><i></i>${t[s]}</span>`
 const metric = (label,value) => `<div class="metric"><span>${label}</span><b>${value}</b></div>`
@@ -40,7 +43,10 @@ const bool = v => v==null?'—':state(v?'ok':'down')
 const pct = m => m.sent ? num(100*(m.lost||0)/m.sent,'%') : '—'
 const title = key => {
   const [type,id] = key.split(':')
-  if(type==='panel') return '3x-UI'
+  if(type==='panel') {
+    const network=data.networks.find(n=>n.panel===key)
+    return network && data.networks.length>1?'3x-UI · '+networkName(network):'3x-UI'
+  }
   const l = links[id]
   if((type==='link' || type==='probe') && l) {
     const path = l.source===l.target ? html(nodes[l.target].name)+' · '+t.local :
@@ -71,47 +77,79 @@ async function api(url,body) {
     Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf||''},body:JSON.stringify(body)})
   }
   const r = await fetch(url,options)
+  if(r.status===422 && url.startsWith(base+'?') && url.includes('master_id=')) throw new Error('invalidMaster')
   if(r.status===422 && url.startsWith(base+'/history?')) throw new Error('invalidSubject')
   if(!r.ok) throw new Error([401,403].includes(r.status)?'denied':'offline')
   return r.json()
 }
 function present(view,key) {
   const [kind,id]=key.split(':')
-  const master=view.nodes.find(n=>n.roles.includes('master'))
-  if(kind==='panel') return master?.server_id!=null
+  const master=selectedNetwork(view)
+  if(kind==='panel') return master?.panel===key
   if(kind==='link'||kind==='probe') return view.checks.some(l=>linkKey(l)===key)
   const node=view.nodes.find(n=>n.id===id)
-  if(kind==='online') return master?.server_id!=null && !!node?.guid
+  if(kind==='online') return !!master?.panel && node?.master_id===master.id && !!node.guid
   return !!node
 }
 function heading() {
-  const tabs=['overview','servers','links',...(data.nodes.some(n=>n.policy)?['balancers']:[]),'incidents']
+  const tabs=allNetworks(data)?[]:['overview','servers','links',...(data.nodes.some(n=>n.policy)?['balancers']:[]),'incidents']
   const count = data.open_count
   $('#head').innerHTML = `<div class="brand"><div class="logo">${icon('pulse',26)}</div>
-    <div><b>Yadreno<span>VPN</span></b><small>${t.title}</small></div></div>
+    <div><b>Yadreno<span>VPN</span></b>${networkSwitch()}</div></div>
     <div class="tools">${iconBtn('theme',root.dataset.theme==='dark'?'sun':'moon','theme')}
     ${iconBtn('alerts','settings')}</div>`
   $('nav').innerHTML = tabs.map(k=>`<button data-tab="${k}" aria-current="${k===page?'page':'false'}">
     ${icon(k,22)}<span>${t[k]}</span>${k==='incidents'&&count?'<em>'+count+'</em>':''}</button>`).join('')
 }
-function summary() {
-  const items = data.nodes.filter(n=>!n.passive).map(nodeKey).concat(data.checks.map(linkKey))
-  if(reading.panel) items.push('panel')
+function health(hosts,checks,panel) {
+  const items = hosts.filter(n=>!n.passive).map(nodeKey).concat(checks.map(linkKey))
+  if(panel) items.push(panel)
   const problems = items.filter(bad)
   const problem = sorted(problems,k=>k)[0]
   const at = Math.max(0,...items.map(k=>val(k).stamp||0))
   const live = items.every(k=>val(k).state==='ok')
-  const online = val('panel')
+  const online = val(panel)
   const users = online.state==='ok'?online.metrics:{}
-  const up = data.checks.filter(l=>val(linkKey(l)).state==='ok').length
+  const up = checks.filter(l=>val(linkKey(l)).state==='ok').length
   const label = problems.length?t.problem:live?t.normal:t.checking
   const tone = problems.length?val(problem).state:live?'ok':'checking'
+  return {at,users,up,label,tone,live,problem,problems}
+}
+function networkCards() {
+  return '<div class="grid">'+data.networks.map(n=>{
+    const hosts=n.node_ids.map(id=>nodes[id]), checks=n.check_ids.map(id=>links[id])
+    const {users,up,tone,label}=health(hosts,checks,n.panel)
+    return `<button class="summary networkCard ${tone}" data-master="${n.id}">
+      <span class="row"><span class="eyebrow"><i></i><bdi>${networkName(n)}</bdi></span>${icon('next')}</span>
+      <span class="row stats"><span>${label}</span>${n.panel?`<span>3x-UI · ${state(val(n.panel).state)}</span>`:''}</span>
+      <span class="totals">
+        <span>${t.users}<strong>${num(users.users)}</strong></span>
+        <span>${t.keys_online}<strong>${num(users.keys_online)}</strong></span>
+        <span>${t.links}<strong>${up}<small> / ${checks.length}</small></strong></span>
+      </span>
+      <span class="row stats">${metric(t.servers,hosts.length)}${metric(t.incidents,n.open_count)}</span>
+      </button>`
+  }).join('')+'</div>'
+}
+function networkSwitch() {
+  if(data.networks.length<2 || !masterID) return `<small>${t.title}</small>`
+  return `<label class="networkSwitch">
+    <bdi>${networkName(selectedNetwork(data))}</bdi>${icon('next',15)}
+    <select aria-label="${html(t.title)}" data-action="network">
+      <option value="">${t.all}</option>
+      ${data.networks.map(n=>`<option value="${n.id}" ${masterID===n.id?'selected':''}>${networkName(n)}</option>`).join('')}
+    </select></label>`
+}
+function summary() {
+  const panel=selectedNetwork(data)?.panel
+  const {at,users,up,label,tone,live,problem,problems}=health(data.nodes,data.checks,panel)
+  const panelAction=reading[panel]?`data-key="${panel}"`:'disabled'
   return `<section class="summary ${tone}"><div class="summaryTop"><div>
     <div class="eyebrow"><i></i>${label}</div><small>${t.lastUpdate} · ${date(at)}</small></div>
     <div class="radar">${icon(live?'check':problems.length?'incidents':'pulse',23)}</div></div>
     <div class="totals">
-    <button data-key="panel" ${reading.panel?'':'disabled'}>${icon('users',17)} ${t.users}<strong>${num(users.users)}</strong></button>
-    <button data-key="panel" ${reading.panel?'':'disabled'}>${t.keys_online}<strong>${num(users.keys_online)}</strong></button>
+    <button ${panelAction}>${icon('users',17)} ${t.users}<strong>${num(users.users)}</strong></button>
+    <button ${panelAction}>${t.keys_online}<strong>${num(users.keys_online)}</strong></button>
     <button data-tab="links">${t.links}<strong>${up}<small> / ${data.checks.length}</small></strong></button>
     </div></section>${problem?`<button class="attention ${tone}" data-key="${problem}">
     ${icon('incidents')}<span><b>${title(problem)}</b><small>${t[tone]}
@@ -428,7 +466,8 @@ function details() {
     }
     if(n.roles.includes('exit')) related+=entries().filter(v=>routes.some(l=>l.source===v.id))
       .map(v=>group(v,routes.filter(l=>l.source===v.id))).join('')
-    if(n.roles.includes('master') && reading.panel) related+=`<button class="card row" data-key="panel">3x-UI ${state(val('panel').state)} ${icon('next')}</button>`
+    const panel=data.networks.find(v=>v.id===n.id)?.panel
+    if(n.roles.includes('master') && reading[panel]) related+=`<button class="card row" data-key="${panel}">3x-UI ${state(val(panel).state)} ${icon('next')}</button>`
   }
   const events=data.events.filter(e=>e.subject===detail)
   return `<div class="split"><div><section class="card info"><div class="row"><h2>${title(detail)}</h2>${state(r.state)}</div>
@@ -448,7 +487,7 @@ function render() {
   const cursor=old?.selectionStart
   heading()
   const back=detail?iconBtn('back','back'):''
-  const body=!data.nodes.length?setupPrompt():
+  const body=!data.nodes.length?setupPrompt():allNetworks(data)?networkCards():
     detail?details():page==='overview'?overview():page==='balancers'?balancers():browse()
   main.innerHTML=`<div class="pageHead">${back}<h1>${detail?t.details:t[page]}</h1>
     ${page==='incidents'&&!detail?'<small>'+t.seven+'</small>':''}${iconBtn('reload','reload')}</div>
@@ -458,7 +497,7 @@ function render() {
     $(focus)?.focus({preventScroll:true})
     if(cursor!=null) $(focus)?.setSelectionRange(cursor,cursor)
   }
-  if(detail) tg?.BackButton?.show()
+  if(detail || (masterID && data.networks.length>1)) tg?.BackButton?.show()
   else tg?.BackButton?.hide()
 }
 function failure(e) {
@@ -471,25 +510,33 @@ function failure(e) {
   main.innerHTML=`<div class="center">${icon('network',46)}<h2>${t.title}</h2><p>${denied?t.denied:t.noData}</p>
     <button class="primary" data-action="retry">${t.reload}</button></div>`
 }
-async function refresh() {
+async function refresh(master=masterID) {
   const id=++refreshId
+  const switching=master!==masterID
+  const subject=switching?'':detail
+  let tab=switching&&!master?'overview':page
   try {
-    const query=new URLSearchParams({offset:detail?detailOffset:page==='incidents'?offset:0,tz:timezone()})
-    if(detail) query.set('focus',detail)
-    else if(page==='incidents') {
+    const query=new URLSearchParams({offset:switching?0:subject?detailOffset:tab==='incidents'?offset:0,tz:timezone()})
+    if(master) query.set('master_id',master)
+    if(subject) query.set('focus',subject)
+    else if(tab==='incidents'&&!switching) {
       query.set('status',filter)
       if(search.trim()) query.set('search',search.trim())
     }
     const next=await api(base+'?'+query)
     if(id!==refreshId) return
-    if(detail && !present(next,detail)){
+    const all=allNetworks(next,master)
+    // Keep the remaining network's journal separate from retired networks.
+    if(!master && next.networks.length===1) return refresh(next.networks[0].id)
+    if(all) tab='overview'
+    if(!all && subject && !present(next,subject)){
       detail=mode=''
       chart=null
       return refresh()
     }
-    if(!detail && page==='balancers'){
+    if(!subject && tab==='balancers'){
       const list=next.nodes.filter(n=>n.policy)
-      if(!list.length){page='overview';offset=0;moves=null}
+      if(!list.length){tab='overview';offset=0;moves=null}
       else {
         if(!list.some(n=>n.id===balancerID)){balancerID=list[0].id;offset=0}
         const node=encodeURIComponent(balancerID)
@@ -502,20 +549,36 @@ async function refresh() {
         traffic=Object.fromEntries(dist.routes.map(row=>[row.id,row]))
       }
     }
-    const passive=next.nodes.some(n=>n.passive && nodeKey(n)===detail)
-    const graphKey=passive?'':detail || (page==='overview'?'network':'')
+    const passive=next.nodes.some(n=>n.passive && nodeKey(n)===subject)
+    const graphKey=passive||all?'':subject || (tab==='overview'?'network':'')
     let history=null
     if(graphKey){
       try {
-        history=await api(base+'/history?subject='+encodeURIComponent(graphKey)+'&seconds='+seconds)
+        const params=new URLSearchParams({subject:graphKey,seconds})
+        if(master) params.set('master_id',master)
+        history=await api(base+'/history?'+params)
       } catch(e) {
-        if(e.message!=='invalidSubject' || !detail || id!==refreshId) throw e
+        if(e.message!=='invalidSubject' || id!==refreshId) throw e
+        if(!subject && master) return refresh('')
+        if(!subject) throw e
         detail=mode=''
         chart=null
         return refresh()
       }
     }
     if(id!==refreshId) return
+    // Apply the network label and its measurements together, only after both requests succeed.
+    if(switching || all) {
+      masterID=master
+      detail=mode=search=''
+      filter='all'
+      offset=detailOffset=0
+      selectedAt=null
+      pickWarning=false
+      if(tab!=='balancers'){balancerID='';moves=null;traffic={}}
+      if(switching) window.scrollTo(0,0)
+    }
+    page=tab
     data=next; chart=history; offline=false
     locale=data.locale; t=packs[locale]||packs.en
     root.lang=locale; root.dir=data.direction; document.title=t.title
@@ -528,11 +591,15 @@ async function refresh() {
     }
     pickWarning=false
     render()
-  } catch(e) {if(id===refreshId) failure(e)}
+  } catch(e) {
+    if(id!==refreshId) return
+    if(e.message==='invalidMaster') return refresh('')
+    failure(e)
+  }
 }
 function settings() {
   dialog.innerHTML=`<form><div class="row"><h2>${t.settings}</h2>${iconBtn('close','close')}</div>
-    Telegram · ${t.title}
+    Telegram · ${data.networks.length>1?t.allNetworks:t.title}
     ${Object.entries(data.alerts).map(([k,v])=>`<label>${t[k]}<input type="checkbox" role="switch" name="${k}" ${v?'checked':''}></label>`).join('')}
     <label>${t.warningLimit} · ${t.ms}<input type="number" required name="warning_ms" min="50" max="5000" value="${data.warning_ms}"></label>
     <small class="hint">${icon('settings',16)}${t.limitHelp}</small>
@@ -556,9 +623,15 @@ function settings() {
 }
 function back() {
   if(dialog.open) {dialog.close();return}
+  if(!detail && masterID && data?.networks.length>1) return refresh('')
   detail='';chart=null;selectedAt=null;pickWarning=false
   render(); window.scrollTo(0,scroll); refresh()
 }
+document.addEventListener('change',e=>{
+  if(e.target.dataset.action!=='network') return
+  clearTimeout(searchTimer)
+  refresh(e.target.value)
+})
 document.addEventListener('input',e=>{
   if(e.target.type==='search') {
     search=e.target.value
@@ -580,6 +653,10 @@ document.addEventListener('click',e=>{
   const {tab,key,action,period,filter:f,step}=btn.dataset
   if(action==='retry') return start()
   if(!data) return
+  if(btn.dataset.master!==undefined) {
+    clearTimeout(searchTimer)
+    return refresh(btn.dataset.master)
+  }
   if(key && !present(data,key)) return
   if(action==='theme') {
     applyTheme(root.dataset.theme==='dark'?'light':'dark'); heading(); return

@@ -196,8 +196,11 @@ monitor_measurement = obj({**{k: N for k in MONITOR_METRICS}, 'uptime': I, 'hand
 route('GET', 'admin/monitoring', obj({
     'locale': S, 'direction': S, 'now': I, 'alerts': monitor_alerts, 'more': B,
     'warning_ms': monitor_limit, 'open_count': I,
+    'networks': array(obj({'id': S, 'name': S, 'panel': NS, 'node_ids': array(S), 'check_ids': array(S),
+                           'open_count': I})),
     'nodes': array(obj({'id': S, 'name': S, 'roles': array(S), 'guid': NS, 'server_id': NI, 'created_at': I,
-                        'policy':monitor_policy, 'passive':B},['id','name','roles','guid','server_id','created_at'])),
+                        'master_id': NS, 'policy':monitor_policy, 'passive':B},
+                       ['id','name','roles','guid','server_id','created_at','master_id'])),
     'checks': array(obj({'id': S, 'purpose': S, 'source': S, 'target': S, 'protocol': S, 'transport': S, 'selector': S})),
     'latest': array(obj({'subject': S, 'stamp': I, 'state': S, 'reason': S, 'since': I,
                          'last_ok': NI, 'metrics': monitor_measurement, 'strip': S,
@@ -205,14 +208,14 @@ route('GET', 'admin/monitoring', obj({
                         ['subject','stamp','state','reason','since','last_ok','metrics'])),
     'events': array(obj({'id': I, 'subject': S, 'started': I, 'ended': NI, 'state': S, 'reason': S, 'interrupted': B, 'entries': I})),
 }), query={'offset': {'type': 'integer', 'minimum': 0, 'maximum': 10000000}, 'focus': text_bound(80),
-           'tz': text_bound(80), 'search': text_bound(512),
+           'tz': text_bound(80), 'search': text_bound(512), 'master_id': text_bound(63),
            'status': {'type': 'string', 'enum': ['all','issues','down','missing','warn']}})
 route('GET', 'admin/monitoring/history', obj({
     'now': I, 'start': I, 'step': I, 'gap': I, 'downtime': I,
     'marks': array(obj({**monitor_mark, 'bucket': I})),
     'points': array(obj({'stamp': I, 'bad': I, 'weak': I, 'count': I,
                           **{k: nullable(N) for k in MONITOR_METRICS}}))
-}), query={'subject': text_bound(80), 'seconds': I})
+}), query={'subject': text_bound(80), 'seconds': I, 'master_id': text_bound(63)})
 route('POST', 'admin/monitoring/alerts', monitor_alerts,
       obj({**monitor_flags, 'warning_ms': monitor_limit}, list(monitor_flags)))
 route('POST', 'admin/monitoring/policy', monitor_policy, obj({'node':text_bound(63),'policy':monitor_policy}))

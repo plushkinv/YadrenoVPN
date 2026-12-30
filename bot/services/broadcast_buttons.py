@@ -54,7 +54,7 @@ def _targets() -> dict:
         internal.discard("cmd_show_profile")
     for offer in db.get_all_trial_offers():
         if offer["is_enabled"]:
-            internal.add(db.trial_offer_action_value(offer["id"]))
+            internal.add(db.trial_offer_action_value(offer["offer_id"]))
     return {"internal": sorted(internal), "page": sorted(p for p in pages if build_page_callback(p)),
             "route": sorted(routes)}
 

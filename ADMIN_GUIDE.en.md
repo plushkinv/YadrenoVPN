@@ -641,6 +641,10 @@ Happ is suggested by default. Choose a device and another client such as INCY in
 
 Open **Админ-панель → Серверы → Мониторинг сети (Admin panel → Servers → Network monitoring)** in a private bot chat with the HTTPS site enabled. If the network is not connected yet, tap **Мониторинг VPN-сети (VPN network monitoring)** in the **Подключите сеть (Connect your network)** prompt. Yadreno Admin opens the scenario preview. Start it there for your existing 3X-UI network. Monitoring runs independently after setup.
 
+To connect another Master panel, start **VPN network monitoring** in Yadreno Admin for that panel and specify the same bot. Only enrolled networks appear. Several virtual servers on the same panel share one network.
+
+With one network, the overview opens directly. With multiple networks, tap a card to open one. Tap its name under **YadrenoVPN** to switch networks or select **Все (All)**. Servers, checks, balancers, charts, online counts and incidents belong to the selected network. The bell settings and latency warning threshold apply to all networks.
+
 When you open **Servers** or tap **Refresh**, the red badge shows the number of active outages. When there are no outages, orange counts quality warnings and missing reports. This works even with notifications off.
 
 Replacing a server under the same ID and role keeps seven days of charts on its card. A link retains its history while the entry, exit and protocol stay the same. A different pair or protocol starts a separate link. Wait for fresh readings after reconfiguration. An interrupted incident shows its start and end times without sending a recovery alert.

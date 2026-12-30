@@ -46,7 +46,9 @@ def _event_labels(topology: dict) -> dict[str, str]:
     nodes = {n['id']: n['name'] for n in topology['nodes']}
     labels = {'node:' + key: name for key, name in nodes.items()}
     labels.update({'online:' + key: name for key, name in nodes.items()})
-    labels['panel'] = '3x-UI'
+    for network in topology['networks']:
+        if network['panel']:
+            labels[network['panel']] = '3x-UI · ' + network['name']
     for check in topology['checks']:
         protocol = 'Hysteria 2' if check['protocol'] == 'hysteria2' else check['protocol']
         labels[check['purpose'] + ':' + check['id']] = ' · '.join(filter(None, (
@@ -55,24 +57,45 @@ def _event_labels(topology: dict) -> dict[str, str]:
     return labels
 
 
+def _scope(topology: dict, master_id: str | None) -> dict:
+    if master_id is None:
+        return topology
+    for network in topology['networks']:
+        if network['id'] == master_id:
+            return db.monitor_scope(topology, network)
+    raise CoreError('invalid_request')
+
+
 async def overview(request: web.Request) -> web.Response:
     require_preview_administrator(request[SESSION_KEY])
-    topology = db.monitor_topology()
+    full = db.monitor_topology()
+    networks = full['networks']
+    master_id = request.query.get('master_id')
+    topology = _scope(full, master_id)
     now = int(time.time())
     search = request.query.get('search', '').strip()
     view = {'now': now, 'latest': [], 'events': [], 'more': False, 'open_count': 0}
     if topology['nodes']:
+        groups = {n['id']: set(subjects(db.monitor_scope(full, n))) for n in networks}
+        event_subjects = None
+        if master_id is not None:
+            retired = db.monitor_history_subjects(master_id).difference(subjects(full))
+            event_subjects = groups[master_id] | retired
         view = await asyncio.to_thread(snapshot, subjects(topology), now, int(request.query.get('offset', 0)),
                                        request.query.get('focus', ''), zone=_zone(request),
                                        status=request.query.get('status', 'all'), search=search,
+                                       event_subjects=event_subjects, network_subjects=groups,
                                        labels=_event_labels(topology) if search else None)
+        counts = view.pop('network_counts')
+        for network in networks:
+            network['open_count'] = counts[network['id']]
     locale = language()
-    for group in topology.values():
+    for group in (topology['nodes'], topology['checks']):
         for row in group:
             row.pop('revision')
     flags = db.monitor_preferences(with_threshold=True)
     warning_ms = flags.pop('warning_ms')
-    return web.json_response({**topology, **view, 'alerts': flags, 'warning_ms': warning_ms,
+    return web.json_response({**topology, **view, 'networks': networks, 'alerts': flags, 'warning_ms': warning_ms,
                               'locale': locale, 'direction': LANGUAGES[locale]['direction']})
 
 
@@ -80,7 +103,7 @@ async def chart(request: web.Request) -> web.Response:
     require_preview_administrator(request[SESSION_KEY])
     key = request.query.get('subject', 'network')
     period = int(request.query.get('seconds', 3600))
-    topology = db.monitor_topology()
+    topology = _scope(db.monitor_topology(), request.query.get('master_id'))
     if period not in RANGES:
         raise CoreError('invalid_request')
     if key == 'network':

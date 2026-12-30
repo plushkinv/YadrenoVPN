@@ -13,7 +13,7 @@ from database.db_settings import get_setting, set_setting
 from database.monitor_history import DEFAULT_WARNING_MS, history, history_path, reconcile
 
 __all__ = ['monitor_topology', 'monitor_register', 'monitor_revoke', 'monitor_identity','monitor_revisions',
-           'monitor_save_policy',
+           'monitor_save_policy', 'monitor_scope', 'monitor_history_subjects',
            'monitor_preferences', 'monitor_save_preferences', 'monitor_online', 'monitor_active']
 
 FLAGS = ('outage', 'missing', 'quality', 'recovery')
@@ -75,10 +75,18 @@ def monitor_save_policy(node: str, values: dict) -> dict:
 
 def _topology(conn: sqlite3.Connection) -> dict:
     nodes = []
+    networks = {}
     for row in conn.execute(
-            'SELECT id,name,master,entry,exit,server_id,guid,created_at,revision,policy,passive FROM monitor_nodes '
-            'WHERE token_hash IS NOT NULL OR passive=1 ORDER BY id'):
+            'SELECT n.id,n.name,n.master,n.entry,n.exit,n.server_id,n.guid,n.created_at,n.revision,n.policy,'
+            'n.passive,n.master_id,n.legacy_panel,s.name AS panel_name FROM monitor_nodes n '
+            'LEFT JOIN servers s ON s.id=n.server_id WHERE n.token_hash IS NOT NULL OR n.passive=1 ORDER BY n.id'):
         node = dict(row)
+        name, legacy = node.pop('panel_name'), node.pop('legacy_panel')
+        if node['master']:
+            key = node['id']
+            subject = 'panel' if legacy else 'panel:' + key
+            networks[key] = dict(id=key, name=name or node['name'], node_ids={key}, check_ids=[],
+                                 panel=subject if node['server_id'] is not None else None)
         node['roles'] = [role for role in ROLES if node.pop(role)]
         if raw := node.pop('policy'):
             node['policy'] = json.loads(raw)
@@ -87,7 +95,57 @@ def _topology(conn: sqlite3.Connection) -> dict:
             node['passive'] = True
         nodes.append(node)
     checks = [dict(row) for row in conn.execute('SELECT * FROM monitor_checks WHERE revision>0 ORDER BY id')]
-    return {'nodes': nodes, 'checks': checks}
+    owners = {n['id']: n['master_id'] for n in nodes if 'entry' in n['roles']}
+    for key, owner in owners.items():
+        if owner in networks:
+            networks[owner]['node_ids'].add(key)
+    for check in checks:
+        source = check['source']
+        owner = source if check['purpose'] == 'probe' else owners.get(source)
+        if owner in networks:
+            networks[owner]['node_ids'].add(check['target'])
+            networks[owner]['check_ids'].append(check['id'])
+    if len(networks) == 1:
+        # A standalone Exit remains visible when its last link is retired.
+        network = next(iter(networks.values()))
+        standalone = {n['id'] for n in nodes if n['roles'] == ['exit']} - network['node_ids']
+        if standalone:
+            foreign = conn.execute("SELECT c.target FROM monitor_checks c JOIN monitor_nodes n ON c.source=n.id "
+                                   "WHERE c.purpose='link' AND n.master_id<>?", (network['id'],))
+            network['node_ids'].update(standalone.difference(r[0] for r in foreign))
+    for network in networks.values():
+        network['node_ids'] = sorted(network['node_ids'])
+    return {'nodes': nodes, 'checks': checks, 'networks': list(networks.values())}
+
+
+def monitor_scope(topology: dict, network: dict) -> dict:
+    """Project shared destinations as Exits only outside their own network."""
+    members, checks = set(network['node_ids']), set(network['check_ids'])
+    nodes = []
+    for row in topology['nodes']:
+        if row['id'] not in members:
+            continue
+        if row['id'] != network['id'] and row['master_id'] != network['id']:
+            row = dict(row, roles=['exit'], guid=None, server_id=None, master_id=None)
+            row.pop('policy', None)
+        nodes.append(row)
+    return dict(nodes=nodes, checks=[c for c in topology['checks'] if c['id'] in checks], networks=[network])
+
+
+def monitor_history_subjects(master_id: str) -> set[str]:
+    """Include retired checks and hosts in their original network's incident log."""
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT 'node:'||id FROM monitor_nodes WHERE id=? OR master_id=?
+            UNION ALL SELECT 'online:'||id FROM monitor_nodes WHERE master_id=?
+            UNION ALL SELECT CASE WHEN legacy_panel THEN 'panel' ELSE 'panel:'||id END
+                FROM monitor_nodes WHERE id=?
+            UNION ALL SELECT purpose||':'||c.id FROM monitor_checks c JOIN monitor_nodes n ON c.source=n.id
+                WHERE (purpose='probe' AND source=?) OR (purpose='link' AND n.master_id=?)
+            UNION ALL SELECT 'node:'||target FROM monitor_checks c JOIN monitor_nodes n ON c.source=n.id
+                WHERE purpose='link' AND n.master_id=?
+        """, (master_id,) * 7)
+        return {r[0] for r in rows}
 
 
 def monitor_topology() -> dict:
@@ -109,12 +167,12 @@ def monitor_revisions(topology: dict) -> dict[str, int]:
     """The revision is also the receiver's activation time in Unix microseconds."""
     result = {'node:' + row['id']: row['revision'] for row in topology['nodes'] if not row.get('passive')}
     result.update({r['purpose'] + ':' + r['id']: r['revision'] for r in topology['checks']})
-    master = next((r for r in topology['nodes'] if 'master' in r['roles']), None)
-    if master and master['server_id'] is not None:
-        result['panel'] = master['revision']
-        for row in topology['nodes']:
-            if 'entry' in row['roles'] and row['guid']:
-                result['online:' + row['id']] = max(row['revision'], master['revision'])
+    panels = {n['id']: n['panel'] for n in topology['networks'] if n['panel']}
+    for key, panel in panels.items():
+        result[panel] = result['node:' + key]
+    for row in topology['nodes']:
+        if row['guid'] and row['master_id'] in panels:
+            result['online:' + row['id']] = max(row['revision'], result[panels[row['master_id']]])
     return result
 
 
@@ -204,10 +262,61 @@ def _save_node(conn: sqlite3.Connection, key: str, row: dict, rev: int) -> bool:
     return rotated or guid != old.get('guid') or policy != old.get('policy')
 
 
+def _bind_entries(conn: sqlite3.Connection, updates: dict, checks: dict, before: dict) -> dict:
+    """Resolve assignments against the complete batch, independent of input order."""
+    from core.panel_identity import physical_panel_key
+
+    hosts = {r['id']: r for r in _topology(conn)['nodes']}
+    masters = {key for key, row in hosts.items() if 'master' in row['roles']}
+    endpoints = set()
+    for server in conn.execute('SELECT host,port,protocol,web_base_path FROM servers s '
+                               'JOIN monitor_nodes n ON s.id=n.server_id WHERE n.master=1 AND n.token_hash IS NOT NULL'):
+        endpoint = physical_panel_key(dict(server))
+        if endpoint in endpoints:
+            raise ValueError('panel already monitored')
+        endpoints.add(endpoint)
+
+    single = next(iter(masters)) if len(masters) == 1 else None
+    if single and not before['networks'] and not conn.execute(
+            'SELECT 1 FROM monitor_nodes WHERE legacy_panel=1 OR (master=1 AND id<>?)', (single,)).fetchone():
+        conn.execute('UPDATE monitor_nodes SET legacy_panel=1 WHERE id=?', (single,))
+
+    # A legacy batch can enrol its Entry and its first client check in different steps.
+    # Leave unrelated, previously unassigned hosts alone when a Master is added.
+    assigned = set(updates)
+    if single:
+        assigned.update(_identifier(c['target']) for c in checks.values()
+                        if c.get('purpose') == 'probe' and c.get('source') == single and 'target' in c)
+    for key, row in hosts.items():
+        update = updates.get(key, {})
+        current = row['master_id']
+        owner = current
+        if 'entry' not in row['roles']:
+            if update.get('master_id') is not None:
+                raise ValueError('only entries have a master_id')
+            owner = None
+        elif 'master_id' in update:
+            owner = _identifier(update['master_id'])
+            if owner not in masters or (current and current != owner):
+                raise ValueError('invalid entry master')
+        elif key in masters:
+            owner = key
+        elif not current and key in assigned:
+            if len(masters) > 1:
+                raise ValueError('master_id required for an entry with multiple masters')
+            owner = single
+        if key in masters and 'entry' in row['roles'] and (owner != key or current not in (None, key)):
+            raise ValueError('a local entry belongs to its master')
+        if current != owner:
+            conn.execute('UPDATE monitor_nodes SET master_id=? WHERE id=?', (owner, key))
+            row['master_id'] = owner
+    return hosts
+
+
 def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
     if not isinstance(plan, dict) or plan.keys() - {'nodes','checks','remove_nodes','remove_checks','refresh'}:
         raise ValueError('invalid registration')
-    nodes = _rows(plan, 'nodes', {'id','roles','name','token_hash','server_id','guid','replace','passive'})
+    nodes = _rows(plan, 'nodes', {'id','roles','name','token_hash','server_id','guid','replace','passive','master_id'})
     checks = _rows(plan, 'checks', {'id','source','target','purpose','protocol','transport','selector'})
     removed = _remove(plan, 'remove_nodes', nodes)
     drop = _remove(plan, 'remove_checks', checks)
@@ -216,9 +325,7 @@ def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
     for key in removed:
         conn.execute('UPDATE monitor_nodes SET token_hash=NULL, passive=0 WHERE id=?', (key,))
     changed = {key for key, row in nodes.items() if _save_node(conn, key, row, rev)}
-    hosts = {r['id']: r['roles'] for r in _topology(conn)['nodes']}
-    if sum('master' in roles for roles in hosts.values()) > 1:
-        raise ValueError('only one probe master per installation')
+    hosts = _bind_entries(conn, nodes, checks, before)
 
     # Validate the final assignments, including unchanged checks on hosts whose roles changed.
     old = {r['id']: r for r in before['checks']}
@@ -234,9 +341,12 @@ def _register(conn: sqlite3.Connection, plan: dict, before: dict) -> None:
         if purpose not in ('link','probe') or protocol not in PROTOCOLS:
             raise ValueError('invalid check purpose or protocol')
         origin, dest = ('entry','exit') if purpose=='link' else ('master','entry')
-        if origin not in hosts.get(source, ()) or dest not in hosts.get(target, ()):
+        if (source not in hosts or target not in hosts or origin not in hosts[source]['roles']
+                or dest not in hosts[target]['roles']):
             raise ValueError('invalid check endpoints')
-        if 'balancer' in hosts[source]:
+        if purpose == 'probe' and hosts[target]['master_id'] != source:
+            raise ValueError('probe belongs to another master')
+        if 'balancer' in hosts[source]['roles']:
             if (source,target) in paths:
                 raise ValueError('only one route per exit')
             paths.add((source,target))

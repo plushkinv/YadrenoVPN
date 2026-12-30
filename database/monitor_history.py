@@ -263,7 +263,8 @@ def notifications(flags: dict) -> list[dict]:
 
 def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '', *,
              zone: tzinfo = timezone.utc, status: str = 'all', search: str = '',
-             labels: dict[str, str] | None = None) -> dict:
+             labels: dict[str, str] | None = None, event_subjects: set[str] | None = None,
+             network_subjects: dict[str, set[str]] | None = None) -> dict:
     with history() as db:
         current = []
         for row in db.execute("SELECT * FROM latest"):
@@ -293,6 +294,9 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
         _calendar(db, zone)
         where = ['(ended IS NULL OR ended>=?)']
         args = [now-RETENTION]
+        if event_subjects is not None:
+            db.create_function('in_network', 1, event_subjects.__contains__)
+            where.append('in_network(subject)')
         if focus:
             where.append('subject=?')
             args.append(focus)
@@ -311,8 +315,11 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
                 COUNT(*) OVER (PARTITION BY local_day(started)) AS entries
                 FROM incidents WHERE {' AND '.join(where)} ORDER BY started DESC,id DESC LIMIT 101 OFFSET ?""",
             (*args, offset))]
-        open_count = db.execute('SELECT COUNT(*) FROM incidents WHERE ended IS NULL').fetchone()[0]
-        return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events)>100, 'open_count': open_count}
+        opened = {r[0] for r in db.execute('SELECT subject FROM incidents WHERE ended IS NULL')}
+        counts = {key: len(opened & keys) for key, keys in (network_subjects or {}).items()}
+        return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events)>100,
+                'open_count': len(opened.intersection(subjects)) if event_subjects is not None else len(opened),
+                'network_counts': counts}
 
 
 def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:

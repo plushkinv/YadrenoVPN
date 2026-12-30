@@ -50,6 +50,17 @@ header{padding:calc(14px + var(--top)) var(--g) 10px}
 main{padding:0 var(--g) calc(105px + var(--bottom))}
 .pageHead{margin:9px 0 11px}
 .pageHead button:last-child{margin-inline-start:auto}
+.brand>div:last-child{position:relative}
+.networkSwitch{display:flex;align-items:center;gap:4px;height:1.04rem;color:var(--cyan);font-size:.81rem;font-weight:760}
+.networkSwitch bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand .networkSwitch .icon-next{transform:rotate(90deg)}
+.networkSwitch select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.brand>div:has(select:focus-visible){outline:2px solid var(--cyan);outline-offset:3px;border-radius:5px}
+.networkCard .eyebrow{margin:0;font-size:1.16rem}
+.networkCard .icon-next{color:var(--cyan)}
+.networkCard .stats{flex-wrap:wrap;gap:5px}
+.networkCard .stats:last-child{padding-top:14px;border-top:1px solid var(--line);margin-top:16px}
+.networkCard .totals{padding-top:14px;margin-top:12px}
 .pageHead .icon-back{margin-inline-start:-6px}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;inset-inline:0;z-index:5;
   background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);
@@ -215,6 +226,7 @@ dialog input:checked:before{inset-inline-start:22px;background:var(--bg)}
   header,main{max-width:1460px}
   header{padding:24px 32px 12px}
   main{padding-block:0 60px;padding-inline:245px 32px}
+  nav:empty+main{max-width:1100px;padding-inline:32px}
   nav{position:fixed;inset:auto;top:105px;inset-inline-start:max(24px,calc((100vw - 1460px)/2 + 24px));display:flex;flex-direction:column;
     gap:6px;background:none;border:none;padding:0;width:196px;backdrop-filter:none}
   nav button{flex-direction:row;justify-content:start;padding:14px 16px;gap:16px;font-size:.92rem}

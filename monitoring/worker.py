@@ -5,6 +5,7 @@ import asyncio
 import logging
 import sqlite3
 import time
+from collections import Counter
 from functools import partial
 from typing import Any
 
@@ -22,32 +23,58 @@ from runtime import delivery
 logger = logging.getLogger(__name__)
 
 
-async def online_readings(topology: dict) -> dict:
-    master = next((r for r in topology['nodes'] if 'master' in r['roles']), None)
-    if not master or master['server_id'] is None:
-        return {}
-    server = db.get_server_by_id(master['server_id'])
+async def _read_panel(subject: str, server: dict | None, ids: list[int], entries: list[dict]) -> dict:
     if not server or not server['is_active']:
-        return {'panel': {'state': 'unknown', 'reason': 'panel'}}
-    ids = [r['id'] for r in db.get_all_servers() if panel_endpoint_key(server) == panel_endpoint_key(r)]
-    entries = [r for r in topology['nodes'] if 'entry' in r['roles'] and r['guid']]
+        return {subject: {'state': 'unknown', 'reason': 'panel'}}
+    deadline = time.monotonic() + 12
     try:
         client = get_client_from_server_data(server)
-        online = await client.get_monitor_online()
-    except (VPNAPIError, asyncio.TimeoutError):
-        return {'panel': {'state': 'down', 'reason': 'panel'}}
-    result = {'panel': {'state': 'ok', 'users': db.monitor_online(ids, online['all']),
+        online = await asyncio.wait_for(client.get_monitor_online(), timeout=12)
+    except (VPNAPIError, OSError, asyncio.TimeoutError):
+        return {subject: {'state': 'down', 'reason': 'panel'}}
+    result = {subject: {'state': 'ok', 'users': db.monitor_online(ids, online['all']),
                         'keys_online': len(online['all'])}}
     if entries:
         try:
-            groups = await client.get_monitor_online(by_node=True)
-        except (VPNAPIError, asyncio.TimeoutError):
+            groups = await asyncio.wait_for(client.get_monitor_online(by_node=True),
+                                            timeout=deadline - time.monotonic())
+        except (VPNAPIError, OSError, asyncio.TimeoutError):
             groups = None
         for row in entries:
             value = {'state': 'unknown', 'reason': 'measurement'} if groups is None or row['guid'] not in groups else {
                 'state': 'ok', 'keys_online': len(groups.get(row['guid'], set()))}
             result['online:' + row['id']] = value
     return result
+
+
+async def online_readings(topology: dict) -> dict:
+    """Poll independent panel endpoints concurrently within the same tick."""
+    panels = [n for n in topology['networks'] if n['panel']]
+    if not panels:
+        return {}
+    servers = {row['id']: row for row in db.get_all_servers()}
+    aliases = {}
+    for server in servers.values():
+        try:
+            aliases.setdefault(panel_endpoint_key(server), []).append(server['id'])
+        except (ValueError, TypeError):
+            continue
+    nodes = {n['id']: n for n in topology['nodes']}
+
+    async def read(network: dict) -> dict:
+        key = network['id']
+        server = servers.get(nodes[key]['server_id'])
+        entries = [n for n in nodes.values() if n['master_id'] == key and n['guid']]
+        try:
+            ids = aliases[panel_endpoint_key(server)] if server else []
+            return await _read_panel(network['panel'], server, ids, entries)
+        except Exception as error:
+            # A failing adapter must not discard other panels' results in this tick.
+            logger.warning('Monitoring panel read failed type=%s', type(error).__name__)
+            return {network['panel']: {'state': 'unknown', 'reason': 'panel'}}
+
+    results = await asyncio.gather(*(read(n) for n in panels))
+    return {key: value for result in results for key, value in result.items()}
 
 
 async def _send(bot: Any, *, recipient: int, message: str, origin: str) -> None:
@@ -59,8 +86,19 @@ async def _send(bot: Any, *, recipient: int, message: str, origin: str) -> None:
 
 def _lines(topology: dict, events: list[dict]) -> list[str]:
     """Group simultaneous changes by destination without inferring their cause."""
+    if not events:
+        return []
     names = {r['id']: r['name'] for r in topology['nodes']}
     checks = {r['id']: r for r in topology['checks']}
+    owners = {}
+    for network in topology['networks']:
+        for subject in subjects(db.monitor_scope(topology, network)):
+            owners.setdefault(subject, []).append(network['id'])
+    titles = {n['id']: n['name'] for n in topology['networks']}
+    counts = Counter(titles.values())
+    for key, title in titles.items():
+        if counts[title] > 1:
+            titles[key] = f'{title} ({key})'
     grouped = {}
     for row in events:
         kind, _, key = row['subject'].partition(':')
@@ -71,12 +109,17 @@ def _lines(topology: dict, events: list[dict]) -> list[str]:
             target = check['target']
             label = ' · '.join(filter(None, (names[check['source']], check['protocol'].upper(),
                                              check['transport'], check['selector'])))
+        elif kind == 'panel':
+            target, label = '', ''
         else:
             target, label = key, ''
-        grouped.setdefault((row['event'],kind,target), []).append(label)
+        scope = tuple(owners.get(row['subject'], ()))
+        grouped.setdefault((row['event'],scope,kind,target), []).append(label)
     lines = []
-    for (event,kind,target), routes in grouped.items():
+    for (event,scope,kind,target), routes in grouped.items():
         name = escape_html(names.get(target, '3x-UI'))
+        if scope:
+            name = escape_html(' / '.join(titles[key] for key in scope)) + ' · ' + name
         line = f"{text('monitor.' + event)} · {name}"
         if kind in ('link','probe'):
             line += f' × {len(routes)}' if len(routes)>1 else ''
@@ -123,10 +166,7 @@ async def run_monitoring(bot: Any) -> None:
         try:
             if db.get_setting('web_enabled', '0') == '1' and db.monitor_active():
                 topology = db.monitor_topology()
-                try:
-                    readings = await asyncio.wait_for(online_readings(topology), timeout=12)
-                except asyncio.TimeoutError:
-                    readings = {'panel': {'state': 'down', 'reason': 'panel'}}
+                readings = await online_readings(topology)
                 clean = not last_clean or started - last_clean >= 600
                 events = await asyncio.to_thread(_tick, readings, topology, clean)
                 if clean:

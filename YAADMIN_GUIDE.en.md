@@ -435,6 +435,8 @@ In YadrenoAdmin, open **YadrenoVPN → Ready-made scenarios → VPN network moni
 
 YadrenoAdmin installs one probe per machine, even when it combines Master, entry and exit roles. It checks each configured inbound and route separately and reports to your VPN bot. Supported protocols include AmneziaWG, WireGuard, VLESS, Hysteria 2, Trojan, Shadowsocks and VMess. Client checks use dedicated monitoring credentials.
 
+If one bot serves multiple Master panels, connect them one at a time. For each additional Master, start **VPN network monitoring** again in YadrenoAdmin and specify the same bot. Existing networks keep their checks and history. If the installed version supports only one network, update the VPN bot first. During network expansion the agent adds checks only if monitoring is already set up for that Master.
+
 You can also ask for monitoring in a regular **YadrenoVPN** skill chat. When replacing a server, identify the node it takes over. For example, “Replace the Netherlands exit, keep its monitoring history and verify every entry that uses it.” Replacing a probe requires no access to the former machine. If interrupted, ask the agent to check fresh reports and finish the remaining hosts.
 
 You can also opt in when creating a network. If the website is disabled, the agent shows the proposed changes on the Master domain and asks before publishing the customer portal. When you expand a monitored network, the agent adds the new pairs. Administrator alerts start disabled.

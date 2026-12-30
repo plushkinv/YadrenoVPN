@@ -60,7 +60,7 @@ def main() -> None:
     except (ValueError, sqlite3.IntegrityError) as error:
         parser.error(str(error))
     state = snapshot(subjects(topology), int(time.time())) if topology['nodes'] else {}
-    print(json.dumps({**topology, 'balancer': 1, 'enabled': db.monitor_active(), 'web': settings.enabled,
+    print(json.dumps({**topology, 'balancer': 1, 'multi_master': 1, 'enabled': db.monitor_active(), 'web': settings.enabled,
                       'origin': settings.public_origin, 'affected': changes, 'latest': state.get('latest', [])}))
 
 
