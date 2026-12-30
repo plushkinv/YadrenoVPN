@@ -111,6 +111,8 @@ def inspection_result(payload: dict[str, Any], cursor: int, limit: int) -> str:
             owner[name] = items[:size]
             end = cursor + len(owner[name])
             meta.update(limit=size, next_cursor=end if end < meta['total'] else None)
+        if scope == 'page' and 'items' in data and not any(row.get('render_allowed') is False for row in data['items']):
+            data.pop('next_action', None)
         if scope == 'settings':
             if not any(row['setting_key'].startswith('web_ui_') for row in data['items']):
                 data.pop('web_ui_contract', None)

@@ -132,6 +132,13 @@ def _error(message: str) -> str:
     return _json_result({'status': 'error', 'error': message})
 
 
+def _unknown_key(scope: str, message: str) -> dict[str, Any]:
+    return {
+        'status': 'error', 'scope': scope, 'error': message,
+        'next_action': f'Inspect scope="{scope}" without filters and follow next_cursor to find an available key.',
+    }
+
+
 def _normalize_pagination(args: dict[str, Any]) -> tuple[int, int]:
     cursor = args.get('cursor', 0)
     limit = args.get('limit', 20)
@@ -214,9 +221,9 @@ def _inspect_pages(
     if key:
         state = _page_state(key)
         if state is None:
-            raise KeyError(f'unknown page_key: {key}')
+            return _unknown_key('page', f'unknown page_key: {key}')
         if kind is not None and state['page_kind'] != kind:
-            raise KeyError(f'page_key {key!r} does not have page_kind {kind!r}')
+            return _unknown_key('page', f'page_key {key!r} does not have page_kind {kind!r}')
         effective = state['effective']
         for button in effective['buttons']:
             info = effective['collections'].get(button.get('id'))
@@ -245,7 +252,16 @@ def _inspect_pages(
                 'next_cursor': next_cursor if next_cursor < len(catalog) else None,
                 'items': items,
             })
-        return {'status': 'ok', 'scope': 'page', 'item': state}
+        result = {'status': 'ok', 'scope': 'page', 'item': state}
+        if not state['render_allowed']:
+            result['description'] = {
+                'core_key_not_in_registry': 'This key is not a registered core page.',
+                'custom_kind_requires_custom_prefix': 'This key is not valid for a custom page.',
+                'unclassified_page': 'This stored page has no recognized page kind.',
+                'invalid_page_kind': 'This stored page has an invalid page kind.',
+            }.get(state['classification_reason'], 'This page cannot be rendered.')
+            result['next_action'] = 'Link to a renderable page or use page.create for a new custom_* page.'
+        return result
     items = []
     for row in get_pages(kind=kind):
         page_key = str(row['page_key'])
@@ -260,7 +276,10 @@ def _inspect_pages(
             'has_custom_buttons': row.get('buttons_custom') is not None,
             'updated_at': row.get('updated_at'),
         })
-    return _paginated('page', items, cursor, limit)
+    result = _paginated('page', items, cursor, limit)
+    if any(not page['render_allowed'] for page in result['items']):
+        result['next_action'] = 'Inspect each page with render_allowed=false by key to see why it cannot open.'
+    return result
 
 
 def _ui_row(row: dict[str, Any]) -> dict[str, Any]:
@@ -278,7 +297,7 @@ def _inspect_ui_texts(key: str | None, cursor: int, limit: int) -> dict[str, Any
     if key:
         row = get_user_ui_text(key)
         if row is None:
-            raise KeyError(f'unknown text_key: {key}')
+            return _unknown_key('ui_texts', f'unknown text_key: {key}')
         return {'status': 'ok', 'scope': 'ui_texts', 'item': _ui_row(row)}
     rows = [_ui_row(row) for row in get_all_user_ui_texts()]
     return _paginated('ui_texts', rows, cursor, limit)
@@ -286,7 +305,7 @@ def _inspect_ui_texts(key: str | None, cursor: int, limit: int) -> dict[str, Any
 
 def _inspect_settings(key: str | None, cursor: int, limit: int) -> dict[str, Any]:
     if key and key not in _CUSTOM_SETTING_KEY_SET:
-        raise KeyError(f'setting is not customizable through this tool: {key}')
+        return _unknown_key('settings', f'setting is not customizable through this tool: {key}')
     keys = [key] if key else list(CUSTOM_SETTING_KEYS)
     rows = [{'setting_key': item, 'value': get_setting(item), **setting_contract(item)} for item in keys]
     for row in rows:
@@ -335,6 +354,7 @@ def _inspect_trial_offers(key: str | None, cursor: int, limit: int) -> dict[str,
             'status': 'unavailable',
             'scope': 'trial_offers',
             'reason': 'database_schema_not_ready',
+            'next_action': 'Trial storage is unavailable. Inspect trial_offers again after the bot update finishes.',
         }
     if key == 'eligible_tariffs':
         group_names = {
@@ -368,7 +388,7 @@ def _inspect_trial_offers(key: str | None, cursor: int, limit: int) -> dict[str,
             raise ValueError('trial offer key must be an offer id') from exc
         offer = get_trial_offer_by_id(offer_id)
         if offer is None:
-            raise KeyError(f'unknown trial offer: {offer_id}')
+            return _unknown_key('trial_offers', f'unknown trial offer: {offer_id}')
         return {
             'status': 'ok',
             'scope': 'trial_offers',
@@ -450,9 +470,18 @@ def _inspect_extensions(cursor: int, limit: int) -> dict[str, Any]:
             'directory_fingerprint': last_load.get('directory_fingerprint') or '',
         },
     }
+    files = _extension_file_states(diagnostics)
+    if loader['directory_status'] == 'not_directory':
+        loader['next_action'] = 'The extension path is not a directory. Ask the administrator to check it.'
+    elif any(item.get('status') == 'invalid_filename' or item.get('validation_ok') is False for item in files):
+        loader['next_action'] = 'Resolve invalid_filename and validation_error before enabling the loader or restarting.'
+    elif loader['last_load']['failed_count']:
+        loader['next_action'] = 'Review load_error for failed extensions. Verify the next load before reporting success.'
+    elif loader['restart_required']:
+        loader['next_action'] = 'Saved changes are pending. Inspect extensions again after a bot restart.'
     return _paginated(
         'extensions',
-        _extension_file_states(diagnostics),
+        files,
         cursor,
         limit,
         extra={

@@ -3,7 +3,9 @@ import {plot} from './charts.js'
 
 const $ = s => document.querySelector(s)
 const root = document.documentElement, dialog = $('dialog')
-let balancerID='', moves=null
+let balancerID='', moves=null, traffic={}, trafficPeriod=3600, detailOffset=0
+let selectedAt=null, pickWarning=false, searchTimer
+const timezone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const priorities = ['down','missing','warn','stale','checking','unknown','ok']
 const periods = [3600,21600,86400,604800]
 const base = '/api/v1/admin/monitoring'
@@ -84,13 +86,13 @@ function present(view,key) {
 }
 function heading() {
   const tabs=['overview','servers','links',...(data.nodes.some(n=>n.policy)?['balancers']:[]),'incidents']
-  const count = data.events.filter(e=>!e.ended).length
+  const count = data.open_count
   $('#head').innerHTML = `<div class="brand"><div class="logo">${icon('pulse',26)}</div>
     <div><b>Yadreno<span>VPN</span></b><small>${t.title}</small></div></div>
     <div class="tools">${iconBtn('theme',root.dataset.theme==='dark'?'sun':'moon','theme')}
     ${iconBtn('alerts','settings')}</div>`
   $('nav').innerHTML = tabs.map(k=>`<button data-tab="${k}" aria-current="${k===page?'page':'false'}">
-    ${icon(k,22)}<span>${t[k]}</span>${k==='incidents'&&count&&!offset?'<em>'+count+'</em>':''}</button>`).join('')
+    ${icon(k,22)}<span>${t[k]}</span>${k==='incidents'&&count?'<em>'+count+'</em>':''}</button>`).join('')
 }
 function summary() {
   const items = data.nodes.filter(n=>!n.passive).map(nodeKey).concat(data.checks.map(linkKey))
@@ -125,7 +127,7 @@ function graphInfo() {
     allocation:['%',[['key_share',t.keys_online,'cyan'],['traffic_share',t.share,'orange']]],
     score:['',[['score',t.score,'cyan'],['active',t.keys_online,'orange']]],
     users:['',[['users',t.users,'cyan'],['keys_online',t.keys_online,'orange']]],
-    delay:['ms',type==='probe'||errs==='errors'?[['delay',t.delay,'cyan']]:
+    delay:[t.ms,type==='probe'||errs==='errors'?[['delay',t.delay,'cyan']]:
       [['delay',t.delay,'cyan'],['jitter',t.jitter,'orange']]],
     traffic:['Mbit/s',[['rx',t.rx,'cyan'],['tx',t.tx,'orange']]],
     loss:['%',[['ratio',t.loss,'orange']]],
@@ -147,23 +149,75 @@ function graph() {
     ${periods.map(s=>`<button data-period="${s}" aria-pressed="${seconds===s}">${period(s)}</button>`).join('')}</div></div>
     ${modes.length>1?`<div class="filters">${buttons}</div>`:''}
     <div class="legend">${series.map(([k,label,c])=>`<div><small class="${c}">${active==='traffic'?icon(k,16):'<i></i>'}${label}</small>
-    <strong>${num(last[k])} <small>${unit}</small></strong></div>`).join('')}</div>
+    <strong>${num(last[k])} <small>${unit}</small></strong></div>`).join('')}
+    ${chart?.marks.some(m=>m.state==='warn' && markMode(m)===active)?`<div class="warnLegend"><small><i></i>${t.warning}</small></div>`:''}</div>
     <div class="plot" dir="ltr" aria-label="${t[active]}"></div>
     ${chart?`<div class="foot">${active==='traffic' ?
       metric(t.downVol+' · '+period(seconds),volume(sum('down'))+' ↓ &nbsp; '+volume(sum('up'))+' ↑'):
       metric(t.downtime,duration(chart.downtime))+metric(t.gap,duration(chart.gap))}</div>`:''}</section>`
 }
+function markMode(mark) {
+  if(mark.reason==='latency') return 'delay'
+  if(mark.reason==='loss') return 'loss'
+  if(mark.state==='checking'||mark.reason==='outbound') return packets(links[detail.split(':')[1]])?'loss':'errors'
+  return 'delay'
+}
+function explain(mark, key=detail, point) {
+  const unit=mark.reason==='loss'?'%':t.ms
+  const what=mark.state==='checking'?t.checking:mark.state==='warn'?
+    reason(mark.reason)||t.warning:t[mark.state]
+  const measured=mark.reading==null?'':` ${num(mark.reading,unit)}`
+  const limit=mark.threshold==null?'':`\n${t.warningLimit} · ${num(mark.threshold,unit)}`
+  const when=key===detail&&seconds>=86400?date(mark.stamp):clock(mark.stamp)
+  const span=mark.reading!=null && key.startsWith('link:')?' '+t.overTwoMinutes:''
+  const value=mark.reading!=null && Number.isFinite(point) && num(point)!==num(mark.reading)?
+    `\n${t.onChart} · ${num(point,unit)}`:''
+  return `${when} · ${what}${measured}${span}${limit}${value}`
+}
 function paintChart() {
   const box = $('.plot')
   if(!box) return
   if(!chart){ box.innerHTML=empty(offline?t.offline:t.noData); return }
-  const {series,unit} = graphInfo()
-  plot(box,{...chart,points:chart.points.map(derived)},series,unit,locale,t.noData)
+  const {active,series,unit} = graphInfo()
+  const byTime=new Map()
+  for(const mark of chart.marks) {
+    if(markMode(mark)!==active) continue
+    const prev=byTime.get(mark.bucket)
+    if(!prev || (prev.stamp!==selectedAt && (mark.stamp===selectedAt || prev.state!=='warn' || mark.state==='warn')))
+      byTime.set(mark.bucket,mark)
+  }
+  const points=chart.points.map(p=>({...derived(p),mark:byTime.get(p.stamp)}))
+  plot(box,{...chart,points},series,unit,locale,t.noData,selectedAt,(mark,v)=>explain(mark,detail,v))
 }
 function strip(r) {
-  const s = r.strip||'0'.repeat(30)
-  return `<span class="strip" dir="ltr" aria-hidden="true">${[...s].map(v=>`<i class="s${v}"></i>`).join('')}</span>`
+  const s=r.strip||'0'.repeat(30)
+  return `<span class="strip" dir="ltr" aria-hidden="true">${[...s].map((v,i)=>`<i data-minute="${i}" class="s${v}"></i>`).join('')}</span>`
 }
+const stripTip=document.createElement('div')
+stripTip.className='stripTip'
+stripTip.hidden=true
+document.body.append(stripTip)
+function minuteAt(el) {
+  return val(el.closest('[data-key]').dataset.key).minutes?.find(m=>m.index===Number(el.dataset.minute))
+}
+function hideTip() {
+  stripTip.hidden=true
+  $('.strip .inspect')?.classList.remove('inspect')
+}
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch'||!e.target.matches('[data-minute]')) return
+  const el=e.target, mark=minuteAt(el), rect=el.getBoundingClientRect()
+  hideTip()
+  el.classList.add('inspect')
+  stripTip.textContent=mark?explain(mark,el.closest('[data-key]').dataset.key):clock(data.now-(29-Number(el.dataset.minute))*60)+' · '+t.unknown
+  stripTip.dataset.state=mark?.state||'unknown'
+  stripTip.hidden=false
+  stripTip.style.left=Math.max(8,Math.min(innerWidth-stripTip.offsetWidth-8,rect.left-stripTip.offsetWidth/2))+'px'
+  const above=rect.top-stripTip.offsetHeight-9
+  stripTip.style.top=(above>8?above:rect.bottom+9)+'px'
+})
+document.addEventListener('pointerout',e=>{if(e.target.matches('[data-minute]')) hideTip()})
+window.addEventListener('scroll',hideTip,{passive:true})
 function linkRow(l) {
   const key = linkKey(l), r=val(key), m=r.metrics
   const networkTime = data.now
@@ -173,7 +227,7 @@ function linkRow(l) {
       <span class="proto">${names[l.protocol]}</span>${state(r.state)}${icon('next',16)}</span>
     <small>${[html(l.transport),html(l.selector),l.purpose==='probe'?date(r.stamp):''].filter(Boolean).join(' · ')}</small>
     <span class="row stats"><span>${r.state==='down'?t.downtime+' '+duration(networkTime-r.since):
-      num(sample.delay,'ms')+' · '+(packets(l)?t.loss:t.errors)+' '+pct(sample)}</span>${strip(r)}</span>
+      num(sample.delay,t.ms)+' · '+(packets(l)?t.loss:t.errors)+' '+pct(sample)}</span>${strip(r)}</span>
     </button>`
 }
 function group(r,rows) {
@@ -199,23 +253,65 @@ function nodeRow(n) {
     <span class="groupHead"><span class="tile">${icon(n.roles[0])}</span><span><small>${roles(n)}</small><b>${html(n.name)}</b></span>${state(r.state)}</span>
     <span class="row stats">${r.state==='missing'?date(r.stamp):metrics}</span></button>`
 }
-function incidents(events, paging=false) {
+const clock = stamp => new Date(stamp*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})
+const dayNumber = stamp => {
+  const d=new Date(stamp*1000)
+  return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+}
+function countLabel(value,forms) {
+  const [one,other,few=other,two=other,many=other]=forms.split('|')
+  const word=({one,other,few,two,many})[new Intl.PluralRules(locale).select(value)]||other
+  return `${num(value)} ${word}`
+}
+function daily(rows, field, content) {
+  const today=dayNumber(data.now)
+  const groups=new Map()
+  for(const row of rows) {
+    const day=dayNumber(row[field])
+    if(!groups.has(day)) groups.set(day,[])
+    groups.get(day).push(row)
+  }
+  return [...groups].map(([day,items])=>{
+    const row=items[0]
+    const prefix=day===today?t.today:day===today-1?t.yesterday:''
+    const name=new Date(1000*row[field]).toLocaleDateString(locale,{day:'numeric',month:'long'})
+    const count=countLabel(row.entries,t.entries)
+    const stats=field==='stamp'?`<small>${count} · <b>${countLabel(row.transfers,t.transfers)}</b></small>`:''
+    return `<div class="dayHeading"><h3>${prefix?prefix+', ':''}${name}${stats?'':` <span>· ${count}</span>`}</h3>${stats}</div>
+      <section class="card journal">${items.map(content).join('')}</section>`
+  }).join('')
+}
+function pager(position,more) {
+  return position||more?`<div class="row paging"><button data-step="-100" ${!position?'disabled':''}>${t.back}</button>
+    <button data-step="100" ${more?'':'disabled'}>${t.prev}</button></div>`:''
+}
+function cause(code, fallback, tone) {
+  const glyph=({down:'unavailable',latency:'delay',loss:'pulse',egress:'incidents'})[code]||'incidents'
+  return `<span class="cause ${tone}">${icon(glyph,15)}${reason(code)||fallback}</span>`
+}
+function incidents(events) {
   const totals={}
   for(const event of events) {
     const target=links[event.subject.split(':')[1]]?.target
     if(!event.ended && event.subject.startsWith('link:') && target) totals[target]=(totals[target]||0)+1
   }
-  const lines=events.map(event=>{
+  const lines=daily(events,'started',event=>{
     const key=event.subject, target=links[key.split(':')[1]]?.target
     const grouped=key.startsWith('link:') && !event.ended && totals[target]>1
-    return `<button class="event" data-key="${key}" ${!reading[key]?'disabled':''}><span class="row"><b>${title(key)}</b>
-      ${event.interrupted?'':state(event.ended?'ok':event.state)}</span><span>${t[event.state]} · ${reason(event.reason)||t.service}
-      ${event.ended&&!event.interrupted?' · '+t.recovery+' '+date(event.ended):''}</span>
-      <small>${date(event.started)}${event.interrupted?' – '+date(event.ended):''} · ${duration((event.ended||data.now)-event.started)}
-      ${grouped?' · '+t.exit+' × '+totals[target]:''}</small></button>`
-  }).join('')
-  return `<div class="card events">${lines||empty(paging&&(filter!=='all'||search)?t.none:t.noEvents)}</div>${paging&&(offset||data.more)?`<div class="row paging">
-    <button data-step="-100" ${!offset?'disabled':''}>${t.back}</button><button data-step="100" ${!data.more?'disabled':''}>${t.prev}</button></div>`:''}`
+    const days=event.ended?dayNumber(event.ended)-dayNumber(event.started):0
+    const end=event.ended?clock(event.ended)+(days?' (+'+num(days,t.day)+')':''):t.now
+    const status=event.interrupted?`<span class="state missing">${t.interrupted}</span>`:
+      event.ended?`<span class="state ok">${icon('check',15)}${t.restored}</span>`:
+        `<span class="state ${event.state}"><i></i>${t.ongoing}</span>`
+    const code=event.state==='down'?'down':event.reason
+    const extra=event.state==='down'&&reason(event.reason)?' · '+reason(event.reason):''
+    return `<button class="event" data-key="${key}" ${!reading[key]?'disabled':''}>
+      ${detail?'':`<b>${title(key)}</b>`}
+      <span class="row signal"><span>${cause(code,t[event.state],event.state)}${extra}</span>${status}</span>
+      <span class="row when"><span>${icon('clock',14)} <bdi>${clock(event.started)} – ${end}</bdi></span>
+        <span>${duration((event.ended||data.now)-event.started)}${grouped?' · '+t.exit+' × '+totals[target]:''}</span></span></button>`
+  })
+  return (lines||empty(!detail&&(filter!=='all'||search)?t.none:t.noEvents))+pager(detail?detailOffset:offset,data.more)
 }
 function listing() {
   const match = name=>name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
@@ -227,7 +323,7 @@ function listing() {
       (filter==='all'||filter===l.protocol||(filter==='issues'&&bad(linkKey(l)))))])
     return groups(targets.filter(([,rows])=>rows.length))
   }
-  return incidents(data.events.filter(e=>match(title(e.subject)) && (filter==='all'||(filter==='issues'?!e.ended:e.state===filter))),true)
+  return incidents(data.events)
 }
 function balancers() {
   const list=data.nodes.filter(n=>n.policy)
@@ -242,38 +338,49 @@ function balancers() {
   const percent=v=>num(v,'%')
   const routes=rows.map(l=>{
     const reading=val(linkKey(l)), a=live&&!['missing','stale'].includes(reading.state)?reading.metrics:{}
+    const stats=traffic[l.id] || {}
+    const amount=stats.volume==null?'—':stats.volume<1e6?num(stats.volume,'B'):volume(stats.volume)
     return `<button class="card info allocation" data-key="${linkKey(l)}">
       <div class="row"><b>${label(l.id)}</b>${state(a.ready===false&&reading.state==='ok'?'checking':reading.state)}</div>
-      <small>${profile(l)} · ${num(a.delay,'ms')} · ${t.score} ${num(a.score)}</small>
-      <div class="row"><span>${t.keys_online} · ${num(a.active)}</span><b>${percent(a.key_share)}</b></div>
+      <small>${profile(l)} · ${num(a.delay,t.ms)} · ${t.score} ${num(a.score)}</small>
+      <div class="row"><span>${t.keysNow} · ${num(a.active)}</span><b>${percent(a.key_share)}</b></div>
       <progress max="100" value="${a.key_share||0}"></progress>
-      <div class="row"><span>${t.share} · ${a.volume<1e6?num(a.volume,'B'):volume(a.volume)}</span><b>${percent(a.traffic_share)}</b></div>
-      <progress class="bytes" max="100" value="${a.traffic_share||0}"></progress>
+      <div class="row"><span>${t.trafficFor.replace('{period}',trafficPeriod===86400?num(24,t.hour):period(trafficPeriod))} · ${amount}</span><b>${percent(stats.traffic_share)}</b></div>
+      <progress class="bytes" max="100" value="${stats.traffic_share||0}"></progress>
       </button>`
   }).join('')
-  const events=moves?.switches.map(e=>`<div class="move"><b>${label(e.src)} → ${label(e.dest)} × ${num(e.count)}</b>
-    <small>${date(e.stamp)} · ${e.reason==='down'?t.down:reason(e.reason)}</small></div>`).join('')
+  const events=daily(moves?.switches||[],'stamp',e=>`<div class="move">
+    <b class="direction"><bdi>${label(e.src)}</bdi>${icon('right',17)}<bdi>${label(e.dest)}</bdi></b>
+    <div class="moveInfo"><span>${icon('clock',14)} ${clock(e.stamp)}</span>
+      ${cause(e.reason,t.unknown,['down','egress'].includes(e.reason)?'down':'warn')}
+      <span class="qty">${icon('key',15)} ${countLabel(e.count,t.keys)}</span></div></div>`)
+  const ranges=periods.map((s,i)=>`<button data-traffic="${s}" aria-pressed="${trafficPeriod===s}">${t.periods.split('|')[i]}</button>`).join('')
   return `<div class="filters">${list.length>1?list.map(v=>`<button data-balancer="${v.id}" aria-pressed="${v===n}">${html(v.name)}</button>`).join(''):''}</div>
     <div class="split"><div><section class="card info">
     <div class="row"><button data-key="${nodeKey(n)}"><b>${html(n.name)}</b> ${icon('next')}</button>${state(r.state)}</div>
     <div class="row"><small>${status} · ${num(m.applied)} / ${num(n.policy.revision)}</small>
     <button class="primary" data-policy="${n.id}">${t.policy}</button></div></section>
-    <div class="sectionLine"><h2>${t.allocation}</h2><small>${date(r.stamp)}</small></div>${routes||empty(t.noData)}</div>
+    <div class="sectionLine"><h2>${t.allocation}</h2><small>${date(r.stamp)}</small></div>
+    <div class="ranges trafficRanges">${ranges}</div>${routes||empty(t.noData)}</div>
     <div><div class="sectionLine"><h2>${t.switches}</h2><small>${t.seven}</small></div>
-    <div class="card">${events||empty(moves?t.noSwitch:t.checking)}</div>
-    ${offset||moves?.more?`<div class="row paging"><button data-step="-100" ${!offset?'disabled':''}>${t.back}</button>
-      <button data-step="100" ${moves?.more?'':'disabled'}>${t.prev}</button></div>`:''}</div></div>`
+    ${events||empty(moves?t.noSwitch:t.checking)}${pager(offset,moves?.more)}</div></div>`
 }
 function editPolicy(id) {
   const current=nodes[id].policy
-  const fields={interval:[5,60,t.second],failures:[1,20],latency:[50,5000,'ms'],window:[60,3600,t.second],
+  const fields={interval:[5,60,t.second],failures:[1,20],latency:[50,5000,t.ms],window:[60,3600,t.second],
     loss:[1,100,'%'],recovery:[10,3600,t.second],idle:[60,86400,t.second],top:[1,100]}
   dialog.innerHTML=`<form><div class="row"><h2>${t.policy} · ${html(nodes[id].name)}</h2>${iconBtn('close','close')}</div>
     ${Object.entries(fields).map(([k,[lo,hi,unit]])=>`<label>${t[k==='loss'?'lossLimit':k]}${unit?' · '+unit:''}
-      <input type="number" required name="${k}" min="${lo}" max="${hi}" value="${current[k]}"></label>`).join('')}
+      <input type="number" required name="${k}" min="${lo}" max="${hi}" value="${current[k]}"></label>${k==='window'?'<small class="hint"></small>':''}`).join('')}
     <p role="alert"></p><button class="primary">${t.save}</button></form>`
   dialog.showModal()
   const form=dialog.querySelector('form')
+  form.oninput=()=>{
+    const hint=t.policyHelp.replace('{ms}',num(Number(form.elements.latency.value),t.ms))
+      .replace('{duration}',duration(Number(form.elements.window.value)))
+    form.querySelector('.hint').innerHTML=icon('links',16)+hint
+  }
+  form.oninput()
   form.onsubmit=async e=>{
     e.preventDefault()
     const policy={revision:current.revision}
@@ -291,7 +398,7 @@ function editPolicy(id) {
 }
 function browse() {
   const filters=page==='links'?Object.keys(names).filter(k=>data.checks.some(c=>c.protocol===k)):page==='servers'?['master','entry','exit']:['down','missing','warn']
-  return `<div class="search">${icon('search')}<input type="search" aria-label="${t.search}" placeholder="${t.search}" value="${html(search)}"></div>
+  return `<div class="search">${icon('search')}<input type="search" maxlength="512" aria-label="${t.search}" placeholder="${t.search}" value="${html(search)}"></div>
     <div class="filters">${['all','issues',...filters].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t[k]||names[k]}</button>`).join('')}</div>
     <div id="list">${listing()}</div>`
 }
@@ -302,8 +409,8 @@ function details() {
   const fresh = !['missing','stale'].includes(r.state)
   const flag = k => m[k]==null?'':metric(t[k],bool(fresh?m[k]:null))
   if(isLink||type==='probe'){
-    fields=metric(t.delay,num(m.delay,'ms'))+metric(packets(l)?t.loss:t.errors,pct(m))
-    if(packets(l)) fields+=metric(t.jitter,num(m.jitter,'ms'))
+    fields=metric(t.delay,num(m.delay,t.ms))+metric(packets(l)?t.loss:t.errors,pct(m))
+    if(packets(l)) fields+=metric(t.jitter,num(m.jitter,t.ms))
     if(l.source===l.target) fields+=metric(t.local,t.localHint)
     if(['awg','wireguard'].includes(l.protocol)) fields+=flag('tunnel')+metric(t.handshake,date(m.handshake))
     fields+=flag('internet')+metric(t.egress,html(m.ip||'—'))
@@ -334,6 +441,7 @@ function setupPrompt() {
   return `<div class="center">${icon('network',44)}<h2>${t.empty}</h2><p>${html(t.setup).replace('{scenario}',link)}</p></div>`
 }
 function render() {
+  hideTip()
   const old=document.activeElement, key=old?.dataset
   const focus=old?.matches('input[type=search]')?'.search input':old?.matches('.plot')?'.plot':
     key&&Object.keys(key).length?`[data-${Object.keys(key)[0]}="${Object.values(key)[0]}"]`:null
@@ -366,7 +474,13 @@ function failure(e) {
 async function refresh() {
   const id=++refreshId
   try {
-    const next=await api(base+'?offset='+(detail?0:offset)+(detail?'&focus='+encodeURIComponent(detail):''))
+    const query=new URLSearchParams({offset:detail?detailOffset:page==='incidents'?offset:0,tz:timezone()})
+    if(detail) query.set('focus',detail)
+    else if(page==='incidents') {
+      query.set('status',filter)
+      if(search.trim()) query.set('search',search.trim())
+    }
+    const next=await api(base+'?'+query)
     if(id!==refreshId) return
     if(detail && !present(next,detail)){
       detail=mode=''
@@ -378,9 +492,14 @@ async function refresh() {
       if(!list.length){page='overview';offset=0;moves=null}
       else {
         if(!list.some(n=>n.id===balancerID)){balancerID=list[0].id;offset=0}
-        const history=await api(base+'/switches?node='+encodeURIComponent(balancerID)+'&offset='+offset)
+        const node=encodeURIComponent(balancerID)
+        const [history,dist]=await Promise.all([
+          api(`${base}/switches?node=${node}&offset=${offset}&tz=${encodeURIComponent(timezone())}`),
+          api(`${base}/distribution?node=${node}&seconds=${trafficPeriod}`)
+        ])
         if(id!==refreshId) return
         moves=history
+        traffic=Object.fromEntries(dist.routes.map(row=>[row.id,row]))
       }
     }
     const passive=next.nodes.some(n=>n.passive && nodeKey(n)===detail)
@@ -403,6 +522,11 @@ async function refresh() {
     reading=Object.fromEntries(data.latest.map(v=>[v.subject,v]))
     nodes=Object.fromEntries(data.nodes.map(v=>[v.id,v]))
     links=Object.fromEntries(data.checks.map(v=>[v.id,v]))
+    if(pickWarning && chart) {
+      const chosen=chart.marks.find(m=>m.stamp===selectedAt)||chart.marks.filter(m=>m.state==='warn').at(-1)
+      if(chosen) {mode=markMode(chosen);selectedAt=chosen.stamp}
+    }
+    pickWarning=false
     render()
   } catch(e) {if(id===refreshId) failure(e)}
 }
@@ -410,28 +534,40 @@ function settings() {
   dialog.innerHTML=`<form><div class="row"><h2>${t.settings}</h2>${iconBtn('close','close')}</div>
     Telegram · ${t.title}
     ${Object.entries(data.alerts).map(([k,v])=>`<label>${t[k]}<input type="checkbox" role="switch" name="${k}" ${v?'checked':''}></label>`).join('')}
+    <label>${t.warningLimit} · ${t.ms}<input type="number" required name="warning_ms" min="50" max="5000" value="${data.warning_ms}"></label>
+    <small class="hint">${icon('settings',16)}${t.limitHelp}</small>
     <p role="alert"></p><button class="primary">${t.save}</button></form>`
   dialog.showModal()
-  $('form').onsubmit=async e=>{
+  const form=dialog.querySelector('form')
+  form.onsubmit=async e=>{
     e.preventDefault()
-    const flags=Object.fromEntries([...dialog.querySelectorAll('input')].map(c=>[c.name,c.checked]))
-    $('.primary').disabled=true
+    const flags=Object.fromEntries([...form.querySelectorAll('input[type=checkbox]')].map(c=>[c.name,c.checked]))
+    const warning_ms=Number(form.elements.warning_ms.value)
+    form.querySelector('.primary').disabled=true
     try {
-      data.alerts=await api(base+'/alerts',flags)
+      data.alerts=await api(base+'/alerts',{...flags,warning_ms})
+      data.warning_ms=warning_ms
       dialog.close()
     } catch(e) {
       if(e.message==='denied') failure(e)
-      else {$('dialog p').textContent=t.offline; $('.primary').disabled=false}
+      else {form.querySelector('p').textContent=t.offline; form.querySelector('.primary').disabled=false}
     }
   }
 }
 function back() {
   if(dialog.open) {dialog.close();return}
-  detail='';chart=null
+  detail='';chart=null;selectedAt=null;pickWarning=false
   render(); window.scrollTo(0,scroll); refresh()
 }
 document.addEventListener('input',e=>{
-  if(e.target.type==='search') {search=e.target.value; $('#list').innerHTML=listing()}
+  if(e.target.type==='search') {
+    search=e.target.value
+    if(page!=='incidents'){ $('#list').innerHTML=listing();return }
+    offset=0
+    ++refreshId
+    clearTimeout(searchTimer)
+    searchTimer=setTimeout(refresh,175)
+  }
 })
 document.addEventListener('click',e=>{
   const setup=e.target.closest('a[data-action="setup"]')
@@ -450,16 +586,34 @@ document.addEventListener('click',e=>{
   }
   if(action==='alerts') return settings()
   if(btn.dataset.policy) return editPolicy(btn.dataset.policy)
-  if(btn.dataset.balancer){balancerID=btn.dataset.balancer;offset=0;moves=null;render();return refresh()}
+  if(btn.dataset.balancer){balancerID=btn.dataset.balancer;offset=0;moves=null;traffic={};render();return refresh()}
+  if(btn.dataset.traffic) {
+    trafficPeriod=Number(btn.dataset.traffic)
+    traffic={}
+    render()
+    return refresh()
+  }
   if(action==='close') return dialog.close()
   if(action==='back') return back()
-  if(f) {filter=f; render();return}
-  if(btn.dataset.mode){mode=btn.dataset.mode;render();return}
-  if(tab||key) mode=''
+  if(f) {filter=f;offset=0;if(page==='incidents') return refresh();render();return}
+  if(btn.dataset.mode){mode=btn.dataset.mode;selectedAt=null;pickWarning=false;render();return}
+  if(tab||key) {mode='';selectedAt=null;pickWarning=false;clearTimeout(searchTimer)}
   if(tab) {page=tab;filter='all';detail=search='';offset=0}
-  if(key) {if(!detail) scroll=window.scrollY;detail=key}
-  if(step) offset=Math.max(0,offset+Number(step))
-  if(period) seconds=Number(period)
+  if(key) {
+    if(!detail) scroll=window.scrollY
+    detail=key
+    detailOffset=0
+    const hit=e.target.closest('[data-minute]')
+    const point=hit?minuteAt(hit):null
+    pickWarning=!!links[key.split(':')[1]] && ['link','probe'].includes(key.split(':')[0])
+    selectedAt=point && ['warn','checking'].includes(point.state)?point.stamp:null
+    if(pickWarning) seconds=3600
+  }
+  if(step) {
+    if(detail) detailOffset=Math.max(0,detailOffset+Number(step))
+    else offset=Math.max(0,offset+Number(step))
+  }
+  if(period) {seconds=Number(period);selectedAt=null}
   if(tab||key||period) {chart=null;render()}
   if(tab||key||step) window.scrollTo(0,0)
   if(tab||key||period||step||action==='reload') refresh()
@@ -486,6 +640,6 @@ async function start(){
   }catch(e){failure(e)}
 }
 start()
-const poll=()=>{if(data&&!document.hidden&&!dialog.open&&!$('.plot output:not([hidden])')) refresh()}
+const poll=()=>{if(data&&!document.hidden&&!dialog.open&&!$('.plot[data-inspecting]')&&stripTip.hidden) refresh()}
 setInterval(poll,15000)
 document.addEventListener('visibilitychange',poll)

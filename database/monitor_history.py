@@ -5,11 +5,13 @@ import json
 import sqlite3
 import time
 from contextlib import contextmanager, closing
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Iterator
 
 from database import connection
 
+DEFAULT_WARNING_MS = 500
 RETENTION = 7 * 86400
 INTERVAL = 15
 RANGES = {3600: 30, 21600: 180, 86400: 600, RETENTION: 3600}
@@ -82,6 +84,14 @@ def history(*, write: bool = False) -> Iterator[sqlite3.Connection]:
                         PRIMARY KEY(node,stamp,src,dest,reason)) WITHOUT ROWID""")
                     db.execute('CREATE INDEX switch_expiry ON switches(stamp)')
                     db.execute('PRAGMA user_version=4')
+        if version < 5:
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                if db.execute('PRAGMA user_version').fetchone()[0] < 5:
+                    db.execute('ALTER TABLE samples ADD COLUMN reason TEXT')
+                    db.execute('ALTER TABLE samples ADD COLUMN reading REAL')
+                    db.execute('ALTER TABLE samples ADD COLUMN threshold INTEGER')
+                    db.execute('PRAGMA user_version=5')
         db.execute('PRAGMA synchronous=NORMAL')
         with db:
             if write:
@@ -111,7 +121,8 @@ def reconcile(db: sqlite3.Connection, subjects: dict[str, int], now: int) -> Non
             _retire(db, row['subject'], revision // 1000000 if revision else now)
 
 
-def _quality(db: sqlite3.Connection, subject: str, stamp: int, data: dict, revision: int) -> str:
+def _quality(db: sqlite3.Connection, subject: str, stamp: int, data: dict, revision: int,
+             warning_ms: int) -> tuple[str, float | None, int | None]:
     """Only packet probes contribute to the loss threshold. Proxy failures have their own semantics."""
     sent, lost = data.get('sent', 0), data.get('lost', 0)
     packets = sent > 1
@@ -123,13 +134,14 @@ def _quality(db: sqlite3.Connection, subject: str, stamp: int, data: dict, revis
         if row['delay'] is not None:
             delays.append(row['delay'])
     if packets and sent >= 25 and lost / sent >= .05:
-        return 'loss'
-    if len(delays) >= 5 and sum(delays) / len(delays) >= 500:
-        return 'latency'
-    return ''
+        return 'loss', 100 * lost / sent, 5
+    if len(delays) >= 5 and sum(delays) / len(delays) >= warning_ms:
+        return 'latency', sum(delays) / len(delays), warning_ms
+    return '', None, None
 
 
-def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int, revision: int) -> None:
+def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: int, revision: int,
+           warning_ms: int = DEFAULT_WARNING_MS) -> None:
     """A delayed/duplicate sample can fill a chart but cannot revive a host or fire a live alert."""
     old = db.execute('SELECT * FROM latest WHERE subject=?', (subject,)).fetchone()
     if old and old['revision'] != revision:
@@ -138,6 +150,7 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
     timely = stamp > now - 3 * INTERVAL and (not old or stamp > old['stamp'])
     state = data['state']
     reason = data.get('reason', '')
+    reading = threshold = None
     probe = subject.startswith('probe:')
     fails = successes = 0
     last_ok = old['last_ok'] if old else None
@@ -146,6 +159,9 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
         continuous = old and stamp - old['stamp'] <= (360 if probe else 45)
         if probe and state == 'unknown' and previous == 'down' and reason == 'probe':
             state, reason = previous, old['reason']
+        if state == 'ok' and not subject.startswith('link:') and data.get('delay', 0) >= warning_ms:
+            state, reason, reading, threshold = 'warn', 'latency', data['delay'], warning_ms
+            data = dict(data, state=state, reason=reason)
         if state == 'down':
             fails = (old['failures'] if continuous else 0) + 1
             if not probe and fails < 3 and previous != 'down':
@@ -156,7 +172,7 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             if previous == 'down' and not probe and successes < 2:
                 state, reason = previous, old['reason']
         if state == 'ok' and subject.startswith('link:') and data.get('sent'):
-            quality = _quality(db, subject, stamp, data, revision)
+            quality, reading, threshold = _quality(db, subject, stamp, data, revision, warning_ms)
             if quality:
                 state, reason = 'warn', quality
         since = old['since'] if old and previous == state else stamp
@@ -166,9 +182,9 @@ def record(db: sqlite3.Connection, subject: str, stamp: int, data: dict, now: in
             _transition(db, subject, state, reason, since)
         db.execute('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?,?,?,?,?)',
                    (subject, stamp, state, reason, since, fails, successes, last_ok, json.dumps(data), revision))
-    columns = 'subject,stamp,state,' + ','.join(METRICS) + ',revision'
-    db.execute(f"INSERT OR IGNORE INTO samples ({columns}) VALUES ({','.join('?' for _ in range(len(METRICS)+4))})",
-               (subject, stamp, state, *(data.get(k) for k in METRICS), revision))
+    columns = 'subject,stamp,state,reason,reading,threshold,' + ','.join(METRICS) + ',revision'
+    values = (subject, stamp, state, reason, reading, threshold, *(data.get(k) for k in METRICS), revision)
+    db.execute(f"INSERT OR IGNORE INTO samples ({columns}) VALUES ({','.join('?' for _ in values)})", values)
 
 
 def maintain(subjects: dict[str, int] | None, now: int, clean: bool) -> None:
@@ -195,12 +211,39 @@ def maintain(subjects: dict[str, int] | None, now: int, clean: bool) -> None:
             db.execute('DELETE FROM switches WHERE stamp<?', (now - RETENTION,))
 
 
-def switch_history(node: str, offset: int) -> dict:
+def _calendar(db: sqlite3.Connection, zone: tzinfo) -> None:
+    """Count complete local days in the retained selection, before applying pagination."""
+    db.create_function('local_day', 1, lambda stamp: datetime.fromtimestamp(stamp, zone).date().isoformat(),
+                       deterministic=True)
+
+
+def switch_history(node: str, offset: int, zone: tzinfo = timezone.utc) -> dict:
     with history() as db:
+        _calendar(db, zone)
         rows = [dict(row) for row in db.execute(
-            'SELECT stamp,src,dest,reason,count FROM switches WHERE node=? AND stamp>=? '
-            'ORDER BY stamp DESC,src,dest,reason LIMIT 101 OFFSET ?', (node,int(time.time())-RETENTION,offset))]
-    return {'switches':rows[:100], 'more':len(rows)>100}
+            """SELECT stamp,src,dest,reason,count,COUNT(*) OVER day AS entries,
+               SUM(CASE WHEN dest<>'' THEN count ELSE 0 END) OVER day AS transfers
+               FROM switches WHERE node=? AND stamp>=?
+               WINDOW day AS (PARTITION BY local_day(stamp))
+               ORDER BY stamp DESC,src,dest,reason LIMIT 101 OFFSET ?""", (node, int(time.time())-RETENTION, offset))]
+    return {'switches': rows[:100], 'more': len(rows)>100}
+
+
+def distribution(links: list[str], seconds: int) -> dict:
+    """Weight shares by customer bytes across all revisions of each current logical link."""
+    now = int(time.time())
+    slots = ','.join('?' for _ in links)
+    with history() as db:
+        amounts = dict(db.execute(
+            f'SELECT subject, SUM(volume) FROM samples WHERE subject IN ({slots}) AND stamp>? AND stamp<=? '
+            'GROUP BY subject', (*('link:' + key for key in links), now - seconds, now)))
+    total = sum(v for v in amounts.values() if v is not None)
+    routes = []
+    for key in links:
+        amount = amounts.get('link:' + key)
+        share = 100 * amount / total if amount is not None and total else None
+        routes.append(dict(id=key, volume=amount, traffic_share=share))
+    return dict(seconds=seconds, routes=routes)
 
 
 def notifications(flags: dict) -> list[dict]:
@@ -218,7 +261,9 @@ def notifications(flags: dict) -> list[dict]:
     return pending
 
 
-def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '') -> dict:
+def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '', *,
+             zone: tzinfo = timezone.utc, status: str = 'all', search: str = '',
+             labels: dict[str, str] | None = None) -> dict:
     with history() as db:
         current = []
         for row in db.execute("SELECT * FROM latest"):
@@ -232,18 +277,42 @@ def snapshot(subjects: dict[str, int], now: int, offset: int = 0, focus: str = '
             item['metrics'] = json.loads(row['data']) if now-row['stamp'] < RETENTION else {}
             if row['subject'].startswith(('link:', 'probe:')):
                 strip = ['0'] * 30
-                for stamp, value in db.execute(
-                        "SELECT stamp, state FROM samples WHERE subject=? AND stamp BETWEEN ? AND ?",
-                        (row['subject'], now - 1799, now)):
-                    idx = 29 - (now - stamp) // 60
-                    strip[idx] = max(strip[idx], {'ok': '1', 'checking': '2', 'warn': '2', 'down': '3'}.get(value, '0'))
+                minutes = {}
+                for sample in db.execute(
+                        "SELECT stamp,state,reason,reading,threshold FROM samples "
+                        "WHERE subject=? AND stamp BETWEEN ? AND ? ORDER BY stamp", (row['subject'], now-1799, now)):
+                    idx = 29 - (now - sample['stamp']) // 60
+                    rank = {'ok': '1', 'checking': '2', 'warn': '2', 'down': '3'}.get(sample['state'], '0')
+                    if rank < strip[idx] or (sample['state']=='checking' and minutes.get(idx, {}).get('state')=='warn'):
+                        continue
+                    strip[idx] = rank
+                    minutes[idx] = dict(sample, index=idx)
                 item['strip'] = ''.join(strip)
+                item['minutes'] = list(minutes.values())
             current.append(item)
+        _calendar(db, zone)
+        where = ['(ended IS NULL OR ended>=?)']
+        args = [now-RETENTION]
+        if focus:
+            where.append('subject=?')
+            args.append(focus)
+        if status == 'issues':
+            where.append('ended IS NULL')
+        elif status != 'all':
+            where.append('state=?')
+            args.append(status)
+        if search:
+            titles = labels or {}
+            query = search.casefold()
+            db.create_function('matches', 1, lambda key: query in titles.get(key, key).casefold())
+            where.append('matches(subject)')
         events = [dict(r, interrupted=bool(r['interrupted'])) for r in db.execute(
-            "SELECT id,subject,started,ended,state,reason,interrupted FROM incidents WHERE (ended IS NULL OR ended>=?) "
-            "AND (?='' OR subject=?) ORDER BY ended IS NULL DESC,started DESC,id DESC LIMIT 101 OFFSET ?",
-            (now - RETENTION, focus, focus, offset))]
-        return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events) > 100}
+            f"""SELECT id,subject,started,ended,state,reason,interrupted,
+                COUNT(*) OVER (PARTITION BY local_day(started)) AS entries
+                FROM incidents WHERE {' AND '.join(where)} ORDER BY started DESC,id DESC LIMIT 101 OFFSET ?""",
+            (*args, offset))]
+        open_count = db.execute('SELECT COUNT(*) FROM incidents WHERE ended IS NULL').fetchone()[0]
+        return {'now': now, 'latest': current, 'events': events[:100], 'more': len(events)>100, 'open_count': open_count}
 
 
 def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:
@@ -263,6 +332,16 @@ def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:
           SELECT t/?*? AS stamp,{outer},SUM(bad) AS bad,SUM(weak) AS weak,SUM(observed) AS count
           FROM ticks GROUP BY t/? ORDER BY t""", (*subjects, start, now, step, step, step))
         points = [dict(row) for row in data]
+        marks = []
+        if len(subjects) == 1 and subjects[0].startswith(('link:', 'probe:')):
+            # The strip opens the hourly view by exact time, even across a bucket boundary.
+            # SQLite takes the associated columns from the latest sample per cause in longer ranges.
+            mark_step = 1 if seconds == 3600 else step
+            marks = [dict(row) for row in db.execute(
+                """SELECT stamp/?*? AS bucket,MAX(stamp) AS stamp,state,reason,reading,threshold
+                   FROM samples WHERE subject=? AND stamp BETWEEN ? AND ? AND state IN ('warn','checking')
+                   GROUP BY stamp/?,state,reason ORDER BY MAX(stamp)""",
+                (step, step, subjects[0], start, now, mark_step))]
         events = db.execute(f"""SELECT started,ended,state FROM incidents WHERE subject IN ({slots})
                                 AND (ended IS NULL OR ended>?) AND started<=? ORDER BY started""",
                             (*subjects, start, now))
@@ -279,4 +358,4 @@ def timeline(subjects: list[str], seconds: int, now: int | None = None) -> dict:
             else:
                 gap += duration
             ends[kind] = max(ends[kind], end)
-    return {'now': now, 'start': start, 'step': step, 'points': points, 'downtime': downtime, 'gap': gap}
+    return {'now': now, 'start': start, 'step': step, 'points': points, 'marks': marks, 'downtime': downtime, 'gap': gap}

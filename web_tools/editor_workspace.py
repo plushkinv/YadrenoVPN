@@ -13,11 +13,13 @@ from web_tools.paths import canonical, local_path, publication_lock
 from web_tools.source_tree import ensure, fingerprint, inventory, backup_request
 from web_tools.view_inventory import build_inventory
 
+_DRAFT_ACTION = 'Inspect web.publication for the live site. Run web.build only if a checked draft is needed.'
+
 
 class StaleRevision(WebSourceError):
-    def __init__(self, message):
-        super().__init__('web_source_changed', message,
-                         next_action='Read the changed working files, then run web.build once before applying.')
+    def __init__(self, message, *,
+                 next_action='Read the changed working files, then run web.build once before applying.'):
+        super().__init__('web_source_changed', message, next_action=next_action)
 
 
 class EditorWorkspace:
@@ -165,7 +167,7 @@ class EditorWorkspace:
             binding = json.loads(read_regular(self._folder, 'candidate.json', maximum=4096))
         except FileNotFoundError:
             raise WebSourceError('web_candidate_missing', 'No checked candidate exists for this request.',
-                                 next_action='Run web.build to check the current working files and prepare a preview.') from None
+                                 next_action=_DRAFT_ACTION) from None
         if (binding.get('format_version') != 2 or not re.fullmatch(r'[a-f0-9]{32}', binding.get('build_id', ''))):
             raise ValueError('invalid editor candidate metadata')
         if binding['revision'] != revision or binding['base_revision'] != source_version(self._project, include_commit=False)[0]:
@@ -176,7 +178,7 @@ class EditorWorkspace:
             from web_tools.publication import read_pointer
             if read_pointer(runtime)['current'] != binding['build_id']:
                 raise WebSourceError('web_candidate_expired', 'This temporary candidate has been cleaned up.',
-                                     next_action='Run web.build to check the working files again.')
+                                     next_action=_DRAFT_ACTION)
             stage = local_path(runtime, 'publications/' + binding['build_id'])
         content = read_regular(stage, 'package.zip')
         if digest(content) != binding['package_sha256']:

@@ -183,7 +183,10 @@ route('GET', 'ui/manifest', obj({'manifest': {'anyOf': [
 ]}, 'signature': S}), anonymous=True)
 route('GET', 'ui/packages/{content_hash}', {'type': 'string', 'format': 'binary'}, anonymous=True)
 route('GET', 'admin/ui/preview', ref('UiPreview'))
-monitor_alerts = obj({k: B for k in ('outage', 'missing', 'quality', 'recovery')})
+monitor_flags = {k: B for k in ('outage', 'missing', 'quality', 'recovery')}
+monitor_alerts = obj(monitor_flags)
+monitor_limit = {'type': 'integer', 'minimum': 50, 'maximum': 5000}
+monitor_mark = {'stamp': I, 'state': S, 'reason': NS, 'reading': nullable(N), 'threshold': NI}
 monitor_policy = obj({'revision':I, **{k:{'type':'integer', 'minimum':lo, 'maximum':hi}
                                      for k,(_,lo,hi) in POLICY.items()}})
 monitor_measurement = obj({**{k: N for k in MONITOR_METRICS}, 'uptime': I, 'handshake': I, 'tls_days': I,
@@ -192,24 +195,33 @@ monitor_measurement = obj({**{k: N for k in MONITOR_METRICS}, 'uptime': I, 'hand
     'ip': S, 'state': S, 'reason': S, 'version': S}, [])
 route('GET', 'admin/monitoring', obj({
     'locale': S, 'direction': S, 'now': I, 'alerts': monitor_alerts, 'more': B,
+    'warning_ms': monitor_limit, 'open_count': I,
     'nodes': array(obj({'id': S, 'name': S, 'roles': array(S), 'guid': NS, 'server_id': NI, 'created_at': I,
                         'policy':monitor_policy, 'passive':B},['id','name','roles','guid','server_id','created_at'])),
     'checks': array(obj({'id': S, 'purpose': S, 'source': S, 'target': S, 'protocol': S, 'transport': S, 'selector': S})),
     'latest': array(obj({'subject': S, 'stamp': I, 'state': S, 'reason': S, 'since': I,
-                         'last_ok': NI, 'metrics': monitor_measurement, 'strip': S},
+                         'last_ok': NI, 'metrics': monitor_measurement, 'strip': S,
+                         'minutes': array(obj({**monitor_mark, 'index': I}))},
                         ['subject','stamp','state','reason','since','last_ok','metrics'])),
-    'events': array(obj({'id': I, 'subject': S, 'started': I, 'ended': NI, 'state': S, 'reason': S, 'interrupted': B})),
-}), query={'offset': {'type': 'integer', 'minimum': 0, 'maximum': 10000000}, 'focus': text_bound(80)})
+    'events': array(obj({'id': I, 'subject': S, 'started': I, 'ended': NI, 'state': S, 'reason': S, 'interrupted': B, 'entries': I})),
+}), query={'offset': {'type': 'integer', 'minimum': 0, 'maximum': 10000000}, 'focus': text_bound(80),
+           'tz': text_bound(80), 'search': text_bound(512),
+           'status': {'type': 'string', 'enum': ['all','issues','down','missing','warn']}})
 route('GET', 'admin/monitoring/history', obj({
     'now': I, 'start': I, 'step': I, 'gap': I, 'downtime': I,
+    'marks': array(obj({**monitor_mark, 'bucket': I})),
     'points': array(obj({'stamp': I, 'bad': I, 'weak': I, 'count': I,
                           **{k: nullable(N) for k in MONITOR_METRICS}}))
 }), query={'subject': text_bound(80), 'seconds': I})
-route('POST', 'admin/monitoring/alerts', monitor_alerts, monitor_alerts)
+route('POST', 'admin/monitoring/alerts', monitor_alerts,
+      obj({**monitor_flags, 'warning_ms': monitor_limit}, list(monitor_flags)))
 route('POST', 'admin/monitoring/policy', monitor_policy, obj({'node':text_bound(63),'policy':monitor_policy}))
 route('GET', 'admin/monitoring/switches', obj({'switches':array(obj({
-    'stamp':I, 'src':S, 'dest':S, 'reason':S, 'count':I})), 'more':B}),
-    query={'node':text_bound(63),'offset':{'type':'integer','minimum':0,'maximum':10000000}})
+    'stamp':I, 'src':S, 'dest':S, 'reason':S, 'count':I, 'entries':I, 'transfers':I})), 'more':B}),
+    query={'node':text_bound(63),'tz':text_bound(80),'offset':{'type':'integer','minimum':0,'maximum':10000000}})
+route('GET', 'admin/monitoring/distribution', obj({'seconds': I, 'routes': array(obj({
+    'id': S, 'volume': nullable(N), 'traffic_share': nullable(N)}))}),
+    query={'node': text_bound(63), 'seconds': I})
 stats_period = {'type': 'string', 'enum': list(statistics.PERIODS)}
 stats_query = {'period': stats_period, 'date': text_bound(10)}
 stats_axis = {'locale': S, 'direction': S, 'timezone': S, 'labels': array(S), 'previous': NS, 'next': NS}

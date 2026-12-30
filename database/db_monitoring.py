@@ -10,7 +10,7 @@ from contextlib import nullcontext
 
 from database.connection import get_db
 from database.db_settings import get_setting, set_setting
-from database.monitor_history import history, history_path, reconcile
+from database.monitor_history import DEFAULT_WARNING_MS, history, history_path, reconcile
 
 __all__ = ['monitor_topology', 'monitor_register', 'monitor_revoke', 'monitor_identity','monitor_revisions',
            'monitor_save_policy',
@@ -19,17 +19,26 @@ __all__ = ['monitor_topology', 'monitor_register', 'monitor_revoke', 'monitor_id
 FLAGS = ('outage', 'missing', 'quality', 'recovery')
 
 
-def monitor_preferences() -> dict:
+def monitor_preferences(*, with_threshold: bool = False) -> dict:
     try:
         values = json.loads(get_setting('monitor_alerts', '{}'))
     except (ValueError, TypeError):
         values = {}
-    return {name: isinstance(values, dict) and values.get(name) is True for name in FLAGS}
+    if not isinstance(values, dict):
+        values = {}
+    result = {name: values.get(name) is True for name in FLAGS}
+    if with_threshold:
+        limit = values.get('warning_ms')
+        result['warning_ms'] = limit if type(limit) is int and 50 <= limit <= 5000 else DEFAULT_WARNING_MS
+    return result
 
 
 def monitor_save_preferences(values: dict) -> dict:
-    if set(values) != set(FLAGS) or any(type(v) is not bool for v in values.values()):
+    if (set(values) - {'warning_ms'} != set(FLAGS) or any(type(values[k]) is not bool for k in FLAGS)
+            or ('warning_ms' in values and (type(values['warning_ms']) is not int or not 50 <= values['warning_ms'] <= 5000))):
         raise ValueError('invalid settings')
+    if 'warning_ms' not in values:
+        values = dict(values, warning_ms=monitor_preferences(with_threshold=True)['warning_ms'])
     set_setting('monitor_alerts', json.dumps(values))
     return monitor_preferences()
 
@@ -42,7 +51,7 @@ def monitor_active() -> bool:
 ROLES = ('master', 'entry', 'exit')
 PROTOCOLS = ('awg', 'wireguard', 'vless', 'hysteria2', 'trojan', 'shadowsocks', 'vmess')
 
-POLICY = dict(interval=(10,5,60), failures=(3,1,20), latency=(400,50,5000),
+POLICY = dict(interval=(10,5,60), failures=(3,1,20), latency=(500,50,5000),
               window=(300,60,3600), loss=(20,1,100), recovery=(180,10,3600),
               idle=(1800,60,86400), top=(3,1,100))
 

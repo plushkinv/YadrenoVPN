@@ -22,6 +22,17 @@ RECEIPT = 'publication.json'
 LAST = 'editor-publication.json'
 
 
+def publication_block(site):
+    """Describe the ordinary publish restriction for a verified live manifest."""
+    if site.get('format_version') != LEGACY:
+        return {}
+    return {
+        'reason': 'web_transition_confirmation',
+        'description': 'Migration to the new editor is incomplete. The previous site is still published.',
+        'next_action': 'The administrator must confirm migration in Telegram → Bot settings → Maintenance → Updates.',
+    }
+
+
 def _record(workspace):
     path = workspace._folder / RECEIPT
     return json.loads(read_regular(workspace._folder, RECEIPT, maximum=8192)) if path.exists() else None
@@ -32,6 +43,18 @@ def _projection(pointer, receipt):
             'task_operation': receipt['operation'] if receipt else None,
             'task_build_id': receipt['build_id'] if receipt else None,
             'task_is_current': bool(receipt and pointer == receipt['after'])}
+
+
+def publication_conflict(state, base_build_id):
+    """Only a different build would need activation. Replaying the live ID stays safe."""
+    if state['current_build_id'] == base_build_id or state['task_is_current']:
+        return {}
+    return {
+        'reason': 'ui_publication_changed',
+        'description': 'The live site changed during this request.',
+        'next_action': ('Check current_build_id in web.publication. If the intended build is live, stop. '
+                        'To publish a different build, start a new request and review the current site first.'),
+    }
 
 
 def inspect(workspace):
@@ -91,17 +114,18 @@ def _activate(workspace, bundle, *, before_sources, after_sources, base_build_id
         pointer = read_pointer(runtime)
         if signed['manifest']['format_version'] != NATIVE:
             raise StaleRevision('Only native site candidates can be published.')
-        if active_site(workspace._project).get('format_version') == LEGACY:
+        block = publication_block(active_site(workspace._project))
+        if block:
             if not transition or base_build_id != pointer['current']:
-                raise WebSourceError('web_transition_confirmation', 'The administrator must confirm this site in Telegram.',
-                                     next_action='Leave the checked candidate for local confirmation.')
+                raise WebSourceError(block['reason'], block['description'], next_action=block['next_action'])
         elif transition:
             raise StaleRevision('This site has already transitioned.')
+        state = _projection(pointer, _record(workspace))
         if pointer['current'] == candidate['build_id']:
-            return {**_projection(pointer, _record(workspace)), 'changed': False}
-        receipt = _record(workspace)
-        if pointer['current'] != base_build_id and not (receipt and receipt['after'] == pointer):
-            raise StaleRevision('The live publication changed. Inspect web.publication before applying this candidate.')
+            return {**state, 'changed': False}
+        conflict = publication_conflict(state, base_build_id)
+        if conflict:
+            raise StaleRevision(conflict['description'], next_action=conflict['next_action'])
         if scan_sources(workspace._custom) != before_sources:
             raise StaleRevision('Working sources changed before activation.')
         authorize()

@@ -17,6 +17,13 @@ WEB_APPLY_FIELDS = {
 }
 
 _KINDS = {'web_page': 'pages', 'web_component': 'components', 'web_style': 'styles'}
+_CONTEXT_ACTIONS = {
+    'ui_source_unavailable': ('The published site or its source metadata could not be verified. '
+                              'Ask the administrator to check the installation before editing.'),
+    'ui_source_changed': 'The site or files changed during inspection. Retry after the other operation finishes.',
+    'ui_publication_changed': 'The viewed site is out of date. Reopen the current site and start a new request.',
+    'access_denied': 'Administrator access could not be verified. Start a new request as an authorized administrator.',
+}
 
 
 async def run_web_customization_tool(tool, args, binding, api_key):
@@ -87,21 +94,28 @@ def _inspect(binding, workspace, api_key, args):
                              next_action='Use only fields listed for this scope in the exposed schema.')
     cursor = _integer(args.get('cursor', 0), 0, 2**31 - 1)
     limit = _integer(args.get('limit', 20), 1, 50)
-    if scope == 'web.context':
+    if scope in {'web.context', 'web.publication'}:
+        from web_tools.editor_publication import inspect, publication_block, publication_conflict
+        context = binding.runtime_context(api_key)
+        base = context['web_editor']['publication']['build_id']
+        if scope == 'web.publication':
+            state = inspect(workspace)
+            return {'status': 'ok', **state, **publication_conflict(state, base)}
+
         from localization.discovery import describe
-        targets = workspace.inspect_targets()
         from web_tools.release import active_site
-        from web_tools.native import LEGACY
+        targets = workspace.inspect_targets()
         site = active_site(binding.project_root)
-        can_publish = site.get('format_version') != LEGACY
-        return _paginated({'status': 'ok', **binding.runtime_context(api_key),
+        block = publication_block(site)
+        confirmation_required = bool(block)
+        if not block and site.get('build_id') != base:
+            block = publication_conflict(inspect(workspace), base)
+        return _paginated({'status': 'ok', **context,
                 'localization': describe(binding.project_root),
                 'inspect_scopes': sorted(WEB_INSPECT_SCOPES), 'apply_operations': list(WEB_APPLY_FIELDS),
-                'publication_available': can_publish, 'editor': 'vanilla',
-                'published_format': site.get('format_version'), 'confirmation_required': not can_publish}, targets['targets'], cursor, limit)
-    if scope == 'web.publication':
-        from web_tools.editor_publication import inspect
-        return {'status': 'ok', **inspect(workspace)}
+                'publication_available': not block, 'editor': 'vanilla',
+                'published_format': site.get('format_version'), 'confirmation_required': confirmation_required,
+                **block}, targets['targets'], cursor, limit)
     if scope == 'web.source':
         return _source(workspace, args)
     snapshot = workspace.inspect()
@@ -176,7 +190,8 @@ def execute_web_customization_tool(tool: str, args: dict, binding: WebEditorBind
         return _json_result(result)
     except CoreError as error:
         return _json_result({'status': 'error', **error.as_dict(), 'changed': False, 'publication_changed': False,
-                            'next_action': 'Reopen the Mini App as an administrator or inspect the current publication if this is a conflict.'})
+                            'next_action': _CONTEXT_ACTIONS.get(error.details.get('reason') or error.code,
+                                                                'Check the request and its administrator context.')})
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, UnicodeError) as error:
         from web_tools.errors import failure
         result = failure(error, operation=str(args.get('operation') or args.get('scope')), root=binding.project_root)

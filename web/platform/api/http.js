@@ -36,7 +36,10 @@ export class HttpApi {
     }
     let response, value;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), body instanceof FormData || binary ? 120000 : 15000);
+    // Let the server return its classified failure after the 45 s Hub read budget.
+    const stateRead = method === 'GET' && path === '/admin/ui/editor';
+    const timeoutMs = body instanceof FormData || binary ? 120000 : stateRead ? 50000 : 15000;
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       response = await fetch('/api/v1' + path, {
         method,

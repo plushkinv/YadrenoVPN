@@ -1,4 +1,9 @@
 const paths = {
+  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',
+  key:'M14.4 14.5A6.5 6.5 0 1 0 9.5 9.6L2 17v5h5v-3h3v-3h2.8z M17 7h.1',
+  right:'M3 12h17m-6-6 6 6-6 6',
+  unavailable:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9l6 6M15 9l-6 6',
+  delay:'M6 17a8.6 8.6 0 1 1 12 0H6zm6-4 4-5',
   balancers: 'M12 3v6m-8 5v-4h16v4M12 9v5M1 15h6v6H1z M9 15h6v6H9z M17 15h6v6h-6z',
   overview: 'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
   servers: 'M3 4h18v6H3z M3 14h18v6H3z M7 7h.2 M7 17h.2',

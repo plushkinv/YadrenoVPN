@@ -18,6 +18,10 @@ from core.web_ui import require_administrator, require_preview_administrator
 from database.connection import request_connection_scope
 from web_tools.publication import read_pointer
 
+# One budget for status, latest and their retries. The editor GET waits 50 seconds.
+STATE_TIMEOUT = 45
+
+
 def authorize(session):
     """The current session and configured installation key are never client fields."""
     require_preview_administrator(session)
@@ -179,7 +183,12 @@ class WebEditorDialog:
             return {'task': None, 'latest': None, 'local_polling': False}
         diagnostics.update(task_id=binding.task_id, request_id=request_id, admission='accepted', stage='state')
         try:
-            latest = await satellite.fetch_latest_dialog_event(WEB_LANE_ACTOR, api_key, topic_id=WEB_TOPIC_ID)
+            latest = await asyncio.wait_for(
+                satellite.fetch_latest_dialog_event(WEB_LANE_ACTOR, api_key, topic_id=WEB_TOPIC_ID),
+                timeout=STATE_TIMEOUT,
+            )
+        except asyncio.TimeoutError:
+            raise public_error(satellite.YadrenoAdminError('Editor state read timed out', kind='transport')) from None
         except satellite.YadrenoAdminError as error:
             raise public_error(error) from None
         # Recheck the requesting administrator before returning private content.

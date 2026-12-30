@@ -122,6 +122,7 @@ def ingest(identity: dict, report: dict, now: int | None = None) -> dict | None:
         policy = next(r for r in topology['nodes'] if r['id']==node).get('policy')
         if ('balance' in report) != bool(policy):
             raise ValueError('wrong balancer role')
+        warning_ms = requests.monitor_preferences(with_threshold=True)['warning_ms']
         extra = _distribution(db,report,node,checks) if policy else {}
         for key, raw in report['checks'].items():
             if not isinstance(key, str) or not re.fullmatch('[a-zA-Z0-9_-]{1,63}', key):
@@ -139,11 +140,9 @@ def ingest(identity: dict, report: dict, now: int | None = None) -> dict | None:
                 continue
             value = _metrics({k:v for k,v in raw.items() if k != 'revision'})
             value.update(extra.get(subject, {}))
-            if not subject.startswith('link:') and value['state']=='ok' and value.get('delay',0)>=500:
-                value.update(state='warn',reason='latency')
             if subject.startswith('node:'):
                 value['version'] = report['version']
-            record(db, subject, report['at'], value, now, raw['revision'])
+            record(db, subject, report['at'], value, now, raw['revision'], warning_ms)
         if policy and report['balance']['applied'] != policy['revision']:
             return policy
     return None

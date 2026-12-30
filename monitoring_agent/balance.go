@@ -79,7 +79,7 @@ var engine *selector
 
 func newSelector(routes []Route) *selector {
 	s := &selector{
-		policy: Policy{Interval: 10, Failures: 3, Latency: 400, Window: 300, Loss: 20, Recovery: 180, Idle: 1800, Top: 3},
+		policy: Policy{Interval: 10, Failures: 3, Latency: 500, Window: 300, Loss: 20, Recovery: 180, Idle: 1800, Top: 3},
 		keys:   map[sessionKey]*binding{}, switches: map[change]int{},
 	}
 	for _, r := range routes {

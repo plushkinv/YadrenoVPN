@@ -537,7 +537,10 @@ The bot checks the published site. A standard site updates automatically even if
 
 If you published custom changes, your site and bot keep running while further regular updates pause. Open **Bot settings → Maintenance → Updates** or use the reminder.
 
+You can still preview and edit a draft in the Mini App. If the editor reports a draft error when you select **Apply**, check **Updates** for a migration notice.
+
 - **Перенести мой сайт (Migrate my site)** starts the Customizer with your key and consumes tokens. Contact [@plushkinva](https://t.me/plushkinva) for reimbursement. The result may need further work.
+- **Доработать с агентом (Refine with the agent)** continues a migration already in progress. If the publication button is missing, ask the agent to finish preparing the site in this conversation.
 - **Посмотреть результат (Preview result)** opens the draft in the Mini App when web access is configured and enabled. Check your pages, buttons and styling. Select **Доработать с агентом (Refine with the agent)** to request changes.
 - **Опубликовать и разблокировать обновления (Publish and unlock updates)** replaces your live site with the checked draft without another agent request.
 - **Установить стандартный сайт (Install the standard site)** creates a backup and replaces the site and draft after separate confirmation. Users, keys, Telegram settings and extensions stay intact.
@@ -651,9 +654,19 @@ For WireGuard and AmneziaWG, compare tunnel status, HTTPS and the exit IP. If th
 - In **Проверки (Checks)** select a protocol and an inbound or route. The strip spans 30 minutes. Inter-server WireGuard and AmneziaWG tunnels show packet loss. VLESS, Hysteria 2, Trojan, Shadowsocks, VMess and client checks from Master show the failed request ratio. Open a row to inspect the chart, last success and downtime. A dash means no reading.
 - **Incidents** includes ongoing events and seven days of history. Only topology and preferences are backed up with the bot. Use the bell to enable optional admin alerts. Simultaneous failures on routes to a common exit arrive together. All alerts are initially off. Loss of the bot's own Telegram connection can prevent delivery.
 
+Hover over a yellow strip segment to see the time and cause. Select it to open the corresponding reading on the one-hour chart. On a phone you can also tap the check to see its latest warning. Yellow diamonds indicate warnings, hollow circles indicate unconfirmed failures. Tap a point to see details below the chart. Older readings may lack a cause or threshold.
+
+The bell menu sets a network-wide latency warning threshold, initially 500 ms. A single Master check reaching the threshold triggers a warning. A link uses the mean of at least five readings over the last two minutes. Changes apply to subsequent reports even when notifications are off.
+
+Incidents in the main list and in the detail view are grouped by start date in the device time zone. The count beside the date reflects the current filters. Each row gives the start and end times, duration and outcome. An end time marked “+1 d” falls on the next day.
+
 ### Balancers
 
-Once Auto-select is enrolled, open **Servers → Network monitoring → Balancers** and select an entry. Each exit shows active keys, its share of keys and traffic over the latest reporting interval, and its score. Tap an exit to view charts. The seven-day switch history lists the paths, causes and number of affected keys. An exit without its own probe can show link statistics while its server load remains unknown.
+Once Auto-select is enrolled, open **Servers → Network monitoring → Balancers** and select an entry. Active key counts and shares show the current distribution. Traffic shares cover the past hour by default. You can also choose 6 hours, 24 hours or 7 days. Each share is the sum of bytes for that exit divided by the total across the entry's exits for the period. A dash indicates missing readings or a zero total. Tap an exit to view charts. An exit without its own probe can show link statistics while its server load remains unknown.
+
+The seven-day **Switches** history shows daily totals for records and key transfers. A row groups keys with the same direction and cause in one report. The clock gives the report time. A key can move more than once a day. A row with no available destination counts only towards the number of records.
+
+Each balancer has a separate latency setting. On new entries, latency must stay above 500 ms for five minutes by default to cause a latency-based switch. Existing entries keep their saved thresholds, including 400 ms.
 
 Use **Settings** to adjust the check interval, consecutive failures, latency and failed check thresholds, observation window, recovery period, idle timeout and number of top candidates. The probe receives changes in its next report response and confirms them on a subsequent report. Compare the requested and applied revisions while a change is pending.
 

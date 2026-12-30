@@ -6,13 +6,14 @@ import json
 import re
 import time
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiohttp import web
 
 from core.results import CoreError
 from core.web_ui import require_preview_administrator
 from database import requests as db
-from database.monitor_history import RANGES, snapshot, switch_history, timeline
+from database.monitor_history import RANGES, distribution, snapshot, switch_history, timeline
 from localization import LANGUAGES, language
 from monitoring.observations import ingest, subjects
 from web_api.admin_assets import PRIVATE, admin_asset
@@ -34,19 +35,44 @@ async def asset(request: web.Request) -> web.StreamResponse:
     return admin_asset(path)
 
 
+def _zone(request: web.Request) -> ZoneInfo:
+    try:
+        return ZoneInfo(request.query.get('tz', 'UTC'))
+    except (ValueError, ZoneInfoNotFoundError):
+        raise CoreError('invalid_request') from None
+
+
+def _event_labels(topology: dict) -> dict[str, str]:
+    nodes = {n['id']: n['name'] for n in topology['nodes']}
+    labels = {'node:' + key: name for key, name in nodes.items()}
+    labels.update({'online:' + key: name for key, name in nodes.items()})
+    labels['panel'] = '3x-UI'
+    for check in topology['checks']:
+        protocol = 'Hysteria 2' if check['protocol'] == 'hysteria2' else check['protocol']
+        labels[check['purpose'] + ':' + check['id']] = ' · '.join(filter(None, (
+            nodes[check['source']] + ' → ' + nodes[check['target']], protocol,
+            check['transport'], check['selector'])))
+    return labels
+
+
 async def overview(request: web.Request) -> web.Response:
     require_preview_administrator(request[SESSION_KEY])
     topology = db.monitor_topology()
     now = int(time.time())
-    view = {'now': now, 'latest': [], 'events': [], 'more': False}
+    search = request.query.get('search', '').strip()
+    view = {'now': now, 'latest': [], 'events': [], 'more': False, 'open_count': 0}
     if topology['nodes']:
         view = await asyncio.to_thread(snapshot, subjects(topology), now, int(request.query.get('offset', 0)),
-                                       request.query.get('focus', ''))
+                                       request.query.get('focus', ''), zone=_zone(request),
+                                       status=request.query.get('status', 'all'), search=search,
+                                       labels=_event_labels(topology) if search else None)
     locale = language()
     for group in topology.values():
         for row in group:
             row.pop('revision')
-    return web.json_response({**topology, **view, 'alerts': db.monitor_preferences(),
+    flags = db.monitor_preferences(with_threshold=True)
+    warning_ms = flags.pop('warning_ms')
+    return web.json_response({**topology, **view, 'alerts': flags, 'warning_ms': warning_ms,
                               'locale': locale, 'direction': LANGUAGES[locale]['direction']})
 
 
@@ -80,12 +106,28 @@ async def policy(request: web.Request) -> web.Response:
         raise CoreError('invalid_request') from None
 
 
-async def switches(request: web.Request) -> web.Response:
+def _balancer(request: web.Request) -> tuple[str, dict]:
     require_preview_administrator(request[SESSION_KEY])
     node = request.query.get('node')
-    if not any(n['id']==node and 'policy' in n for n in db.monitor_topology()['nodes']):
+    topology = db.monitor_topology()
+    if not any(n['id'] == node and 'policy' in n for n in topology['nodes']):
         raise CoreError('invalid_request')
-    return web.json_response(await asyncio.to_thread(switch_history,node,int(request.query.get('offset',0))))
+    return node, topology
+
+
+async def switches(request: web.Request) -> web.Response:
+    node, _ = _balancer(request)
+    return web.json_response(await asyncio.to_thread(switch_history, node, int(request.query.get('offset', 0)),
+                                                     _zone(request)))
+
+
+async def traffic_distribution(request: web.Request) -> web.Response:
+    node, topology = _balancer(request)
+    period = int(request.query.get('seconds', 3600))
+    if period not in RANGES:
+        raise CoreError('invalid_request')
+    links = [c['id'] for c in topology['checks'] if c['purpose'] == 'link' and c['source'] == node]
+    return web.json_response(await asyncio.to_thread(distribution, links, period))
 
 
 def _identity(request: web.Request) -> dict:
@@ -155,3 +197,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post('/api/v1/admin/monitoring/alerts', alerts)
     app.router.add_post('/api/v1/admin/monitoring/policy', policy)
     app.router.add_get('/api/v1/admin/monitoring/switches', switches)
+    app.router.add_get('/api/v1/admin/monitoring/distribution', traffic_distribution)
