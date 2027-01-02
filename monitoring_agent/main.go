@@ -32,11 +32,11 @@ type Route struct {
 	Tunnel                                                 *TunnelProfile
 }
 type Config struct {
-	Balancer                                                        *BalanceConfig
-	Revision                                                        int64
-	Origin, Address, Token, Interface, Xray, Stats, DNS, ExpectedIP string
-	Inbounds, Interfaces, Services, Listeners                       []string
-	Checks                                                          []Route
+	Balancer                                                                         *BalanceConfig
+	Revision                                                                         int64
+	Origin, Address, Token, Interface, ReportInterface, Xray, Stats, DNS, ExpectedIP string
+	Inbounds, Interfaces, Services, Listeners                                        []string
+	Checks                                                                           []Route
 }
 
 var cfg Config
@@ -45,17 +45,34 @@ var now = time.Now
 
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
+func validDevice(name string) bool {
+	if len(name) == 0 || len(name) > 15 || name == "." || name == ".." {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if c < 0x21 || c > 0x7e || c == '/' {
+			return false
+		}
+	}
+	return true
+}
+
 func configure(filename string) error {
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return err
 	}
+	cfg = Config{}
 	if err = json.Unmarshal(data, &cfg); err != nil {
 		return err
 	}
 	u, err := url.Parse(cfg.Origin)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || len(cfg.Token) != 64 || net.ParseIP(cfg.Address) == nil || cfg.Revision <= 0 {
 		return errors.New("invalid monitor origin, address or credential")
+	}
+	if cfg.ReportInterface != "" && !validDevice(cfg.ReportInterface) {
+		return errors.New("invalid report interface")
 	}
 	for _, r := range cfg.Checks {
 		if r.Revision <= 0 || r.ID == "" || (r.Purpose != "link" && r.Purpose != "probe") {
@@ -74,13 +91,17 @@ func configure(filename string) error {
 			return errors.New("missing proxy socket")
 		}
 	}
+	dialer := &net.Dialer{}
+	if cfg.ReportInterface != "" {
+		dialer = bound(cfg.ReportInterface)
+	}
 	tr := &http.Transport{DisableCompression: true}
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		_, port, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, err
 		}
-		return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(cfg.Address, port))
+		return dialer.DialContext(ctx, network, net.JoinHostPort(cfg.Address, port))
 	}
 	transport = &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: noRedirect}
 	return validateBalancer()

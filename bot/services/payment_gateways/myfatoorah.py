@@ -1,5 +1,5 @@
 """MyFatoorah v3 hosted payment and invoice lookup in the account currency."""
-from bot.services.payment_api import PaymentApiResponseError
+from bot.services.payment_api import PaymentApiResponseError, pending_payment_status
 from core.payment_provider_specs import MYFATOORAH_ENDPOINTS
 from .common import idempotency_key, invoice, path_id, request, same
 
@@ -40,7 +40,9 @@ async def check(expected, settings, metadata):
     same(details.get('ExternalIdentifier'), expected.order_id, 'order id')
     amount = data.get('Amount') or {}
     expected.money(amount.get('ValueInBaseCurrency'), amount.get('BaseCurrency'))
-    transactions = data.get('Transactions') or []
+    transactions = data.get('Transactions')
+    if transactions is None:
+        transactions = []
     if not isinstance(transactions, list):
         raise PaymentApiResponseError('Invalid MyFatoorah transactions')
     if details.get('Status') == 'PAID' and any(
@@ -48,4 +50,9 @@ async def check(expected, settings, metadata):
         for item in transactions if isinstance(item, dict)
     ):
         return 'succeeded'
-    return 'canceled' if details.get('Status') in {'CANCELED', 'CANCELLED', 'EXPIRED'} else 'pending'
+    if details.get('Status') in {'CANCELED', 'CANCELLED', 'EXPIRED'}:
+        return 'canceled'
+    return pending_payment_status(can_cancel=details.get('Status') == 'PENDING' and all(
+        isinstance(item, dict) and item.get('Status') in {'FAILED', 'CANCELED', 'CANCELLED'}
+        for item in transactions
+    ))

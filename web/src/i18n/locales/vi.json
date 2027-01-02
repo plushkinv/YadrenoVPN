@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "Đơn đặt hàng đã bị hủy.",
   "app.chooseTariff": "Chọn gói cước",
   "app.pendingPayment": "Đang chờ thanh toán",
+  "app.paymentCheckLater": "Hóa đơn vẫn còn hiệu lực. Hãy kiểm tra lại trạng thái thanh toán sau để tránh thanh toán hai lần.",
   "app.paid": "Đã xác nhận thanh toán",
   "app.issuing": "Đã thanh toán, quyền truy cập đang được chuẩn bị",
   "app.paymentCompleting": "Nhà cung cấp đã xác nhận thanh toán. Đang hoàn tất xử lý.",

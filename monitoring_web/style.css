@@ -184,6 +184,7 @@ strong small{display:inline;font-size:.95rem;letter-spacing:normal}
 .event .when{font-weight:620}
 .info .row,.groupHead{flex-wrap:wrap}
 .info p,.offline,dialog p{margin-block:10px;color:var(--orange)}
+.info .since{color:var(--muted);font-size:.82rem}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
 .fields .metric{align-content:start;flex-direction:column;align-items:start;gap:4px}
 .search{padding:2px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--muted)}

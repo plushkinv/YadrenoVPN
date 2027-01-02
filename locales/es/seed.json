@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 Pagar %amount%",
   "ui.payment.invoice.change_method_button": "🔄 Cambiar método",
   "ui.payment.invoice.stale_error": "La factura está desactualizada o no corresponde al pago seleccionado.",
+  "ui.payment.invoice.check_later": "La factura sigue abierta. Vuelve a comprobar el estado del pago más tarde para evitar pagar dos veces.",
   "ui.format.days_short": "%days% días",
   "ui.format.duration_unlimited": "Sin fecha límite",
   "ui.format.traffic_gb": "%gb% GB",

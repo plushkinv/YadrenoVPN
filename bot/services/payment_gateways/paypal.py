@@ -1,7 +1,7 @@
 """PayPal Orders v2: approval is followed by a server-side idempotent capture."""
 from base64 import b64encode
 from .common import (HttpError, access_token, idempotency_key, invoice, path_id, request, same)
-from bot.services.payment_api import PaymentApiResponseError
+from bot.services.payment_api import PaymentApiResponseError, checking_before_cancel, pending_payment_status
 
 ENDPOINTS = {'live': 'https://api-m.paypal.com', 'sandbox': 'https://api-m.sandbox.paypal.com'}
 
@@ -68,11 +68,12 @@ async def check(expected, settings, metadata):
     suffix = '/' + path_id(expected.external_id)
     result = await _call(expected, settings, 'check', 'GET', suffix)
     unit = _verify(expected, result)
-    if result.get('status') == 'APPROVED':
+    if result.get('status') == 'APPROVED' and not checking_before_cancel():
         await _call(expected, settings, 'capture', 'POST', suffix + '/capture', payload={})
         result = await _call(expected, settings, 'check', 'GET', suffix)
         unit = _verify(expected, result)
-    captures = (unit.get('payments') or {}).get('captures') or []
+    payments = unit.get('payments') or {}
+    captures = payments.get('captures') or []
     for capture in captures:
         if capture.get('status') != 'COMPLETED':
             continue
@@ -80,4 +81,9 @@ async def check(expected, settings, metadata):
         expected.money(amount.get('value'), amount.get('currency_code'))
         if result.get('status') == 'COMPLETED' and capture.get('id'):
             return 'succeeded'
-    return 'canceled' if result.get('status') == 'VOIDED' else 'pending'
+    if result.get('status') == 'VOIDED':
+        return 'canceled'
+    # Approval alone does not move funds. A pending capture is a different case.
+    return pending_payment_status(can_cancel=payments in ({}, {'captures': []}) and result.get('status') in {
+        'CREATED', 'SAVED', 'PAYER_ACTION_REQUIRED', 'APPROVED',
+    })

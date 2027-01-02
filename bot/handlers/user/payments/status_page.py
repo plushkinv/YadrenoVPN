@@ -34,7 +34,12 @@ async def answer_payment_status_notification(
     """
     context = build_page_flow_context(callback, **context_values)
     rendered = render_page_text(page_key, context=context)
-    text = html_to_plain_text(rendered)[:CALLBACK_NOTIFICATION_TEXT_LIMIT]
+    return await answer_payment_notice(callback, html_to_plain_text(rendered))
+
+
+async def answer_payment_notice(callback, text: str) -> bool:
+    """Keep the original invoice available even when Telegram expires the callback."""
+    text = text[:CALLBACK_NOTIFICATION_TEXT_LIMIT]
     answered = await safe_answer_callback(callback, text=text or None)
     if answered or not text:
         return answered
@@ -49,10 +54,6 @@ async def answer_payment_status_notification(
             force_new=True,
         )
     except Exception:
-        logger.warning(
-            "Failed to send fallback payment notification page=%s",
-            page_key,
-            exc_info=True,
-        )
+        logger.warning("Failed to send fallback payment notification", exc_info=True)
     return False
 

@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 Bayar %amount%",
   "ui.payment.invoice.change_method_button": "🔄 Ubah metode",
   "ui.payment.invoice.stale_error": "Tagihan sudah kedaluwarsa atau tidak sesuai dengan pembayaran yang dipilih.",
+  "ui.payment.invoice.check_later": "Tagihan masih terbuka. Periksa kembali status pembayaran nanti agar Anda tidak membayar dua kali.",
   "ui.format.days_short": "%days% hari",
   "ui.format.duration_unlimited": "Tidak ada batas waktu",
   "ui.format.traffic_gb": "%gb% GB",

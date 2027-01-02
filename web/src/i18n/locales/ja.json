@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "注文はキャンセルされました。",
   "app.chooseTariff": "料金プランを選択してください",
   "app.pendingPayment": "お支払いをお待ちしております",
+  "app.paymentCheckLater": "請求はまだ有効です。二重払いを防ぐため、しばらくしてから支払い状況を再度ご確認ください。",
   "app.paid": "支払いが確認されました",
   "app.issuing": "支払い済み・アクセスを準備中",
   "app.paymentCompleting": "プロバイダーが支払いを確認しました。処理を完了させていただきます。",

@@ -40,16 +40,38 @@ def put(path: Path, raw: bytes, mode: int = 0o640, gid: int = 0) -> None:
             Path(f.name).unlink(missing_ok=True)
 
 
+def _connect(address: str, port: int, timeout: float | None,
+             source_address: tuple[str, int] | None = None, device: str | None = None) -> socket.socket:
+    if not device:
+        return socket.create_connection((address, port), timeout, source_address)
+    if not hasattr(socket, 'SO_BINDTODEVICE'):
+        raise ValueError('ReportInterface requires Linux SO_BINDTODEVICE')
+    family = socket.AF_INET6 if ':' in address else socket.AF_INET
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    try:
+        if timeout is not None:
+            sock.settimeout(timeout)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, (device + '\0').encode('ascii'))
+        if source_address:
+            sock.bind(source_address)
+        sock.connect((address, port))
+        return sock
+    except OSError:
+        sock.close()
+        raise
+
+
 def fetch(config: dict, name: str) -> bytes:
     origin = urlsplit(config['Origin'])
     if (origin.scheme != 'https' or not origin.hostname or origin.username or origin.path
             or origin.query or origin.fragment):
         raise ValueError('canonical HTTPS origin required')
     address = str(ipaddress.ip_address(config['Address']))
+    device = config.get('ReportInterface')
     conn = http.client.HTTPSConnection(origin.hostname, origin.port or 443,
                                        context=ssl.create_default_context(), timeout=45)
-    conn._create_connection = lambda remote, timeout, source_address=None: socket.create_connection(
-        (address, remote[1]), timeout, source_address)
+    conn._create_connection = lambda remote, timeout, source_address=None: _connect(
+        address, remote[1], timeout, source_address, device)
     try:
         conn.request('GET', '/monitoring/v1/'+name, headers={'Authorization':'Bearer '+config['Token']})
         res = conn.getresponse()
@@ -121,10 +143,10 @@ def proxy_config(config: dict, profiles: dict) -> dict | None:
                 routing={'rules':rules})
 
 
-def unit(command: str, *, proxy: bool = False, raw: bool = False) -> bytes:
+def unit(command: str, *, proxy: bool = False, raw: bool = False, bind: bool = False) -> bytes:
     extra = 'RuntimeDirectory=yadreno-monitor\nRuntimeDirectoryMode=0700' if proxy else (
         'StateDirectory=yadreno-monitor\nStateDirectoryMode=0700\nWorkingDirectory=/var/lib/yadreno-monitor')
-    caps = 'CAP_NET_RAW CAP_NET_ADMIN' if raw else ''
+    caps = 'CAP_NET_RAW CAP_NET_ADMIN' if raw else ('CAP_NET_RAW' if bind else '')
     return f"""[Unit]
 Description=YadrenoVPN monitoring
 After=network-online.target{'' if proxy else ' yadreno-monitor-proxy.service'}
@@ -152,7 +174,7 @@ WantedBy=multi-user.target
 TUNNELS = {'awg','wireguard'}
 PROXIES = {'vless','hysteria2','trojan','shadowsocks','vmess'}
 LISTS = {'Inbounds','Interfaces','Services','Listeners'}
-HOST = {'Origin','Address','Interface','Xray','Stats','DNS','ExpectedIP','Revision','Balancer'} | LISTS
+HOST = {'Origin','Address','Interface','ReportInterface','Xray','Stats','DNS','ExpectedIP','Revision','Balancer'} | LISTS
 SERVICE = USER + '.service'
 PROXY = USER + '-proxy.service'
 
@@ -229,6 +251,11 @@ def _validate(config: dict, profiles: dict) -> None:
     for k in HOST - LISTS - {'Revision','Balancer'}:
         if k in config and (not isinstance(config[k], str) or not config[k].strip()):
             raise ValueError('invalid ' + k)
+    if 'ReportInterface' in config:
+        iface = config['ReportInterface']
+        # Linux IFNAMSIZ-1 printable ASCII without whitespace or '/'.
+        if iface in ('.', '..') or not re.fullmatch(r'[\x21-\x2e\x30-\x7e]{1,15}', iface):
+            raise ValueError('invalid ReportInterface')
     for k in LISTS:
         values = config.get(k, [])
         if not isinstance(values, list) or not all(isinstance(v, str) and v.strip() for v in values):
@@ -389,6 +416,7 @@ def apply(config: dict, public: str) -> None:
         raise ValueError('invalid host token')
     proxy = proxy_config(config,profiles)
     raw = any(r.get('Interface') for r in config.get('Checks',[]))
+    bind = bool(config.get('ReportInterface'))
     services = [PROXY, SERVICE] if proxy else [SERVICE]
     previous = ETC/'config.json'
     if (previous.exists() and json.loads(previous.read_bytes()) == config
@@ -427,7 +455,7 @@ def apply(config: dict, public: str) -> None:
         BIN/'monitor': (binary,0o755,0),
         ETC/'public.hex': (public.encode(),0o600,0),
         ETC/'config.json': (json.dumps(config).encode(),0o640,gid),
-        SYSTEMD/SERVICE: (unit(f'{BIN}/monitor {ETC}/config.json supervise', raw=raw),0o644,0),
+        SYSTEMD/SERVICE: (unit(f'{BIN}/monitor {ETC}/config.json supervise', raw=raw, bind=bind),0o644,0),
     }
     if proxy:
         files[ETC/'proxy.json'] = (json.dumps(proxy).encode(),0o640,gid)

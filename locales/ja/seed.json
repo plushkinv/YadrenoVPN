@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 %amount%を支払う",
   "ui.payment.invoice.change_method_button": "🔄方法を変更する",
   "ui.payment.invoice.stale_error": "請求書が期限切れであるか、選択した支払いに対応していません。",
+  "ui.payment.invoice.check_later": "請求はまだ有効です。二重払いを防ぐため、しばらくしてから支払い状況を再度ご確認ください。",
   "ui.format.days_short": "%days% 日",
   "ui.format.duration_unlimited": "期限なし",
   "ui.format.traffic_gb": "%gb% GB",

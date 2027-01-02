@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "Pesanan telah dibatalkan.",
   "app.chooseTariff": "Pilih tarif",
   "app.pendingPayment": "Menunggu pembayaran",
+  "app.paymentCheckLater": "Tagihan masih terbuka. Periksa kembali status pembayaran nanti agar Anda tidak membayar dua kali.",
   "app.paid": "Pembayaran dikonfirmasi",
   "app.issuing": "Sudah dibayar, akses sedang disiapkan",
   "app.paymentCompleting": "Penyedia telah mengonfirmasi pembayaran. Pemrosesan sedang diselesaikan.",

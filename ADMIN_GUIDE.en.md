@@ -220,6 +220,12 @@ Under **💳 Оплаты (Payments)**, select a method, fill in the provider cr
 
 **Сообщать об оплатах (Payment notifications)** alerts all administrators to purchases, renewals and top-ups. Each notice includes the user, plan or credited amount, amount paid, method and any applied code.
 
+### If a buyer selected Back after paying
+
+When a buyer cancels an order or changes methods, the bot checks the issued invoice with YooKassa, Platega, both Cardlink shops, Stripe, PayPal, PayTabs, MyFatoorah and NOWPayments. A confirmed payment completes the order. If the invoice is still awaiting payment, cancellation releases the promo code. Ask the buyer to avoid paying through the old link after cancellation.
+
+If a transfer is processing, partially paid or cannot be verified, the invoice and discount stay reserved. Ask the buyer to check the same invoice later. WATA checks depend on its request limit. While payment remains unconfirmed, a buyer can go back or switch methods and the previous invoice stays open. Paying both invoices results in two purchases.
+
 ### Cardlink for Telegram and the website
 
 Enable **Cardlink** for the bot and Mini App and **cardlink-web** for the standalone site, even when buyers sign in through Telegram. The new website card starts empty and disabled. Both shops have a 10 RUB minimum. Keep the original credentials to check older website invoices. Telegram Stars and TG Payments are available in the bot and Mini App.
@@ -303,7 +309,7 @@ In this mode, ask the Customizer to add **💰 Пополнить (Top up)** for
 
 ## Statistics
 
-During testing, only administrators of `@Yadreno_VPNbot` see this button. Other bots hide it even with the website enabled. If you administer this bot, enable the [HTTPS website](#connect-the-website) and open **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → Statistics)** in a private chat. The first button opens the reports in a separate Mini App.
+Enable the [HTTPS website](#connect-the-website) and open **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → Statistics)** in a private chat with the bot. Statistics appears first in Marketing and opens the reports in a separate Mini App. Only bot administrators can view the reports.
 
 Tap the period name to choose a day, week, month, quarter, year or all time. Use the arrows to move between periods. Dates use the bot's time zone and weeks start on Monday. Select a metric below the chart and tap a point to inspect it. The table button lists exact values. Tap ⓘ for the calculation.
 

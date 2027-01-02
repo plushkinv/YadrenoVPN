@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 Thanh toán %amount%",
   "ui.payment.invoice.change_method_button": "🔄 Thay đổi phương pháp",
   "ui.payment.invoice.stale_error": "Hóa đơn đã hết hạn hoặc không tương ứng với khoản thanh toán đã chọn.",
+  "ui.payment.invoice.check_later": "Hóa đơn vẫn còn hiệu lực. Hãy kiểm tra lại trạng thái thanh toán sau để tránh thanh toán hai lần.",
   "ui.format.days_short": "%days% ngày",
   "ui.format.duration_unlimited": "Không có thời hạn",
   "ui.format.traffic_gb": "%gb% GB",

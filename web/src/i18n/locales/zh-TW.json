@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "訂單已取消。",
   "app.chooseTariff": "選擇方案",
   "app.pendingPayment": "我們正在等待付款",
+  "app.paymentCheckLater": "訂單仍然有效。請稍後再次查看付款狀態，避免重複付款。",
   "app.paid": "付款已確認",
   "app.issuing": "已付款，正在準備連線",
   "app.paymentCompleting": "付款服務商已確認付款，正在完成處理。",

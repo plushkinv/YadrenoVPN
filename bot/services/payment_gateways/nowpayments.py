@@ -1,7 +1,7 @@
 """NOWPayments hosted USD invoices, resolved through outgoing authenticated API calls."""
 from decimal import Decimal, InvalidOperation
 
-from bot.services.payment_api import PaymentApiResponseError
+from bot.services.payment_api import PaymentApiResponseError, checking_before_cancel, pending_payment_status
 from .common import (HttpError, access_token, invoice, path_id, request, same)
 
 API = 'https://api.nowpayments.io/v1'
@@ -48,9 +48,20 @@ def _fully_paid(payment):
     return paid.is_finite() and due.is_finite() and due > 0 and paid >= due
 
 
+def _unpaid_attempt(payment):
+    if payment.get('payment_status') not in ('waiting', 'failed', 'expired'):
+        return False
+    paid = payment.get('actually_paid')
+    try:
+        return paid is None or Decimal(str(paid)).is_zero()
+    except InvalidOperation:
+        return False
+
+
 async def check(expected, settings, metadata):
     page = 0
     seen = set()
+    can_cancel = True
     while True:
         result = await _list(settings, expected, page)
         payments = result.get('data')
@@ -58,7 +69,10 @@ async def check(expected, settings, metadata):
             raise PaymentApiResponseError('Invalid NOWPayments payment list')
         for item in payments:
             # API versions differ in the invoice filter spelling. Never trust the filter alone.
-            if not isinstance(item, dict) or str(item.get('invoice_id') or '') != expected.external_id:
+            if not isinstance(item, dict) or not item.get('invoice_id'):
+                can_cancel = False
+                continue
+            if str(item['invoice_id']) != expected.external_id:
                 continue
             payment_id = str(item.get('payment_id') or '')
             if payment_id in seen:
@@ -73,6 +87,9 @@ async def check(expected, settings, metadata):
             expected.money(payment.get('price_amount'), payment.get('price_currency'))
             if payment.get('payment_status') == 'finished' and _fully_paid(payment):
                 return 'succeeded'
+            # Keep looking for a successful sibling attempt even after finding funds.
+            if checking_before_cancel() and not _unpaid_attempt(payment):
+                can_cancel = False
         try:
             pages = int(result['pagesCount'])
             current = int(result['page'])
@@ -84,4 +101,4 @@ async def check(expected, settings, metadata):
         if page >= pages:
             # A failed/expired coin attempt does not expire the hosted invoice;
             # the buyer may have selected a different coin or another attempt.
-            return 'pending'
+            return pending_payment_status(can_cancel=can_cancel)

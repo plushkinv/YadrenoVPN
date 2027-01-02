@@ -118,6 +118,12 @@
     "placeholders": []
   },
   {
+    "key": "payment.invoice.check_later",
+    "format": "plain",
+    "description": "Invoice retained while checking settlement before cancellation or a method change.",
+    "placeholders": []
+  },
+  {
     "key": "command.start",
     "format": "plain",
     "description": "Telegram menu description for /start.",

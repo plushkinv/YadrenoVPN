@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 %amount% پرداخت کنید",
   "ui.payment.invoice.change_method_button": "🔄 تغییر روش",
   "ui.payment.invoice.stale_error": "فاکتور قدیمی است یا با پرداخت انتخابی مطابقت ندارد.",
+  "ui.payment.invoice.check_later": "صورت‌حساب هنوز باز است. برای جلوگیری از پرداخت دوباره، وضعیت پرداخت را بعداً بررسی کنید.",
   "ui.format.days_short": "%days% روز",
   "ui.format.duration_unlimited": "بدون تاریخ انقضا",
   "ui.format.traffic_gb": "%gb% گیگابایت",

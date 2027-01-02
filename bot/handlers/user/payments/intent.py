@@ -36,6 +36,7 @@ from bot.services.payment_provider_adapters import (
     list_payment_provider_adapters,
 )
 from bot.handlers.user.payments.status_page import (
+    answer_payment_notice,
     answer_payment_status_notification,
 )
 from bot.utils.groups import is_tariff_available_for_payment
@@ -43,6 +44,7 @@ from bot.utils.page_flow import build_page_flow_context
 from bot.utils.page_renderer import render_page
 from bot.utils.user_ui_texts import render_duration_days, render_ui_text
 from database.requests import (
+    get_payment_provider_order,
     get_key_details_for_user,
     get_setting,
     get_tariff_by_id,
@@ -267,6 +269,20 @@ async def payment_intent_tariff_handler(callback: CallbackQuery, state: FSMConte
     )
 
 
+async def _preserve_invoice(callback: CallbackQuery, intent) -> None:
+    """Keep the check action, including on returns from a buttonless status page."""
+    await answer_payment_notice(callback, render_ui_text('payment.invoice.check_later'))
+    markup = getattr(callback.message, 'reply_markup', None)
+    if any(button.callback_data == f'payment_intent_check:{intent.order_id}'
+           for row in getattr(markup, 'inline_keyboard', ()) for button in row):
+        return
+    current = load_payment_intent(intent.order_id)
+    binding = get_payment_provider_order(intent.order_id)
+    if (current and current.status == 'pending' and not current.provider_confirmed_at
+            and binding and binding['status'] == 'pending' and binding.get('payment_url')):
+        await render_saved_link_invoice(callback, current, binding)
+
+
 @router.callback_query(F.data.startswith('payment_intent_methods:'))
 async def payment_intent_methods_handler(
     callback: CallbackQuery,
@@ -281,6 +297,9 @@ async def payment_intent_methods_handler(
         intent.order_id,
         user_id=intent.user_id,
     )
+    if result.outcome == 'deferred':
+        await _preserve_invoice(callback, intent)
+        return
     if result.outcome == 'succeeded':
         await _complete_intent(
             callback,
@@ -319,6 +338,9 @@ async def payment_intent_cancel_handler(callback: CallbackQuery, state: FSMConte
         intent.order_id,
         user_id=intent.user_id,
     )
+    if result.outcome == 'deferred':
+        await _preserve_invoice(callback, intent)
+        return
     if result.outcome == 'succeeded':
         await _complete_intent(
             callback,

@@ -1,5 +1,6 @@
 """Stripe Checkout sessions with fixed USD quotes and idempotent creation."""
 from decimal import Decimal
+from bot.services.payment_api import pending_payment_status
 from .common import idempotency_key, invoice, path_id, request, same
 
 API = 'https://api.stripe.com/v1/checkout/sessions'
@@ -35,4 +36,6 @@ async def check(expected, settings, metadata):
                    result.get('currency'))
     if result.get('payment_status') == 'paid':
         return 'succeeded'
-    return 'canceled' if result.get('status') == 'expired' else 'pending'
+    if result.get('status') == 'expired':
+        return 'canceled'
+    return pending_payment_status(can_cancel=result.get('status') == 'open' and result.get('payment_status') == 'unpaid')

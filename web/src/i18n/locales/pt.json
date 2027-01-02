@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "O pedido foi cancelado.",
   "app.chooseTariff": "Selecionar tarifa",
   "app.pendingPayment": "Estamos aguardando o pagamento",
+  "app.paymentCheckLater": "A fatura continua em aberto. Confira o status do pagamento mais tarde para evitar pagar duas vezes.",
   "app.paid": "Pagamento confirmado",
   "app.issuing": "Pago, o acesso está sendo preparado",
   "app.paymentCompleting": "O provedor confirmou o pagamento. Estamos concluindo o processamento.",

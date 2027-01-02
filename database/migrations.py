@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # The preceding blocking release guarantees this schema before an upgrade.
 INITIAL_VERSION = 134
-LATEST_VERSION = 145
+LATEST_VERSION = 146
 
 
 DEFAULT_BROADCAST_STYLE_PROFILE = {
@@ -2397,7 +2397,20 @@ def migration_145(conn: sqlite3.Connection) -> None:
                          'AND master_id IS NULL', masters[0])
 
 
+def migration_146(conn: sqlite3.Connection) -> None:
+    """Localize the non-destructive invoice check notice on existing installations."""
+    from .db_language import get_installation_language
+
+    language = get_installation_language(conn=conn)
+    update_user_ui_text_defaults(
+        (replace(item, text_default=seed_text('ui.' + item.text_key, language))
+         for item in USER_UI_TEXT_DEFINITIONS if item.text_key == 'payment.invoice.check_later'),
+        conn=conn,
+    )
+
+
 MIGRATIONS = {
+    146: migration_146,
     145: migration_145,
     144: migration_144,
     135: migration_135, 136: migration_136, 137: migration_137, 138: migration_138,

@@ -36,9 +36,30 @@ const allNetworks = (view,master=masterID) => !master && view.networks.length>1
 const selectedNetwork = view => view.networks.length===1?view.networks[0]:view.networks.find(n=>n.id===masterID)
 const networkName = n => html(n.name)+(data.networks.some(v=>v.name===n.name && v.id!==n.id)?' · '+html(n.id):'')
 const iconBtn = (action,name,title=name) => `<button type="button" class="iconBtn" data-action="${action}" aria-label="${t[title]}">${icon(name)}</button>`
-const state = s => `<span class="state ${s}"><i></i>${t[s]}</span>`
+const state = (s, label = t[s]) => `<span class="state ${s}"><i></i>${label}</span>`
 const metric = (label,value) => `<div class="metric"><span>${label}</span><b>${value}</b></div>`
-const reason = r => t[{latency:'delay',outbound:'errors',tunnel:'tunnel',egress:'mismatch'}[r] || r] || ''
+const reasonText = (r, key = '') => {
+  const kind = key.split(':')[0]
+  return ({
+    egress: t.mismatch,
+    outbound: kind === 'probe' ? t.vpnDown : kind === 'link' ? t.exitDown : t.errors,
+    tunnel: kind === 'probe' ? t.vpnDown : t.tunnelDown,
+    internet: t.noInternet,
+    service: t.serviceDown,
+    dns: t.dnsError,
+    panel: t.panelDown,
+    latency: t.highDelay,
+    loss: t.loss,
+    certificate: t.certificate,
+    measurement: t.measurement,
+  })[r] || t[r] || ''
+}
+const statusText = (s, r = '', key = '') => {
+  if (s === 'down') return reasonText(r, key) || t.down
+  if (s === 'warn') return reasonText(r, key) || t.warn
+  if (s === 'unknown' && r === 'measurement') return t.measurement
+  return t[s] || ''
+}
 const bool = v => v==null?'—':state(v?'ok':'down')
 const pct = m => m.sent ? num(100*(m.lost||0)/m.sent,'%') : '—'
 const title = key => {
@@ -121,7 +142,7 @@ function networkCards() {
     const {users,up,tone,label}=health(hosts,checks,n.panel)
     return `<button class="summary networkCard ${tone}" data-master="${n.id}">
       <span class="row"><span class="eyebrow"><i></i><bdi>${networkName(n)}</bdi></span>${icon('next')}</span>
-      <span class="row stats"><span>${label}</span>${n.panel?`<span>3x-UI · ${state(val(n.panel).state)}</span>`:''}</span>
+      <span class="row stats"><span>${label}</span>${n.panel?`<span>3x-UI · ${state(val(n.panel).state,statusText(val(n.panel).state,val(n.panel).reason,n.panel))}</span>`:''}</span>
       <span class="totals">
         <span>${t.users}<strong>${num(users.users)}</strong></span>
         <span>${t.keys_online}<strong>${num(users.keys_online)}</strong></span>
@@ -152,7 +173,7 @@ function summary() {
     <button ${panelAction}>${t.keys_online}<strong>${num(users.keys_online)}</strong></button>
     <button data-tab="links">${t.links}<strong>${up}<small> / ${data.checks.length}</small></strong></button>
     </div></section>${problem?`<button class="attention ${tone}" data-key="${problem}">
-    ${icon('incidents')}<span><b>${title(problem)}</b><small>${t[tone]}
+    ${icon('incidents')}<span><b>${title(problem)}</b><small>${statusText(val(problem).state,val(problem).reason,problem)}
     · ${duration(data.now-val(problem).since)}</small></span><em>${problems.length}</em>${icon('next')}</button>`:''}`
 }
 function graphInfo() {
@@ -202,8 +223,7 @@ function markMode(mark) {
 }
 function explain(mark, key=detail, point) {
   const unit=mark.reason==='loss'?'%':t.ms
-  const what=mark.state==='checking'?t.checking:mark.state==='warn'?
-    reason(mark.reason)||t.warning:t[mark.state]
+  const what=mark.state==='checking'?t.checking:statusText(mark.state,mark.reason,key)
   const measured=mark.reading==null?'':` ${num(mark.reading,unit)}`
   const limit=mark.threshold==null?'':`\n${t.warningLimit} · ${num(mark.threshold,unit)}`
   const when=key===detail&&seconds>=86400?date(mark.stamp):clock(mark.stamp)
@@ -262,16 +282,18 @@ function linkRow(l) {
   const sample = ['missing','stale'].includes(r.state)?{}:m
   return `<button data-key="${key}" class="linkRow ${r.state}">
     <span class="row"><b>${l.purpose==='probe'?l.source===l.target?t.local:t.probe:html(nodes[l.target].name)}</b>
-      <span class="proto">${names[l.protocol]}</span>${state(r.state)}${icon('next',16)}</span>
+      <span class="proto">${names[l.protocol]}</span>${state(r.state,statusText(r.state,r.reason,key))}${icon('next',16)}</span>
     <small>${[html(l.transport),html(l.selector),l.purpose==='probe'?date(r.stamp):''].filter(Boolean).join(' · ')}</small>
-    <span class="row stats"><span>${r.state==='down'?t.downtime+' '+duration(networkTime-r.since):
+    <span class="row stats"><span>${r.state==='down'&&r.reason==='egress'?num(sample.delay,t.ms)+' · '+duration(networkTime-r.since):
+      r.state==='down'?t.downtime+' '+duration(networkTime-r.since):
       num(sample.delay,t.ms)+' · '+(packets(l)?t.loss:t.errors)+' '+pct(sample)}</span>${strip(r)}</span>
     </button>`
 }
 function group(r,rows) {
-  return `<section class="card group"><button class="groupHead" data-key="${nodeKey(r)}">
+  const key=nodeKey(r), cur=val(key)
+  return `<section class="card group"><button class="groupHead" data-key="${key}">
     <span class="tile">${icon('entry')}</span><span><small>${roles(r)}</small><b>${html(r.name)}</b></span>
-    ${state(val(nodeKey(r)).state)}</button>
+    ${state(cur.state,statusText(cur.state,cur.reason,key))}</button>
     ${['probe','link'].map(p=>sorted(rows.filter(l=>l.purpose===p),linkKey).map(linkRow).join('')).join('')}</section>`
 }
 function groups(list) {
@@ -288,7 +310,7 @@ function nodeRow(n) {
   const key=nodeKey(n), r=val(key), m=r.metrics
   const metrics=['cpu','ram','disk'].map(k=>`<span>${t[k]} <b>${num(m[k],'%')}</b></span>`).join('')
   return `<button data-key="${key}" class="card server">
-    <span class="groupHead"><span class="tile">${icon(n.roles[0])}</span><span><small>${roles(n)}</small><b>${html(n.name)}</b></span>${state(r.state)}</span>
+    <span class="groupHead"><span class="tile">${icon(n.roles[0])}</span><span><small>${roles(n)}</small><b>${html(n.name)}</b></span>${state(r.state,statusText(r.state,r.reason,key))}</span>
     <span class="row stats">${r.state==='missing'?date(r.stamp):metrics}</span></button>`
 }
 const clock = stamp => new Date(stamp*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})
@@ -323,9 +345,11 @@ function pager(position,more) {
   return position||more?`<div class="row paging"><button data-step="-100" ${!position?'disabled':''}>${t.back}</button>
     <button data-step="100" ${more?'':'disabled'}>${t.prev}</button></div>`:''
 }
-function cause(code, fallback, tone) {
-  const glyph=({down:'unavailable',latency:'delay',loss:'pulse',egress:'incidents'})[code]||'incidents'
-  return `<span class="cause ${tone}">${icon(glyph,15)}${reason(code)||fallback}</span>`
+function cause(code, label, tone) {
+  const glyph=({down:'unavailable',outbound:'unavailable',tunnel:'unavailable',internet:'unavailable',
+    service:'unavailable',dns:'unavailable',panel:'unavailable',latency:'delay',loss:'pulse',
+    egress:'incidents',missing:'incidents',certificate:'incidents'})[code]||'incidents'
+  return `<span class="cause ${tone}">${icon(glyph,15)}${label}</span>`
 }
 function incidents(events) {
   const totals={}
@@ -341,11 +365,11 @@ function incidents(events) {
     const status=event.interrupted?`<span class="state missing">${t.interrupted}</span>`:
       event.ended?`<span class="state ok">${icon('check',15)}${t.restored}</span>`:
         `<span class="state ${event.state}"><i></i>${t.ongoing}</span>`
-    const code=event.state==='down'?'down':event.reason
-    const extra=event.state==='down'&&reason(event.reason)?' · '+reason(event.reason):''
+    const code=event.reason||event.state
+    const label=statusText(event.state,event.reason,key)
     return `<button class="event" data-key="${key}" ${!reading[key]?'disabled':''}>
       ${detail?'':`<b>${title(key)}</b>`}
-      <span class="row signal"><span>${cause(code,t[event.state],event.state)}${extra}</span>${status}</span>
+      <span class="row signal"><span>${cause(code,label,event.state)}</span>${status}</span>
       <span class="row when"><span>${icon('clock',14)} <bdi>${clock(event.started)} – ${end}</bdi></span>
         <span>${duration((event.ended||data.now)-event.started)}${grouped?' · '+t.exit+' × '+totals[target]:''}</span></span></button>`
   })
@@ -379,7 +403,7 @@ function balancers() {
     const stats=traffic[l.id] || {}
     const amount=stats.volume==null?'—':stats.volume<1e6?num(stats.volume,'B'):volume(stats.volume)
     return `<button class="card info allocation" data-key="${linkKey(l)}">
-      <div class="row"><b>${label(l.id)}</b>${state(a.ready===false&&reading.state==='ok'?'checking':reading.state)}</div>
+      <div class="row"><b>${label(l.id)}</b>${a.ready===false&&reading.state==='ok'?state('checking'):state(reading.state,statusText(reading.state,reading.reason,linkKey(l)))}</div>
       <small>${profile(l)} · ${num(a.delay,t.ms)} · ${t.score} ${num(a.score)}</small>
       <div class="row"><span>${t.keysNow} · ${num(a.active)}</span><b>${percent(a.key_share)}</b></div>
       <progress max="100" value="${a.key_share||0}"></progress>
@@ -390,12 +414,12 @@ function balancers() {
   const events=daily(moves?.switches||[],'stamp',e=>`<div class="move">
     <b class="direction"><bdi>${label(e.src)}</bdi>${icon('right',17)}<bdi>${label(e.dest)}</bdi></b>
     <div class="moveInfo"><span>${icon('clock',14)} ${clock(e.stamp)}</span>
-      ${cause(e.reason,t.unknown,['down','egress'].includes(e.reason)?'down':'warn')}
+      ${cause(e.reason,reasonText(e.reason,'link:'+e.src)||t.unknown,['down','egress'].includes(e.reason)?'down':'warn')}
       <span class="qty">${icon('key',15)} ${countLabel(e.count,t.keys)}</span></div></div>`)
   const ranges=periods.map((s,i)=>`<button data-traffic="${s}" aria-pressed="${trafficPeriod===s}">${t.periods.split('|')[i]}</button>`).join('')
   return `<div class="filters">${list.length>1?list.map(v=>`<button data-balancer="${v.id}" aria-pressed="${v===n}">${html(v.name)}</button>`).join(''):''}</div>
     <div class="split"><div><section class="card info">
-    <div class="row"><button data-key="${nodeKey(n)}"><b>${html(n.name)}</b> ${icon('next')}</button>${state(r.state)}</div>
+    <div class="row"><button data-key="${nodeKey(n)}"><b>${html(n.name)}</b> ${icon('next')}</button>${state(r.state,statusText(r.state,r.reason,nodeKey(n)))}</div>
     <div class="row"><small>${status} · ${num(m.applied)} / ${num(n.policy.revision)}</small>
     <button class="primary" data-policy="${n.id}">${t.policy}</button></div></section>
     <div class="sectionLine"><h2>${t.allocation}</h2><small>${date(r.stamp)}</small></div>
@@ -437,7 +461,7 @@ function editPolicy(id) {
 function browse() {
   const filters=page==='links'?Object.keys(names).filter(k=>data.checks.some(c=>c.protocol===k)):page==='servers'?['master','entry','exit']:['down','missing','warn']
   return `<div class="search">${icon('search')}<input type="search" maxlength="512" aria-label="${t.search}" placeholder="${t.search}" value="${html(search)}"></div>
-    <div class="filters">${['all','issues',...filters].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t[k]||names[k]}</button>`).join('')}</div>
+    <div class="filters">${['all','issues',...filters].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${page==='incidents'&&k==='down'?t.outage:t[k]||names[k]}</button>`).join('')}</div>
     <div id="list">${listing()}</div>`
 }
 function details() {
@@ -467,11 +491,11 @@ function details() {
     if(n.roles.includes('exit')) related+=entries().filter(v=>routes.some(l=>l.source===v.id))
       .map(v=>group(v,routes.filter(l=>l.source===v.id))).join('')
     const panel=data.networks.find(v=>v.id===n.id)?.panel
-    if(n.roles.includes('master') && reading[panel]) related+=`<button class="card row" data-key="${panel}">3x-UI ${state(val(panel).state)} ${icon('next')}</button>`
+    if(n.roles.includes('master') && reading[panel]) related+=`<button class="card row" data-key="${panel}">3x-UI ${state(val(panel).state,statusText(val(panel).state,val(panel).reason,panel))} ${icon('next')}</button>`
   }
   const events=data.events.filter(e=>e.subject===detail)
-  return `<div class="split"><div><section class="card info"><div class="row"><h2>${title(detail)}</h2>${state(r.state)}</div>
-    ${r.reason?`<p>${reason(r.reason)} · ${duration(data.now-r.since)}</p>`:''}<div class="fields">
+  return `<div class="split"><div><section class="card info"><div class="row"><h2>${title(detail)}</h2>${state(r.state,statusText(r.state,r.reason,detail))}</div>
+    ${bad(detail)&&r.since?`<p class="since">${t.duration} · ${duration(data.now-r.since)}</p>`:''}<div class="fields">
     ${metric(t.lastUpdate,date(r.stamp))+metric(t.last_ok,date(r.last_ok))+fields}</div></section>${type==='node' && n.passive?'':graph()}</div>
     <div>${related}<div class="sectionLine"><h2>${t.incidents}</h2><small>${t.seven}</small></div>${incidents(events)}</div></div>`
 }

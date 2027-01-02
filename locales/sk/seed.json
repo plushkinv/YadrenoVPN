@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 Zaplatiť %amount%",
   "ui.payment.invoice.change_method_button": "🔄 Zmeniť spôsob platby",
   "ui.payment.invoice.stale_error": "Platobná požiadavka už nie je platná alebo nezodpovedá vybranej platbe.",
+  "ui.payment.invoice.check_later": "Faktúra zostáva otvorená. Stav platby skontrolujte neskôr, aby ste nezaplatili dvakrát.",
   "ui.format.days_short": "%days% d.",
   "ui.format.duration_unlimited": "Bez časového obmedzenia",
   "ui.format.traffic_gb": "%gb% GB",

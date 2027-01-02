@@ -5,7 +5,7 @@ import asyncio
 from weakref import WeakValueDictionary
 
 from bot.services.payment_intents import (
-    PURPOSE_REGISTRY, _payment_quote, cancel_payment_intent, confirm_internal_payment_settlement, load_payment_intent,
+    PURPOSE_REGISTRY, _payment_quote, confirm_internal_payment_settlement, load_payment_intent,
 )
 from core.accounts import owned_key, require_account
 from core.context import bind_account_context
@@ -189,16 +189,15 @@ async def cancel_order(account, order_id):
     require_active()
     async with _order_lock(order_id):
         intent = owned_order(account, order_id)
-        provider = db.get_payment_provider_order(order_id)
-        if intent.provider_confirmed_at or intent.status == 'paid' or (provider and provider['status'] == 'succeeded'):
+        if intent.status == 'paid':
             raise CoreError('order_already_paid')
         if intent.status != 'canceled' or intent.cancellation_source == 'provider':
-            # Existing cancellation service performs supported remote cancellation first.
+            # Use the same settlement and navigation decision as the Telegram buttons.
             from bot.services.payment_provider_cancellation import cancel_payment_intent_safely
             result = await cancel_payment_intent_safely(order_id, user_id=account.account_id)
             if result.outcome == 'succeeded':
                 await _complete(account, order_id)
                 raise CoreError('order_already_paid')
-            if result.outcome not in {'canceled', 'retained'}:
+            if result.outcome not in {'canceled', 'retained', 'deferred'}:
                 raise CoreError('order_unavailable')
         return order_status(account, order_id)

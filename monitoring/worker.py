@@ -84,8 +84,32 @@ async def _send(bot: Any, *, recipient: int, message: str, origin: str) -> None:
                            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
 
 
+def _event_key(event: str, kind: str, reason: str) -> str:
+    """Resolve one concrete notification label without merging outage and reason."""
+    if event == 'outage':
+        if reason == 'egress':
+            return 'monitor.reason.egress'
+        if reason == 'outbound':
+            return 'monitor.reason.vpn_down' if kind == 'probe' else 'monitor.reason.exit_down' if kind == 'link' else 'monitor.outage'
+        if reason == 'tunnel':
+            return 'monitor.reason.vpn_down' if kind == 'probe' else 'monitor.reason.tunnel_down'
+        return {
+            'internet': 'monitor.reason.internet_down',
+            'service': 'monitor.reason.service_down',
+            'dns': 'monitor.reason.dns_error',
+            'panel': 'monitor.reason.panel_down',
+        }.get(reason, 'monitor.outage')
+    if event == 'quality':
+        return {
+            'latency': 'monitor.reason.latency',
+            'loss': 'monitor.reason.loss',
+            'certificate': 'monitor.reason.certificate',
+        }.get(reason, 'monitor.quality')
+    return 'monitor.' + event
+
+
 def _lines(topology: dict, events: list[dict]) -> list[str]:
-    """Group simultaneous changes by destination without inferring their cause."""
+    """Group simultaneous changes by destination and concrete status without inferring their cause."""
     if not events:
         return []
     names = {r['id']: r['name'] for r in topology['nodes']}
@@ -114,13 +138,14 @@ def _lines(topology: dict, events: list[dict]) -> list[str]:
         else:
             target, label = key, ''
         scope = tuple(owners.get(row['subject'], ()))
-        grouped.setdefault((row['event'],scope,kind,target), []).append(label)
+        label_key = _event_key(row['event'], kind, row.get('reason', ''))
+        grouped.setdefault((label_key,scope,kind,target), []).append(label)
     lines = []
-    for (event,scope,kind,target), routes in grouped.items():
+    for (label_key,scope,kind,target), routes in grouped.items():
         name = escape_html(names.get(target, '3x-UI'))
         if scope:
             name = escape_html(' / '.join(titles[key] for key in scope)) + ' · ' + name
-        line = f"{text('monitor.' + event)} · {name}"
+        line = f"{text(label_key)} · {name}"
         if kind in ('link','probe'):
             line += f' × {len(routes)}' if len(routes)>1 else ''
             line += ''.join('\n  ← ' + escape_html(label) for label in routes)

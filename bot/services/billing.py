@@ -34,10 +34,12 @@ from bot.services.payment_api import (
     PaymentApiRateLimitError,
     PaymentApiResponseError,
     PaymentApiTransientError,
+    pending_payment_status,
     payment_client_timeout,
     payment_retry_after,
     run_payment_api_operation,
 )
+from bot.services.payment_gateways.common import ExpectedPayment, same
 from bot.utils.telegram_links import build_telegram_link
 
 logger = logging.getLogger(__name__)
@@ -607,6 +609,7 @@ async def check_yookassa_payment_status(
     yookassa_payment_id: str,
     *,
     order_id: Optional[str] = None,
+    expected: Optional[ExpectedPayment] = None,
 ) -> str:
     """
     Checks the payment status in YuKassa REST API.
@@ -655,6 +658,16 @@ async def check_yookassa_payment_status(
             _tr('billing.check_yookassa_payment_status.1'),
         )
     status = data['status']
+    if expected is not None:
+        same(data.get('id'), expected.external_id, 'payment id')
+        same((data.get('metadata') or {}).get('order_id'), expected.order_id, 'order id')
+        amount = data.get('amount') or {}
+        expected.money(amount.get('value'), amount.get('currency'))
+        if status == 'succeeded' and data.get('paid', True) is not True:
+            raise PaymentApiResponseError('Inconsistent YooKassa payment status')
+        if status not in {'succeeded', 'canceled'}:
+            return pending_payment_status(can_cancel=status == 'pending' and not data.get('paid')
+                                          and not data.get('suspended_until'))
     logger.debug("ЮКасса payment %s: status=%s", yookassa_payment_id, status)
     return status
 
@@ -931,6 +944,7 @@ async def check_platega_payment_status(
     transaction_id: str,
     *,
     order_id: Optional[str] = None,
+    expected: Optional[ExpectedPayment] = None,
 ) -> str:
     """
     Checks the status of a Platega transaction.
@@ -984,6 +998,13 @@ async def check_platega_payment_status(
             _tr('billing.check_platega_payment_status.1'),
         )
     status = str(data['status']).upper()
+    if expected is not None:
+        same(data.get('id'), expected.external_id, 'transaction id')
+        same(data.get('payload'), expected.order_id, 'order id')
+        amount = data.get('paymentDetails') or {}
+        expected.money(amount.get('amount'), amount.get('currency'))
+        if status not in {'CONFIRMED', 'CANCELED', 'CANCELLED'}:
+            return pending_payment_status(can_cancel=status == 'PENDING')
     logger.debug("Platega transaction %s: status=%s", transaction_id, status)
     if status == 'CONFIRMED':
         return 'succeeded'
@@ -1119,6 +1140,7 @@ async def check_cardlink_payment_status(
     *,
     order_id: Optional[str] = None,
     provider_id: str = 'cardlink',
+    expected: Optional[ExpectedPayment] = None,
 ) -> str:
     """
     Checks Cardlink account status.
@@ -1174,6 +1196,14 @@ async def check_cardlink_payment_status(
             _tr('billing.check_cardlink_payment_status.1'),
         )
     status = str(payload['status']).upper()
+    if expected is not None:
+        same(payload.get('id') or payload.get('bill_id'), expected.external_id, 'bill id')
+        same(payload.get('order_id'), expected.order_id, 'order id')
+        expected.money(payload.get('amount'), payload.get('currency_in'))
+        if nested is False or str(payload.get('type', 'normal')).casefold() != 'normal':
+            raise PaymentApiResponseError('Invalid Cardlink invoice response')
+        if status not in {'SUCCESS', 'OVERPAID', 'FAIL'}:
+            return pending_payment_status(can_cancel=status == 'NEW')
     logger.debug("Cardlink bill %s: status=%s", bill_id, status)
     if status in ('SUCCESS', 'OVERPAID'):
         return 'succeeded'

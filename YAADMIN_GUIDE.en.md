@@ -46,7 +46,7 @@ The built-in agent has four separate tools:
 
 Open **🤖 Yadreno Admin** for a Russian-language video that shows the four agent modes and helps you choose one for your task.
 
-During testing, only administrators of `@Yadreno_VPNbot` see **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → [Statistics](ADMIN_GUIDE.en.md#statistics))** in a private chat with the HTTPS site enabled. Customer site themes do not affect these reports.
+With the HTTPS website enabled, administrators can open **Админ-панель → Маркетинг → 📊 Статистика (Admin panel → Marketing → [Statistics](ADMIN_GUIDE.en.md#statistics))** in a private chat with the bot. Customer site themes do not affect these reports.
 
 To stop the current request in either the Admin or Customizer chat, send `/cancel`.
 

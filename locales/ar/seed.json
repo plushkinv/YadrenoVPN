@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 ادفع %amount%",
   "ui.payment.invoice.change_method_button": "🔄 تغيير الطريقة",
   "ui.payment.invoice.stale_error": "الفاتورة قديمة أو لا تتوافق مع الدفعة المحددة.",
+  "ui.payment.invoice.check_later": "الفاتورة ما زالت مفتوحة. تحقّق من حالة الدفع لاحقًا لتجنّب الدفع مرتين.",
   "ui.format.days_short": "%days% يوم",
   "ui.format.duration_unlimited": "بلا مدة محددة",
   "ui.format.traffic_gb": "%gb% غيغابايت",

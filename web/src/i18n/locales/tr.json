@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "Sipariş iptal edildi.",
   "app.chooseTariff": "Tarife seç",
   "app.pendingPayment": "Ödeme bekleniyor",
+  "app.paymentCheckLater": "Fatura hâlâ açık. İki kez ödeme yapmamak için ödeme durumunu daha sonra tekrar kontrol edin.",
   "app.paid": "Ödeme onaylandı",
   "app.issuing": "Ödeme yapıldı, erişim hazırlanıyor",
   "app.paymentCompleting": "Sağlayıcı ödemeyi onayladı. İşlemi tamamlıyoruz.",

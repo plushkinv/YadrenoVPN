@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 %amount% ödeyin",
   "ui.payment.invoice.change_method_button": "🔄 Yöntemi değiştir",
   "ui.payment.invoice.stale_error": "Fatura güncel değil veya seçilen ödemeyle eşleşmiyor.",
+  "ui.payment.invoice.check_later": "Fatura hâlâ açık. İki kez ödeme yapmamak için ödeme durumunu daha sonra tekrar kontrol edin.",
   "ui.format.days_short": "%days% gün",
   "ui.format.duration_unlimited": "Süresiz",
   "ui.format.traffic_gb": "%gb% GB",

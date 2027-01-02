@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "تم إلغاء الطلب.",
   "app.chooseTariff": "حدد التعريفة",
   "app.pendingPayment": "نحن في انتظار الدفع",
+  "app.paymentCheckLater": "الفاتورة ما زالت مفتوحة. تحقّق من حالة الدفع لاحقًا لتجنّب الدفع مرتين.",
   "app.paid": "تم تأكيد الدفع",
   "app.issuing": "تم الدفع، ويجري إعداد الوصول",
   "app.paymentCompleting": "أكّد مزوّد الدفع عملية الدفع. جارٍ إكمال المعالجة.",

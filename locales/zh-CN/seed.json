@@ -318,6 +318,7 @@
   "ui.payment.invoice.pay_button": "💳 支付 %amount%",
   "ui.payment.invoice.change_method_button": "🔄 更换支付方式",
   "ui.payment.invoice.stale_error": "账单已过期，或与所选支付订单不符。",
+  "ui.payment.invoice.check_later": "订单仍然有效。请稍后再次查看支付状态，避免重复付款。",
   "ui.format.days_short": "%days% 天",
   "ui.format.duration_unlimited": "永久有效",
   "ui.format.traffic_gb": "%gb% GB",

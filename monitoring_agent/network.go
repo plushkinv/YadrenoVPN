@@ -86,6 +86,7 @@ func control(ctx context.Context, r Route, tr *http.Transport, reason string) Ob
 		return d
 	}
 	d["ip"] = addr.String()
+	d["lost"] = 0
 	if r.ExpectedIP != "" {
 		match := net.ParseIP(r.ExpectedIP).Equal(addr)
 		d["egress"] = match
@@ -95,7 +96,6 @@ func control(ctx context.Context, r Route, tr *http.Transport, reason string) Ob
 		}
 	}
 	d["state"] = "ok"
-	d["lost"] = 0
 	delete(d, "reason")
 	return d
 }

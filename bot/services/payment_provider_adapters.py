@@ -65,6 +65,17 @@ class ProviderInvoice:
 
 _ALL_PURPOSES = frozenset({'key_purchase', 'key_renewal', 'balance_topup'})
 _invoice_locks = WeakValueDictionary()
+# Only built-ins whose status can be read without initiating a payment.
+CANCEL_CHECK_TYPES = frozenset({
+    'wata', 'yookassa_qr', 'platega', *CARDLINK_PROFILES,
+    'stripe', 'paypal', 'paytabs', 'myfatoorah', 'nowpayments',
+})
+
+
+def invoice_lock(order_id: str) -> asyncio.Lock:
+    return _invoice_locks.setdefault(order_id, asyncio.Lock())
+
+
 _BUILTIN_ADAPTERS: Mapping[str, PaymentProviderAdapter] = MappingProxyType({
     **{pid: PaymentProviderAdapter(pid, pid, title, f'{icon} {title}', 'link', _ALL_PURPOSES, 'all')
        for pid, (title, icon, _) in INTERNATIONAL_PROVIDERS.items()},
@@ -299,9 +310,11 @@ async def create_provider_invoice(
     source: AccountSource | None = None,
 ) -> ProviderInvoice:
     """Creates one provider order after purpose and quote validation."""
-    lock = _invoice_locks.setdefault(intent.order_id, asyncio.Lock())
-    async with lock:
-        return await _create_provider_invoice_locked(intent, quote, telegram_id=telegram_id, bot_username=bot_username, source=source)
+    async with invoice_lock(intent.order_id):
+        current = load_payment_intent(intent.order_id)
+        if not current or current.status == 'canceled':
+            raise ValueError('Payment intent is no longer open')
+        return await _create_provider_invoice_locked(current, quote, telegram_id=telegram_id, bot_username=bot_username, source=source)
 
 
 async def _create_provider_invoice_locked(intent, quote, *, telegram_id, bot_username, source):
@@ -510,12 +523,21 @@ def can_check_provider_invoice(order_id: str) -> bool:
 
 async def check_provider_invoice(intent: PaymentIntent, *, allow_canceled_recheck: bool = False) -> str:
     """Checks one persisted provider order through its registered adapter."""
+    if intent.payment_type in CANCEL_CHECK_TYPES:
+        async with invoice_lock(intent.order_id):
+            return await check_locked_invoice(intent, allow_canceled_recheck=allow_canceled_recheck)
+    return await check_locked_invoice(intent, allow_canceled_recheck=allow_canceled_recheck)
+
+
+async def check_locked_invoice(intent: PaymentIntent, *, allow_canceled_recheck: bool = False,
+                               before_cancel: bool = False) -> str:
+    """Navigation holds the same invoice lock through its final local decision."""
     from bot.services.payment_api import PaymentCheckResolved, payment_check_scope
 
     def read_status():
         return get_payment_check_status(intent.order_id, allow_canceled_recheck=allow_canceled_recheck)
 
-    with payment_check_scope(read_status):
+    with payment_check_scope(read_status, before_cancel=before_cancel):
         try:
             return await _check_provider_invoice(intent, allow_canceled_recheck=allow_canceled_recheck)
         except PaymentCheckResolved as resolved:
@@ -545,13 +567,8 @@ async def _check_provider_invoice(intent: PaymentIntent, *, allow_canceled_reche
         return await check_wata_invoice(intent.order_id)
     if not adapter.custom and adapter.provider_id in INTERNATIONAL_PROVIDERS:
         from bot.services.payment_gateways import check_invoice
-        lock = _invoice_locks.setdefault(intent.order_id, asyncio.Lock())
-        async with lock:
-            known = get_payment_check_status(intent.order_id, allow_canceled_recheck=allow_canceled_recheck)
-            if known is not None:
-                return record_payment_provider_check(intent.order_id, known)
-            status = await check_invoice(adapter.provider_id, intent, provider_order)
-            return record_payment_provider_check(intent.order_id, status)
+        status = await check_invoice(adapter.provider_id, intent, provider_order)
+        return record_payment_provider_check(intent.order_id, status)
     if adapter.custom:
         from bot.services.custom_payments import check_custom_payment_order
 
@@ -628,7 +645,7 @@ async def _check_provider_invoice(intent: PaymentIntent, *, allow_canceled_reche
                 metadata=metadata_update,
             )
     else:
-        status = await _check_builtin_status(adapter, external_id, intent.order_id)
+        status = await _check_builtin_status(adapter, intent, provider_order)
     return record_payment_provider_check(
         intent.order_id,
         status,
@@ -743,9 +760,11 @@ async def _create_custom_invoice(
 
 async def _check_builtin_status(
     adapter: PaymentProviderAdapter,
-    external_id: str,
-    order_id: str,
+    intent: PaymentIntent,
+    provider_order: dict,
 ) -> str:
+    from bot.services.payment_api import checking_before_cancel
+    from bot.services.payment_gateways.common import ExpectedPayment
     from bot.services.billing import (
         check_cardlink_payment_status,
         check_platega_payment_status,
@@ -757,10 +776,14 @@ async def _check_builtin_status(
         return 'pending'
     if adapter.provider_id in {'stars', 'cards'}:
         return 'pending'
+    external_id = str(provider_order.get('provider_payment_id') or '')
     if not external_id:
         raise ValueError('Provider payment id is missing')
+    verification: dict[str, Any] = {'order_id': intent.order_id}
+    if checking_before_cancel():
+        verification['expected'] = ExpectedPayment.from_binding(intent, provider_order)
     if adapter.provider_id in CARDLINK_PROFILES:
-        status = await check_cardlink_payment_status(external_id, order_id=order_id, provider_id=adapter.provider_id)
+        status = await check_cardlink_payment_status(external_id, provider_id=adapter.provider_id, **verification)
         return _normalize_status(status)
     checkers = {
         'yookassa_qr': check_yookassa_payment_status,
@@ -770,7 +793,7 @@ async def _check_builtin_status(
     checker = checkers.get(adapter.provider_id)
     if checker is None:
         raise ValueError('Provider status checker is missing')
-    return _normalize_status(await checker(external_id, order_id=order_id))
+    return _normalize_status(await checker(external_id, **verification))
 
 
 def _link_result(raw: Mapping[str, Any], external_key: str) -> dict[str, Any]:

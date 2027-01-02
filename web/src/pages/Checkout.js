@@ -12,6 +12,18 @@ import { ru } from '../i18n/ru.js';
 import { Purchase } from './Purchase.js';
 import { SubscriptionHosts } from '../components/SubscriptionHosts.js';
 const invalidQuotes = ['quote_changed', 'quote_expired', 'quote_unavailable', 'quote_not_found'];
+
+async function cancelOrder(api, orderId) {
+  // Both callers reload the same order, including when settlement wins the race.
+  try {
+    const result = await api.request('/orders/' + encodeURIComponent(orderId) + '/cancel', 'POST');
+    return result.status === 'pending' && !result.provider_confirmed;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'order_already_paid') throw error;
+    return false;
+  }
+}
+
 export function Checkout() {
   const back = useBack();
   const { api, route, param, bootstrap, session, navigate, preview, storage } = useApp();
@@ -98,15 +110,11 @@ export function Checkout() {
   async function cancelPreparation(value) {
     try {
       // Recover only the original order identity; never retry invoice creation.
-      let order = await readOrder(value);
+      const order = await readOrder(value);
       if (!active()) return;
       if (order.status !== 'paid' && !order.provider_confirmed) {
-        try {
-          order = await api.request('/orders/' + encodeURIComponent(order.order_id) + '/cancel', 'POST');
-        } catch (error) {
-          if (!(error instanceof ApiError) || error.code !== 'order_already_paid') throw error;
-          order = await api.request('/orders/' + encodeURIComponent(order.order_id));
-        }
+        const retained = await cancelOrder(api, order.order_id);
+        if (active() && retained) storage.set(`${session?.account_id}.check-later`, order.order_id);
       }
       showOrder(value, order);
     } catch (error) {
@@ -338,12 +346,15 @@ export function OrderStatus() {
   const back = useBack();
   const { api, param, environment, navigate, session, storage } = useApp();
   const state = useResource('/orders/' + encodeURIComponent(param));
+  const noticeKey = `${session?.account_id}.check-later`;
+  const [retainedId, setRetainedId] = localState(() => storage.get(noticeKey, null));
   const action = useAction();
   const [confirm, setConfirm] = localState(false);
   const [placeholder, setPlaceholder] = localState(
     () => storage.get(`${session?.account_id}.order.${param}.presentation`, '') === 'placeholder'
   );
   afterUpdate(() => {
+    if (storage.get(noticeKey, null) === param) storage.set(noticeKey, null);
     const refresh = () => {
       if (document.visibilityState === 'visible') state.retry();
     };
@@ -440,7 +451,7 @@ export function OrderStatus() {
                   : closed
                     ? t.paymentCanceledCaption
                     : order.status === 'pending'
-                      ? t.paymentReturn
+                      ? (retainedId === order.order_id ? _tr('app.paymentCheckLater') : t.paymentReturn)
                       : confirmed
                         ? t.paid
                         : ru.paymentRefusedCaption)
@@ -571,7 +582,8 @@ export function OrderStatus() {
             disabled: action.busy,
             onClick: () =>
               action.run(async () => {
-                await api.request('/orders/' + encodeURIComponent(param) + '/cancel', 'POST');
+                const retained = await cancelOrder(api, param);
+                setRetainedId(retained ? param : null);
                 setConfirm(false);
                 state.retry();
               }),

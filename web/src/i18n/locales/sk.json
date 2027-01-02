@@ -123,6 +123,7 @@
   "app.paymentCanceledCaption": "Objednávka bola zrušená.",
   "app.chooseTariff": "Vybrať tarifu",
   "app.pendingPayment": "Čakáme na platbu",
+  "app.paymentCheckLater": "Faktúra zostáva otvorená. Stav platby skontrolujte neskôr, aby ste nezaplatili dvakrát.",
   "app.paid": "Platba potvrdená",
   "app.issuing": "Zaplatené, prístup sa pripravuje",
   "app.paymentCompleting": "Poskytovateľ platbu potvrdil. Dokončujeme spracovanie.",

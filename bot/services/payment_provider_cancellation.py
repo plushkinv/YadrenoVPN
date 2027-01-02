@@ -1,12 +1,15 @@
 """Provider-aware cancellation for unconfirmed Payment Intent v1 orders."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from database.requests import (
+    get_payment_api_timeouts,
+    get_payment_check_status,
     get_payment_provider_order,
     list_pending_payment_provider_orders,
     set_setting,
@@ -19,6 +22,9 @@ from bot.services.payment_intents import (
     load_payment_intent,
     restart_payment_intent_for_method_change,
 )
+from bot.services.payment_api import PaymentCheckInconclusive
+from bot.services.payment_provider_adapters import CANCEL_CHECK_TYPES, check_locked_invoice, invoice_lock
+from bot.services.wata import WataCheckDeferred
 
 
 logger = logging.getLogger(__name__)
@@ -74,21 +80,50 @@ def _cryptobot_snapshot(
     return external_id, amount, currency
 
 
+async def _observe_before_cancel(intent: PaymentIntent, binding: dict) -> str:
+    """Observe one issued invoice, retaining WATA even when its gate defers the read."""
+    retained = intent.payment_type == 'wata'
+    if not binding.get('provider_payment_id') and not binding.get('payment_url'):
+        # A recorded create attempt is not an invoice and must never retry creation.
+        return 'local'
+    try:
+        status = await asyncio.wait_for(
+            check_locked_invoice(intent, before_cancel=True),
+            timeout=get_payment_api_timeouts()[1],
+        )
+    except (PaymentCheckInconclusive, WataCheckDeferred):
+        status = None
+    except Exception as error:
+        logger.warning('Payment check before cancellation unavailable provider=%s order=%s error=%s',
+                       intent.payment_type, intent.order_id, type(error).__name__)
+        status = None
+    # A concurrent confirmation can win even if our own request timed out.
+    status = get_payment_check_status(intent.order_id) or status
+    if status in {'succeeded', 'canceled'}:
+        return status
+    if retained:
+        return 'retained'
+    return 'local' if status == 'pending' else 'deferred'
+
+
 async def _prepare_external_cancellation(intent: PaymentIntent) -> str:
+    if intent.status == 'paid' or intent.provider_confirmed_at is not None:
+        return 'succeeded'
     provider_order = get_payment_provider_order(intent.order_id)
     if not provider_order:
         return "local"
     status = str(provider_order.get("status") or "pending").casefold()
-    if status == "succeeded" or intent.provider_confirmed_at is not None:
+    if status == "succeeded":
         return "succeeded"
-    if (provider_order.get('provider_id') == 'wata' and status == 'pending'
-            and intent.status == 'pending'
-            and (provider_order.get('provider_payment_id') or provider_order.get('payment_url'))):
-        return "retained"
-    if str(provider_order.get("provider_id") or "") != "cryptobot":
-        return "local"
-    if status == "canceled":
+    if status == "canceled" or intent.status == 'canceled':
         return "canceled"
+    payment_type = provider_order.get('payment_type')
+    if payment_type in CANCEL_CHECK_TYPES or intent.payment_type in CANCEL_CHECK_TYPES:
+        if payment_type != intent.payment_type or provider_order.get('provider_id') != payment_type:
+            return 'deferred'
+        return await _observe_before_cancel(intent, provider_order)
+    if payment_type != 'cryptobot':
+        return 'local'
 
     snapshot = _cryptobot_snapshot(provider_order)
     if snapshot is None:
@@ -127,33 +162,8 @@ async def cancel_payment_intent_safely(
     *,
     user_id: int,
 ) -> SafePaymentCancellation:
-    """Cancel locally only after any Crypto Pay invoice is final or deleted."""
-    intent = load_payment_intent(str(order_id))
-    if intent is None or intent.user_id != int(user_id):
-        return SafePaymentCancellation("unavailable", intent)
-
-    provider_order = get_payment_provider_order(intent.order_id)
-    is_cryptobot = bool(
-        provider_order
-        and str(provider_order.get("provider_id") or "") == "cryptobot"
-    )
-    if is_cryptobot:
-        from bot.services.cryptobot import cryptobot_lifecycle_lock
-
-        async with cryptobot_lifecycle_lock():
-            return await _cancel_locked(intent)
-    return await _cancel_locked(intent)
-
-
-async def _cancel_locked(intent: PaymentIntent) -> SafePaymentCancellation:
-    outcome = await _prepare_external_cancellation(intent)
-    if outcome in {"succeeded", "uncertain", "retained"}:
-        return SafePaymentCancellation(outcome, intent)
-    canceled = cancel_payment_intent(intent.order_id, user_id=intent.user_id)
-    return SafePaymentCancellation(
-        "canceled" if canceled else "unavailable",
-        intent,
-    )
+    """Check settlement before returning to the order's cancel target."""
+    return await _navigate(str(order_id), user_id, restart=False)
 
 
 async def restart_payment_intent_safely(
@@ -161,35 +171,37 @@ async def restart_payment_intent_safely(
     *,
     user_id: int,
 ) -> SafePaymentCancellation:
-    """Replace an intent only after its Crypto Pay invoice cannot be paid."""
-    intent = load_payment_intent(str(order_id))
-    if intent is None or intent.user_id != int(user_id):
-        return SafePaymentCancellation("unavailable", intent)
-
-    provider_order = get_payment_provider_order(intent.order_id)
-    is_cryptobot = bool(
-        provider_order
-        and str(provider_order.get("provider_id") or "") == "cryptobot"
-    )
-    if is_cryptobot:
-        from bot.services.cryptobot import cryptobot_lifecycle_lock
-
-        async with cryptobot_lifecycle_lock():
-            return await _restart_locked(intent)
-    return await _restart_locked(intent)
+    """Check settlement before preparing another method."""
+    return await _navigate(str(order_id), user_id, restart=True)
 
 
-async def _restart_locked(intent: PaymentIntent) -> SafePaymentCancellation:
+async def _navigate(order_id: str, user_id: int, *, restart: bool) -> SafePaymentCancellation:
+    async with invoice_lock(order_id):
+        intent = load_payment_intent(order_id)
+        if (intent is None or intent.user_id != int(user_id)
+                or (intent.status == 'canceled' and intent.cancellation_source != 'provider')):
+            return SafePaymentCancellation('unavailable', intent)
+        if intent.payment_type == 'cryptobot':
+            from bot.services.cryptobot import cryptobot_lifecycle_lock
+
+            async with cryptobot_lifecycle_lock():
+                return await _navigate_locked(intent, restart)
+        return await _navigate_locked(intent, restart)
+
+
+async def _navigate_locked(intent: PaymentIntent, restart: bool) -> SafePaymentCancellation:
     outcome = await _prepare_external_cancellation(intent)
-    if outcome in {"succeeded", "uncertain"}:
+    if outcome in {'succeeded', 'uncertain', 'deferred'} or (outcome == 'retained' and not restart):
         return SafePaymentCancellation(outcome, intent)
-    replacement = restart_payment_intent_for_method_change(
-        intent.order_id,
-        user_id=intent.user_id,
-    )
-    if replacement is None:
-        return SafePaymentCancellation("unavailable", intent)
-    return SafePaymentCancellation("restarted", intent, replacement)
+    if restart:
+        replacement = restart_payment_intent_for_method_change(intent.order_id, user_id=intent.user_id)
+        if replacement is not None:
+            return SafePaymentCancellation('restarted', intent, replacement)
+    elif cancel_payment_intent(intent.order_id, user_id=intent.user_id):
+        return SafePaymentCancellation('canceled', intent)
+    if get_payment_check_status(intent.order_id) == 'succeeded':
+        return SafePaymentCancellation('succeeded', intent)
+    return SafePaymentCancellation('unavailable', intent)
 
 
 async def cancel_pending_cryptobot_for_base_switch() -> int:

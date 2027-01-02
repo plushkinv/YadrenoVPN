@@ -1,5 +1,6 @@
 """PayTabs hosted Sale; the provider owns the result page (no POST return URL)."""
 from core.payment_provider_specs import PAYTABS_ENDPOINTS
+from bot.services.payment_api import pending_payment_status
 from .common import invoice, request, same
 
 
@@ -30,4 +31,6 @@ async def check(expected, settings, metadata):
     status = (result.get('payment_result') or {}).get('response_status')
     if status == 'A':
         return 'succeeded'
-    return 'canceled' if status in {'D', 'E', 'V'} else 'pending'
+    if status in {'D', 'E', 'V'}:
+        return 'canceled'
+    return pending_payment_status(can_cancel=status == 'X')

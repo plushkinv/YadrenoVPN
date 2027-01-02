@@ -88,12 +88,10 @@ def admin_main_menu_kb() -> InlineKeyboardMarkup:
     builder.row(home_button())
     return builder.as_markup()
 
-def marketing_menu_kb(*, private: bool = False, bot_username: str | None = None) -> InlineKeyboardMarkup:
+def marketing_menu_kb(*, private: bool = False) -> InlineKeyboardMarkup:
     """Menu of marketing tools."""
     builder = InlineKeyboardBuilder()
-    # Limit the Statistics button to the pilot bot during testing.
-    pilot = (bot_username or '').removeprefix('@').lower() == 'yadreno_vpnbot'
-    origin = public_web_app_url() if private and pilot else ''
+    origin = public_web_app_url() if private else ''
     if origin:
         builder.row(InlineKeyboardButton(text=_tr('statistics.title'),
                                          web_app=WebAppInfo(url=origin + '/statistics/')))

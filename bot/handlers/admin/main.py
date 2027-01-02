@@ -104,10 +104,7 @@ async def show_marketing_menu(callback: CallbackQuery, state: FSMContext):
     await safe_edit_or_send(
         callback.message,
         text,
-        reply_markup=marketing_menu_kb(
-            private=supports_web_app(callback.message),
-            bot_username=getattr(callback.bot, 'my_username', None),
-        )
+        reply_markup=marketing_menu_kb(private=supports_web_app(callback.message)),
     )
     await callback.answer()
 

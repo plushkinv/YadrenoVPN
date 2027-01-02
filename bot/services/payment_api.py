@@ -27,6 +27,7 @@ PAYMENT_API_RETRY_DELAYS_SECONDS = (1, 2)
 
 T = TypeVar('T')
 _check_status_reader: ContextVar[Callable[[], str | None] | None] = ContextVar('payment_check_status_reader', default=None)
+_before_cancel: ContextVar[bool] = ContextVar('payment_before_cancel', default=False)
 
 
 class PaymentCheckResolved(Exception):
@@ -38,13 +39,31 @@ class PaymentCheckResolved(Exception):
 
 
 @contextmanager
-def payment_check_scope(read_status: Callable[[], str | None]):
+def payment_check_scope(read_status: Callable[[], str | None], *, before_cancel: bool = False):
     """Apply the caller's persisted-state rule at each transport attempt."""
     token = _check_status_reader.set(read_status)
+    mode = _before_cancel.set(before_cancel)
     try:
         yield
     finally:
+        _before_cancel.reset(mode)
         _check_status_reader.reset(token)
+
+
+def checking_before_cancel() -> bool:
+    """Navigation may observe settlement but must never initiate a charge."""
+    return _before_cancel.get()
+
+
+class PaymentCheckInconclusive(Exception):
+    """Do not close the invoice while money may already be in transit."""
+
+
+def pending_payment_status(*, can_cancel: bool) -> str:
+    """Keep normal polling semantics while distinguishing unpaid from processing."""
+    if checking_before_cancel() and not can_cancel:
+        raise PaymentCheckInconclusive
+    return 'pending'
 
 
 class PaymentApiError(RuntimeError):
@@ -127,6 +146,7 @@ async def run_payment_api_operation(
 
     require_active()
     attempt_timeout = (timeout or payment_client_timeout()).total
+    retry = retry and not checking_before_cancel()
     attempts_allowed = max(1, int(max_attempts)) if retry else 1
     started = time.monotonic()
     last_error: BaseException | None = None
